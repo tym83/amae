@@ -17,7 +17,8 @@ RUN make && make test && mkdir -p /out \
  && cp build/tc-core /out/tc-core
 
 FROM alpine/k8s:1.35.9
-RUN apk add --no-cache openssl curl jq \
+RUN apk add --no-cache openssl curl jq python3 py3-yaml git \
  && openssl version && curl --version && jq --version && command -v helm
 COPY --from=build /out /opt/amae/bin
+COPY tools/helm_io.py tools/helm_leader.py /opt/amae/bin/
 ENV HOME=/tmp

@@ -85,6 +85,25 @@ if who == 'kubectl':
         else:
             ns = args[args.index('-n') + 1]
             print(json.dumps(find_hr(ns, args[2])))
+    elif args[0] == 'get' and args[1] in ('configmap', 'secret', 'customresourcedefinition'):
+        key = args[1] + '/' + args[2]
+        resource = state.get('resources', {}).get(key)
+        if resource is not None:
+            print(json.dumps(resource))
+        elif '--ignore-not-found' not in args:
+            sys.exit('NotFound')
+    elif args[0] in ('diff', 'apply', 'create') and '-f' in args and '--raw' not in args:
+        body = sys.stdin.read()
+        state.setdefault('resource_calls', []).append({'op': args[0], 'body': body})
+        if args[0] == 'diff':
+            code = state.get('diff_code', 0)
+            save()
+            sys.exit(code)
+        if args[0] == 'apply':
+            state['diff_code'] = 0
+        save()
+    elif args[0] == 'wait':
+        print('Established')
     elif args[:2] == ['patch', 'helmreleases.helm.amae.io']:
         name, ns = args[2], args[args.index('-n') + 1]
         body = json.load(sys.stdin)
@@ -157,7 +176,16 @@ elif who == 'helm':
                 i += 1
         return out
 
-    if cmd == 'history':
+    if cmd == 'test':
+        opts = parse(args[2:])
+        state.setdefault('helm_calls', []).append({'op': 'test', 'name': args[1], 'ns': opts['-n']})
+        fails = state.get('test_failures', 0)
+        state['test_failures'] = max(0, fails - 1)
+        save()
+        if fails:
+            sys.exit('test hook failed')
+        print('test succeeded')
+    elif cmd == 'history':
         opts = parse(args[2:])
         r = rel(opts.get('-n', 'default'), args[1])
         print(json.dumps([{'revision': 1, 'status': 'deployed'}] if r else []))
@@ -227,15 +255,31 @@ elif who == 'helm':
         releases.pop(ns + '/' + args[1], None)
         save()
         print('release "%s" uninstalled' % args[1])
+    elif cmd == 'show' and args[1] == 'crds':
+        print(state.get('chart_crds', ''))
     elif cmd == 'get':
         opts = parse(args[3:])
         r = rel(opts.get('-n', 'default'), args[2])
         if not r or r['status'] == 'uninstalled':
             sys.stderr.write('Error: release: not found\n')
             sys.exit(1)
-        print(json.dumps(r.get('values', {})))
+        print(r.get('manifest', 'apiVersion: v1\nkind: ConfigMap\nmetadata: {name: hello}\n') if args[1] == 'manifest' else json.dumps(r.get('values', {})))
     else:
         sys.exit('fake helm cannot ' + ' '.join(args))
+elif who == 'git':
+    from pathlib import Path
+    if 'init' in args:
+        repo = Path(args[-1])
+        repo.mkdir()
+        (repo / 'Chart.yaml').write_text('name: hello\nversion: 1.0.0\n')
+    elif 'fetch' in args:
+        revisions = state.get('git_revisions', [])
+        if revisions:
+            state['git_revision'] = revisions.pop(0)
+        state.setdefault('git_fetches', []).append({'ref': args[-1], 'auth': bool(os.environ.get('GIT_ASKPASS'))})
+        save()
+    elif 'rev-parse' in args:
+        print(state.get('git_revision', 'a' * 40))
 else:
     sys.exit('who am I: ' + who)
 '''
@@ -295,7 +339,7 @@ def ready_status(revision=1, version="0.1.0", reason="InstallSucceeded", failure
 class LiveHelm(unittest.TestCase):
     def reconcile(self, hrs, looks=1, releases=None, env=None, **state):
         with tempfile.TemporaryDirectory() as d:
-            for name in ("kubectl", "helm"):
+            for name in ("kubectl", "helm", "git"):
                 p = Path(d, name)
                 p.write_text(FAKE)
                 p.chmod(0o755)
@@ -306,7 +350,8 @@ class LiveHelm(unittest.TestCase):
                            timeout=120,
                            env={"KUBECTL": str(Path(d, "kubectl")), "HELM": str(Path(d, "helm")),
                                 "FAKE_STATE": str(sp), "KUBE_CONTEXT": "imagined",
-                                "HELM_SINGLE_INSTANCE": "1", "HELM_INTERVAL": "0.001",
+                                "PATH": d + os.pathsep + os.environ["PATH"],
+                                "HELM_IO": str(Path(ROOT, "tools/helm_io.py")), "HELM_SINGLE_INSTANCE": "1", "HELM_INTERVAL": "0.001",
                                 "HELM_LOOKS": str(looks), **(env or {})})
             if os.environ.get("HELM_TEST_DEBUG"):
                 print(life.err, sp.read_text())
@@ -334,6 +379,100 @@ class LiveHelm(unittest.TestCase):
     def conditions(s, name="web"):
         o = [x for x in s["helmreleases"] if x["metadata"]["name"] == name][0]
         return o["status"], {c["type"]: c for c in o["status"].get("conditions", [])}
+
+    def test_suspended_release_is_untouched(self):
+        obj = hr()
+        obj['spec']['suspend'] = True
+        s = self.reconcile([obj])
+        self.assertFalse(s.get('helm_calls'))
+        self.assertNotIn('finalizers', s['helmreleases'][0]['metadata'])
+        self.assertNotIn('status', s['helmreleases'][0])
+
+    def test_test_failure_remediates_and_retries(self):
+        obj = hr(install_retries=1)
+        obj['spec']['test'] = {'enable': True}
+        s = self.reconcile([obj], test_failures=1)
+        self.assertEqual([c['op'] for c in s['helm_calls']],
+                         ['upgrade', 'test', 'uninstall', 'upgrade', 'test'])
+        self.assertEqual(self.conditions(s)[1]['Ready']['status'], 'True')
+        self.assertEqual(self.conditions(s)[0]['installFailures'], 1)
+
+    def test_test_failure_exhaustion_stays_stalled(self):
+        obj = hr()
+        obj['spec']['test'] = {'enable': True}
+        s = self.reconcile([obj], test_failures=3, looks=2)
+        self.assertEqual(len(self.ops(s, 'test')), 1)
+        self.assertEqual(self.conditions(s)[1]['Ready']['reason'], 'InstallStalled')
+        self.assertEqual(self.conditions(s)[1]['Ready']['status'], 'False')
+
+    def test_dependency_install_order(self):
+        dependent, dependency = hr('frontend', interval=1), hr('backend')
+        dependent['spec']['dependsOn'] = [{'name': 'backend'}]
+        s = self.reconcile([dependent, dependency], looks=2,
+                           env={'HELM_INTERVAL': '1.1'})
+        self.assertEqual([c['name'] for c in self.ops(s, 'upgrade')], ['backend', 'frontend'])
+
+    def test_dependency_cycle_and_missing(self):
+        a, b, c = hr('a'), hr('b'), hr('c')
+        a['spec']['dependsOn'] = [{'name': 'b'}]
+        b['spec']['dependsOn'] = [{'name': 'a'}]
+        c['spec']['dependsOn'] = [{'name': 'absent', 'namespace': 'elsewhere'}]
+        s = self.reconcile([a, b, c])
+        self.assertFalse(self.ops(s, 'upgrade'))
+        self.assertEqual(self.conditions(s, 'a')[1]['Ready']['reason'], 'DependencyCycle')
+        self.assertEqual(self.conditions(s, 'b')[1]['Ready']['reason'], 'DependencyCycle')
+        self.assertEqual(self.conditions(s, 'c')[1]['Ready']['reason'], 'DependencyNotReady')
+
+    def test_stale_dependency_ready_is_not_enough(self):
+        a, b = hr('a'), hr('b', generation=2, status=ready_status())
+        a['spec']['dependsOn'] = [{'name': 'b'}]
+        s = self.reconcile([a, b])
+        self.assertEqual([c['name'] for c in self.ops(s, 'upgrade')], ['b'])
+        self.assertEqual(self.conditions(s, 'a')[1]['Ready']['status'], 'False')
+
+    def test_values_from_reconciles_typed_snapshot(self):
+        obj = hr(values={'inline': True})
+        obj['spec']['valuesFrom'] = [{'kind': 'ConfigMap', 'name': 'settings'}]
+        s = self.reconcile([obj], resources={'configmap/settings': {'data': {'values.yaml': 'count: 3\nflag: false\n'}}})
+        self.assertEqual(self.ops(s, 'upgrade')[0]['values'], {'inline': True, 'count': 3, 'flag': False})
+        self.assertEqual(self.conditions(s)[1]['Ready']['status'], 'True')
+
+    def test_missing_values_source_is_not_ready_without_mutation(self):
+        obj = hr()
+        obj['spec']['valuesFrom'] = [{'kind': 'Secret', 'name': 'missing'}]
+        s = self.reconcile([obj])
+        self.assertFalse(self.ops(s, 'upgrade'))
+        self.assertEqual(self.conditions(s)[1]['Ready']['reason'], 'SourceNotReady')
+
+    def test_explicit_crd_policy_runs_before_upgrade(self):
+        obj = hr()
+        obj['spec']['install'] = {'crds': 'CreateReplace'}
+        s = self.reconcile([obj], chart_crds='apiVersion: apiextensions.k8s.io/v1\nkind: CustomResourceDefinition\nmetadata: {name: sample.test}\n')
+        self.assertEqual([c['op'] for c in s['resource_calls']], ['apply'])
+        self.assertEqual(self.conditions(s)[1]['Ready']['status'], 'True')
+
+    def test_drift_warn_and_enabled_status_events(self):
+        for mode in ['warn', 'enabled']:
+            with self.subTest(mode=mode):
+                obj = hr(status=ready_status())
+                obj['spec']['driftDetection'] = {'mode': mode}
+                s = self.reconcile([obj], releases=release(), diff_code=1)
+                self.assertFalse(self.ops(s, 'upgrade'))
+                condition = self.conditions(s)[1]['DriftDetected']
+                self.assertEqual(condition['reason'], 'DriftCorrected' if mode == 'enabled' else 'DriftDetected')
+                self.assertIn('DriftDetected', [e['reason'] for e in s['events']])
+                self.assertEqual([c['op'] for c in s['resource_calls']], ['diff', 'apply', 'diff'] if mode == 'enabled' else ['diff'])
+
+    def test_git_revision_change_triggers_upgrade_and_records_commit(self):
+        obj = hr(chart={'git': {'url': 'https://example.com/chart', 'ref': {'branch': 'main'}}}, interval=1)
+        s = self.reconcile([obj], looks=2, env={'HELM_INTERVAL': '1.1'},
+                           git_revisions=['a' * 40, 'b' * 40])
+        self.assertEqual(len(self.ops(s, 'upgrade')), 2)
+        self.assertEqual(self.conditions(s)[0]['lastAttemptedSourceRevision'], 'b' * 40)
+        self.assertEqual(self.conditions(s)[1]['Ready']['status'], 'True')
+        self.assertEqual([f['ref'] for f in s['git_fetches']], ['refs/heads/main'] * 2)
+        for call in self.ops(s, 'upgrade'):
+            self.assertFalse(Path(call['ref']).exists(), 'temporary Git checkout leaked')
 
     def test_install(self):
         s = self.reconcile([hr(values={"greeting": "hi"})])

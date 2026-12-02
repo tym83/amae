@@ -25,6 +25,8 @@ spec:
                       - oci
                     - required:
                       - path
+                    - required:
+                      - git
                   required:
                   - repository
                   - name
@@ -35,6 +37,8 @@ spec:
                       - repository
                     - required:
                       - path
+                    - required:
+                      - git
                   required:
                   - oci
                 - not:
@@ -43,9 +47,53 @@ spec:
                       - repository
                     - required:
                       - oci
+                    - required:
+                      - git
                   required:
                   - path
+                - not:
+                    anyOf:
+                    - required:
+                      - oci
+                    - required:
+                      - path
+                    - required:
+                      - repository
+                  required:
+                  - git
                 properties:
+                  git:
+                    properties:
+                      path:
+                        default: .
+                        type: string
+                      ref:
+                        maxProperties: 1
+                        properties:
+                          branch:
+                            minLength: 1
+                            type: string
+                          commit:
+                            minLength: 1
+                            type: string
+                          tag:
+                            minLength: 1
+                            type: string
+                        type: object
+                      secretRef:
+                        properties:
+                          name:
+                            minLength: 1
+                            type: string
+                        required:
+                        - name
+                        type: object
+                      url:
+                        pattern: ^https://
+                        type: string
+                    required:
+                    - url
+                    type: object
                   name:
                     minLength: 1
                     pattern: ^[A-Za-z0-9]
@@ -64,8 +112,38 @@ spec:
                     pattern: ^[A-Za-z0-9]
                     type: string
                 type: object
+              dependsOn:
+                items:
+                  properties:
+                    name:
+                      minLength: 1
+                      type: string
+                    namespace:
+                      minLength: 1
+                      type: string
+                  required:
+                  - name
+                  type: object
+                maxItems: 100
+                type: array
+              driftDetection:
+                properties:
+                  mode:
+                    default: disabled
+                    enum:
+                    - disabled
+                    - warn
+                    - enabled
+                    type: string
+                type: object
               install:
                 properties:
+                  crds:
+                    enum:
+                    - Skip
+                    - Create
+                    - CreateReplace
+                    type: string
                   remediation:
                     properties:
                       retries:
@@ -79,6 +157,15 @@ spec:
                 default: 30
                 minimum: 1
                 type: integer
+              suspend:
+                default: false
+                type: boolean
+              test:
+                properties:
+                  enable:
+                    default: false
+                    type: boolean
+                type: object
               timeout:
                 default: 300
                 maximum: 3600
@@ -86,6 +173,12 @@ spec:
                 type: integer
               upgrade:
                 properties:
+                  crds:
+                    enum:
+                    - Skip
+                    - Create
+                    - CreateReplace
+                    type: string
                   remediation:
                     properties:
                       retries:
@@ -98,6 +191,31 @@ spec:
               values:
                 type: object
                 x-kubernetes-preserve-unknown-fields: true
+              valuesFrom:
+                items:
+                  properties:
+                    kind:
+                      enum:
+                      - ConfigMap
+                      - Secret
+                      type: string
+                    name:
+                      minLength: 1
+                      type: string
+                    optional:
+                      default: false
+                      type: boolean
+                    targetPath:
+                      minLength: 1
+                      type: string
+                    valuesKey:
+                      default: values.yaml
+                      type: string
+                  required:
+                  - kind
+                  - name
+                  type: object
+                type: array
             required:
             - chart
             type: object
@@ -149,6 +267,8 @@ spec:
                 type: integer
               lastAttemptedRevision:
                 type: string
+              lastAttemptedSourceRevision:
+                type: string
               lastHandledReconcileAt:
                 type: string
               observedGeneration:
@@ -171,6 +291,21 @@ kind: ServiceAccount
 metadata:
   name: helm
   namespace: amaenetes
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: helm-leader
+  namespace: amaenetes
+rules:
+- apiGroups:
+  - coordination.k8s.io
+  resources:
+  - leases
+  verbs:
+  - get
+  - create
+  - update
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
@@ -211,6 +346,20 @@ rules:
   - patch
 ---
 apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: helm-leader
+  namespace: amaenetes
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: helm-leader
+subjects:
+- kind: ServiceAccount
+  name: helm
+  namespace: amaenetes
+---
+apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
   name: amaenetes-helm-reader
@@ -234,7 +383,7 @@ spec:
     matchLabels:
       app: amaenetes-helm
   strategy:
-    type: Recreate
+    type: RollingUpdate
   template:
     metadata:
       labels:
@@ -242,6 +391,8 @@ spec:
     spec:
       containers:
       - command:
+        - python3
+        - /opt/amae/bin/helm_leader.py
         - /opt/amae/bin/helm-controller
         - --patience=0
         env:
