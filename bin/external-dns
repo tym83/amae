@@ -1,0 +1,30 @@
+#!/bin/sh
+# Operator configuration flags are translated before Amae runtime flags.
+set -eu
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --txt-prefix=*) EXTERNAL_DNS_TXT_PREFIX=${1#*=}; export EXTERNAL_DNS_TXT_PREFIX ;;
+        --txt-suffix=*) EXTERNAL_DNS_TXT_SUFFIX=${1#*=}; export EXTERNAL_DNS_TXT_SUFFIX ;;
+        --txt-prefix|--txt-suffix)
+            flag=$1
+            shift
+            [ "$#" -gt 0 ] || { echo "$flag needs a value" >&2; exit 2; }
+            if [ "$flag" = --txt-prefix ]; then
+                EXTERNAL_DNS_TXT_PREFIX=$1; export EXTERNAL_DNS_TXT_PREFIX
+            else
+                EXTERNAL_DNS_TXT_SUFFIX=$1; export EXTERNAL_DNS_TXT_SUFFIX
+            fi ;;
+        *) break ;;
+    esac
+    shift
+done
+binary=${EXTERNAL_DNS_BINARY:-}
+if [ -z "$binary" ]; then
+    base=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+    if [ -x "$base/external-dns-core" ]; then
+        binary=$base/external-dns-core
+    else
+        binary=$base/../build/external-dns
+    fi
+fi
+exec "$binary" "$@"
