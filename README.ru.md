@@ -576,6 +576,8 @@ API Amae оставляет заданные в этой реализации `a
 
 ### external-dns
 
+<!-- TODO ru: external-dns -->
+
 `operators/external-dns.amae` согласует Services и Ingresses с
 [HTTP API PowerDNS Authoritative](https://doc.powerdns.com/authoritative/http-api/zone.html).
 Каждый обход получает источники и записи провайдера, строит и печатает план,
