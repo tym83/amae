@@ -795,6 +795,8 @@ fake kubectl с сохраняемым состоянием и потерей о
 
 ### Helm releases and fluxcd/pkg#934
 
+<!-- TODO ru: Helm releases and fluxcd/pkg#934 -->
+
 `operators/helm.amae` ведёт HelmRelease `helm.amae.io/v1` через настоящий Helm:
 `upgrade --install --wait`, `status -o json`, `get values`, `rollback`, `uninstall`.
 Chart задаётся как `{repository, name, version}`, `{oci, version?}` либо `{path}`
@@ -964,6 +966,7 @@ kubectl apply -k deploy/overlays/default
 доменов external-dns, а также остальные входные данные операторов по разделу
 «Операторы»: установка контроллера не создаёт их автоматически.
 
+<!-- TODO ru: Installing Helm leader election -->
 Helm работает в одном экземпляре в `amaenetes`, читает HelmRelease во всех
 namespace и управляет ресурсами только там, где ему выдали права. Чтобы выдать
 права в существующем namespace `shop`, создайте

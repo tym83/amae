@@ -737,8 +737,15 @@ after individual steps to exercise restart, fencing and leadership failures.
 
 `operators/helm.amae` reconciles `helm.amae.io/v1` HelmRelease objects using
 real `helm upgrade --install --wait`, `status -o json`, `get values`, `rollback`
-and `uninstall`. A chart is `{repository, name, version}`, `{oci, version?}`, or
-`{path}` for a chart directory accessible to the controller. `values` stays raw
+and `uninstall`. When status omits the chart (Helm 4), `get metadata` supplies
+the chart, version, revision and state from one observation. A chart is `{repository, name, version}`, `{oci, version?}`, or
+`{path}` for a chart directory accessible to the controller, or
+`{git: {url: https://github.com/org/repo, ref: {branch: main}, path: charts/app}}`.
+Git accepts one branch, tag, or commit (default HEAD). `secretRef: {name: auth}`
+inside `git` reads HTTPS `username`/`password` from a Secret in the release
+namespace. Credentials never enter command arguments; temporary checkouts are
+removed after reconciliation. `status.lastAttemptedSourceRevision` records the
+commit, and a changed commit triggers an upgrade. `values` stays raw
 JSON (including booleans/null). `interval` and `timeout` are integer seconds
 (defaults 30 and 300). Install/upgrade remediation retries are integers 0–10;
 there are at most `1 + retries` attempts per reconciliation. Every failed install
@@ -759,13 +766,57 @@ success), and cumulative `installFailures` / `upgradeFailures` attempt counts.
 The [manifest](kube/operators/helm.yaml) installs the CRD and a controller in
 `amaenetes`, with cluster-wide HelmRelease read and Event create/patch permissions.
 The chart ClusterRole is bound only through the optional `helm-target` component
-(see [Installing](#installing)). Cluster-scoped chart resources are unsupported.
+(see [Installing](#installing)). For charts containing CRDs, ClusterRoles,
+ClusterRoleBindings or webhooks, explicitly add `deploy/components/helm-cluster`
+to the overlay's `components`. This grants chart management across the cluster;
+use it only for trusted charts. Namespaced bindings remain the default.
+`spec.install.crds` and `spec.upgrade.crds` accept `Skip`, `Create`, or
+`CreateReplace` (defaults: install Create, upgrade Skip). These policies apply
+to the chart's `crds/` directory; templated CRDs follow ordinary Helm lifecycle.
+Create preserves existing CRDs; CreateReplace uses server-side apply and waits
+for establishment. CRDs from `crds/` are retained on uninstall.
 The controller ignores the old `HELM_NAMESPACE` filter, checks target permissions
 before adding a finalizer or calling Helm, and emits `AccessDenied` Events where
-it cannot manage charts. Run exactly one controller across all bound namespaces;
-`Recreate` prevents rollout overlap, but there is no distributed lock around
-blocking Helm operations. `make kube` builds the binary; the Dockerfile checks the
-`alpine/k8s` runtime provides `helm`, `kubectl`'s companion `jq`, and `curl`.
+it cannot manage charts. The deployment runs `tools/helm_leader.py`, which elects
+one active controller using the `amaenetes/helm-controller` Lease. Multiple
+replicas and rolling updates are supported. The Lease lasts 30 seconds and is
+renewed every 5 seconds, independently of blocking Helm calls. An independent
+watchdog kills the controller's entire process group on supervisor death or
+15 seconds without heartbeat. A successor waits for Lease expiry. An interrupted
+Helm operation can leave a pending revision; the existing remediation policy
+then rolls back/uninstalls and applies the configured retry budget. A stalled
+release requires a changed spec or reconcile annotation as usual.
+`HELM_LEASE_NAMESPACE` and `HELM_LEASE_NAME` select the common Lease; all replicas
+managing the same releases must use the same Lease. `make kube` builds the binary;
+the image includes Helm, kubectl, jq, Python 3, PyYAML and Git. The Python IO
+adapter handles typed YAML, source checkout, CRD IO and drift comparison;
+Amae owns reconciliation, remediation and status writes.
+
+`spec.dependsOn` lists `{name, namespace?}` references (namespace defaults to
+that of the release). Dependencies must have Ready=True for their current
+generation; missing/unready dependencies produce Ready=False/DependencyNotReady.
+Cycles produce DependencyCycle, including cycles reachable through another
+release. Waiting does not consume remediation retries.
+
+`spec.valuesFrom` reads ConfigMaps or Secrets in the release namespace. Each
+entry has `kind`, `name`, optional `valuesKey` (default `values.yaml`),
+`targetPath` and `optional`. References merge in order, then inline `values`;
+target paths override inline values. Escaped dots and list indexes are supported.
+Only missing optional objects are ignored; missing keys and access errors fail.
+Values follow the [Flux layering order](https://fluxcd.io/flux/components/helm/helmreleases/#values-references).
+Values are read once per reconciliation to preserve a consistent snapshot, and
+reference changes are noticed at the next interval.
+
+`spec.suspend: true` pauses normal reconciliation; deletion still uninstalls.
+`spec.test.enable: true` runs `helm test` after install/upgrade. A failed test is
+an operation failure and follows the same bounded remediation policy.
+`spec.driftDetection.mode` is `disabled` (default), `warn`, or `enabled`.
+On an unchanged healthy release, the controller compares `helm get manifest`
+with live resources using server-side `kubectl diff`. Warn records an Event and
+DriftDetected condition; enabled applies the stored manifest and verifies the
+result. API/diff errors produce DriftCheckFailed, never an assumed drift.
+The controller uses a dedicated field manager with conflict override; avoid
+enabling correction for fields intentionally managed by another controller.
 
 ```yaml
 apiVersion: helm.amae.io/v1
@@ -781,13 +832,20 @@ spec:
 ```
 
 For local execution, set `KUBECONFIG` and `KUBE_CONTEXT`, then
-run `build/helm-controller --patience=0`. `HELM_LOOKS=1` bounds a run;
+run `HELM_IO="$PWD/tools/helm_io.py" python3 tools/helm_leader.py build/helm-controller --patience=0`.
+Direct binary execution bypasses leadership and is intended for isolated tests.
+Install local adapter/test dependencies with `python3 -m pip install -r tests/requirements-helm.txt`.
+`HELM_LOOKS=1` bounds a run;
 `HELM_INTERVAL` controls polling (default 10 seconds). `HELM` and `KUBECTL`
 replace the CLIs in deterministic tests. Listing HelmReleases across all
 namespaces requires cluster-wide read permissions. The stand runner
 `tests/helm_stand.py --stand-root <checkout-with-.stand> --output <evidence-dir>`
-uses the local [hello chart](tests/charts/hello), leaves resources for inspection,
-and never deploys the CI image or performs cleanup.
+is the legacy single-process regression runner. The gated feature runner
+`tests/helm_features_stand.py --output <evidence-dir>` checks the conformance
+DONE marker, builds this controller in its own pods, exercises features and
+cleans up its namespace and labelled cluster resources. `--cluster-only` runs
+the CRD/ClusterRole upgrade and chart-version regression without the other
+scenarios.
 
 The exact upstream issue is [fluxcd/pkg#934](https://github.com/fluxcd/pkg/issues/934),
 about a **GitRepository**, not Helm: resourceVersion 2292287 announces the new
@@ -898,7 +956,7 @@ or override `images` in your own overlay. All components use `ghcr.io/tym83/amae
 Configure external-dns credentials/domain filters and other operator inputs as
 shown under Operators; installing a controller does not provision those inputs.
 
-Helm runs once in `amaenetes`, reads HelmReleases across namespaces and manages
+Helm elects one leader in `amaenetes`, reads HelmReleases across namespaces and manages
 only namespaces granted the chart role. To grant an existing namespace `shop`,
 create `deploy/overlays/shop/kustomization.yaml`:
 
