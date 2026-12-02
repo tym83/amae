@@ -195,10 +195,12 @@ elif who == 'helm':
         if not r or r['status'] == 'uninstalled':
             sys.stderr.write('Error: release: not found\n')
             sys.exit(1)
-        print(json.dumps({'name': args[1], 'namespace': opts.get('-n', 'default'),
-                          'version': r['revision'],
-                          'info': {'status': r['status'], 'description': r.get('description', '')},
-                          'chart': {'metadata': {'name': r['chart'], 'version': r['version']}}}))
+        status = {'name': args[1], 'namespace': opts.get('-n', 'default'),
+                  'version': r['revision'],
+                  'info': {'status': r['status'], 'description': r.get('description', '')}}
+        if not state.get('helm_status_without_chart'):
+            status['chart'] = {'metadata': {'name': r['chart'], 'version': r['version']}}
+        print(json.dumps(status))
     elif cmd == 'upgrade':
         name, ref = args[2], args[3]
         opts = parse(args[4:])
@@ -263,6 +265,9 @@ elif who == 'helm':
         if not r or r['status'] == 'uninstalled':
             sys.stderr.write('Error: release: not found\n')
             sys.exit(1)
+        if args[1] == 'metadata':
+            print(json.dumps({'chart': r['chart'], 'version': r['version'], 'revision': r['revision'], 'status': r['status']}))
+            sys.exit(0)
         print(r.get('manifest', 'apiVersion: v1\nkind: ConfigMap\nmetadata: {name: hello}\n') if args[1] == 'manifest' else json.dumps(r.get('values', {})))
     else:
         sys.exit('fake helm cannot ' + ' '.join(args))
@@ -473,6 +478,14 @@ class LiveHelm(unittest.TestCase):
         self.assertEqual([f['ref'] for f in s['git_fetches']], ['refs/heads/main'] * 2)
         for call in self.ops(s, 'upgrade'):
             self.assertFalse(Path(call['ref']).exists(), 'temporary Git checkout leaked')
+
+    def test_status_without_embedded_chart_uses_metadata(self):
+        s = self.reconcile([hr(status=ready_status())], releases=release(), helm_status_without_chart=True)
+        self.assertFalse(self.ops(s, 'upgrade'))
+        status, conditions = self.conditions(s)
+        self.assertEqual(conditions['Ready']['status'], 'True')
+        self.assertEqual(status['lastAttemptedRevision'], '0.1.0')
+        self.assertEqual(status['history'][0]['chart'], 'hello-0.1.0')
 
     def test_install(self):
         s = self.reconcile([hr(values={"greeting": "hi"})])

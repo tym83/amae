@@ -180,6 +180,13 @@ ritual read_release ns, name
         perform helm_ask with "status " + name + " -n " + ns + " -o json" into raw
         ask world "jq -c '{exists:1, revision:.version, state:.info.status, version:.chart.metadata.version, chart:.chart.metadata.name}'" telling raw into normalized
         result = meaning of normalized
+        # Helm 4 omits the embedded chart from status; metadata is explicit.
+        if result["version"] == ""
+            perform helm_ask with "get metadata " + name + " -n " + ns + " -o json" into metadata_raw
+            # Take revision, state and chart from one metadata observation.
+            ask world "jq -ce 'select(.revision != null and .status != null and .version != null and .chart != null) | {exists:1, revision:(.revision | tonumber), state:.status, version:.version, chart:.chart}'" telling metadata_raw into metadata_json
+            result = meaning of metadata_json
+        end
     when it hurts as pain
         ask world "jq -r 'contains(\"release: not found\")'" telling json of pain into absent
         if absent != "true"
