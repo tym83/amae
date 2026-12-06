@@ -365,17 +365,28 @@ learns from its boot information, holds:
 
 - a header with the layout version, the number of slots and the offsets below;
 - the slot table: for each slot its APIC IDs, memory range, state (`empty`,
-  `loading`, `booting`, `alive`, `stopped`, `quarantined`), epoch, image hash,
-  a progress counter, the directory (names of its souls, at most 64 of 32 bytes)
-  and its ledger (the last 256 decided rounds);
-- the archive of accepted generations (6.6);
+  `loading`, `measured`, `booting`, `alive`, `stopped`, `quarantined`), epoch,
+  image hash, a progress counter, the directory (names of its souls, at most 64
+  of 32 bytes) and its ledger: a 64-bit round counter and the last 256 entries,
+  each with its round number and a checksum;
+- one archive area per slot, holding the generation that slot proposes as
+  author and its copies of the last two kept generations of the other slots
+  (6.6);
 - for each ordered pair of slots (i, j) a ring of 64 KiB written only by i and
   read only by j.
 
 For three slots the region takes 384 KiB of rings, 64 KiB of slot table and the
-archive. Each field has exactly one writer: a slot writes only its own slot
-entry and its outgoing rings; the archive is written only by the loader of the
-slot that keeps a generation (6.6).
+archive areas. Each field has exactly one writer: a slot writes only its own
+slot entry, its own archive area and its outgoing rings. A new layout may only
+append fields at the end of a structure, which older readers ignore; the header
+carries the layout version, and an incompatible layout is never introduced by
+renewal, only by booting the whole machine anew.
+
+A slot's ledger survives its rebuild in the following way: an instance that
+boots copies the ledger entries from the two other ledgers, which must agree
+entry by entry on every round both hold, and refuses to act while they do not.
+The round counter is the highest round number recorded in any of the three
+ledgers plus one.
 
 **Messages.** Every message has a header with the protocol version, the
 sender's epoch, a sequence number, the sending and receiving soul names and a
@@ -403,9 +414,11 @@ gets an error at its start. Letter values are decoded with a depth limit of 64.
 Dropped messages are reported on COM3 at most once per second per peer, with
 the number suppressed since the last report.
 
-**Epochs.** When a slot is started, its loader clears every ring to and from it
-and gives it a new epoch. A reader that sees a new epoch in a ring resets the
-expected sequence, and forgets the elsewhere souls of the old epoch: they are
+**Epochs.** When a slot is started, its loader gives it a new epoch and resets
+the slot's own outgoing rings, which the new instance will write. Every other
+writer resets its ring to that slot itself when it sees the new epoch in the
+slot table, so each ring keeps one writer. A reader that sees a new epoch in a
+ring resets the expected sequence, and forgets the elsewhere souls of the old epoch: they are
 gone, their unread letters turn into scars, and a soul of the new epoch with
 the same name is met as a new acquaintance whose relationship starts afresh,
 except that scars stay where they were written.
@@ -433,7 +446,10 @@ round, which increments the slot's progress counter. The counter does not move
 when the runtime hangs or loops, even if interrupts still arrive. An instance
 whose counter has not changed for the absence period (default 2 s, boot option
 `amae.absence=MS`, environment `AMAE_ABSENCE` on hosted) is absent: its souls
-are gone for the purposes of togetherness, letters and waiting. A statement
+are gone for the purposes of togetherness, letters and waiting. A soul waiting
+for `ask machine` does not stop the round loop: the command runs on the C side
+while rounds go on, so a long `prepare` does not make its instance absent. A
+statement
 waiting for one of them fails with `vera is absent`, which `endure` can catch.
 A `send` to a full ring waits, and fails with `vera does not read` after the
 absence period, so a reader that is alive but no longer drains cannot hold the
@@ -453,18 +469,52 @@ multikernel shared memory.
 ### 6.5 Renewal: a quorum of two out of three
 
 A round of renewal involves the candidate slot `c`, which is rebuilt, the
-author `a`, which provides the image, and the verifier `v`, which checks it. The
-round number `r` is the number of decided rounds in the ledgers; an instance
-that boots reads it from the two other ledgers, which must agree, and refuses to
-act until they do. In round `r`, `c = r mod 3`, `a = (r + 1) mod 3`,
-`v = (r + 2) mod 3`. An author toward whom the verifier's calculated trust is
-negative gives the authorship to the verifier for that round, and the roles of
-the two swap; a test covers this (`untrusted-author`).
+author `a`, which provides the image, and the verifier `v`, which checks it. In
+round `r` (6.4), `c = r mod 3`, `a = (r + 1) mod 3`, `v = (r + 2) mod 3`. Roles
+are a pure function of `r`, so every instance and the machine guard of 6.6 agree
+on them.
+
+Trust never changes who verifies. It changes how a round goes: when the
+verifier's calculated trust in the author is 0 or below at the start of the
+round, the verifier records `round r: author k<a> untrusted, skipped` and the
+round passes without a new generation; the author has to earn trust back by
+verifying well in the rounds where it is verifier (the candidate of a skipped
+round warms to nobody and is scarred by nobody). A distrusted kernel thus loses
+its next turn as author and never gains a vote.
 
 The candidate does not vote. The new generation is kept only if the verifier
-writes `keep` for it into its own ledger, and the loader acts only on that
+writes `kept` for it into its own ledger, and the loader acts only on that
 record. This is the quorum of two: the author proposes by loading, the verifier
 disposes by keeping.
+
+**Deadlines.** The verifier opens the round by writing `round r opened, deadline
+T` into its ledger, where `T` is the time of the shared clock (the invariant TSC,
+which all CPUs of the machine share, calibrated once at boot of the machine and
+published in the header) plus the round limit (default 10 minutes in QEMU). The
+verifier writes `kept` only while the shared clock is before `T`, checking the
+clock immediately before the write; after `T` it writes `expired`. The author
+restores only when the ledger says `rejected` or `expired`, or when the shared
+clock passes `T` plus one absence period and the verifier's ledger still says
+nothing. A verifier that is slow but alive therefore cannot keep a generation
+the author has already restored.
+
+**Repair.** A slot whose instance has been absent for three absence periods,
+or whose ledger checksum fails, becomes the candidate of a repair round as soon
+as the current round is decided: the author of the repair round restores the
+slot's last kept generation instead of proposing a new one, and the verifier
+checks it as usual. A slot that fails three repairs in a row becomes
+`quarantined`; a quarantined slot gets one repair attempt per circle, so it
+returns as soon as a repair succeeds. With one slot quarantined the remaining
+two cannot form a round of renewal (a candidate needs both an author and a
+verifier), so renewal pauses and only repair attempts continue; this is
+logged on COM3.
+
+**Self-checks.** Every instance computes the checksums of its own ledger and of
+its code once per round. A mismatch means something wrote where it must not:
+the instance stops writing anything, reports `corrupted` on COM3 and halts, so
+its neighbours see it absent and repair it. A faulty candidate that writes into
+a neighbour therefore costs the round and a repair, but the corrupted
+neighbour's ledger is never trusted again.
 
 The protocol in Amae (`kernels/renewal.amae`, abridged; each instance runs the
 same program with its own soul `k0`, `k1` or `k2`):
@@ -473,12 +523,13 @@ same program with its own soul `k0`, `k1` or `k2`):
 soul k1 is elsewhere
 soul k2 is elsewhere
 ...
-# as author, before the round: prepare the image (llm or replay), outside any together
+# as author, before the round: prepare the image (replay, or llm on Linux), outside any together
 ask machine "{\"do\":\"prepare\",\"slot\":" + c + "}" into proposal
 together with verifier
     ask machine "{\"do\":\"load\",\"slot\":" + c + ",\"generation\":" + g + "}" into loaded
+    receive from verifier into measured     # the verifier hashed the loaded image
     ask machine "{\"do\":\"start\",\"slot\":" + c + "}" into started
-    receive from verifier into verdict      # the verifier sends what its ledger says
+    receive from verifier into verdict      # what the verifier's ledger says
 apart
     ask machine "{\"do\":\"verdict\",\"round\":" + r + "}" into verdict
 end
@@ -492,30 +543,43 @@ end
 The verifier does not take the candidate's word for anything. It keeps the
 generation only if all of these hold:
 
-1. The verifier computes the SHA-256 of the image by reading the candidate
-   slot's memory itself, and the generation's parent (from the archive entry the
-   author proposed) is the generation the slot ran before.
+1. After `load` and before `start`, the verifier computes the SHA-256 of the
+   loaded image by reading the candidate slot's memory itself, records
+   `round r: measured <hash>` in its ledger, and checks that the generation's
+   parent (from the author's archive area) is the generation the slot ran
+   before. `start` is refused until that record exists and the slot is
+   `measured`, so the hash covers exactly the bytes that will run.
 2. The candidate's soul `k<c>` registers in the directory and sends its first
    letter within the absence period.
-3. The verifier sends the candidate a fresh random challenge, and the candidate
-   runs the self-test: the bare golden programs compiled into it, run in its own
-   runtime with the challenge on their command line. Their output reaches the
-   verifier through the ring as letters, and the verifier computes the digest of
-   challenge plus output itself and compares it with the digest of the recorded
-   golden outputs, which are compiled into the verifier's own image, not taken
-   from the author's manifest. On low trust in the author (calculated trust 0 or
-   below) the verifier asks for every eligible golden program, otherwise for a
-   fixed subset of 32.
-4. The candidate keeps answering for three absence periods after the test, and
-   its boot options equal those of the accepted generation it replaces (the
-   author cannot widen the absence period or turn renewal off).
+3. The self-test is bound to a fresh random challenge. The verifier sends the
+   challenge; the candidate runs the self-test programs of
+   `kernels/selftest/`, which read the challenge with `world "AMAE_CHALLENGE"`
+   and compute from it (numbers, decimals, lists, maps, JSON, rituals,
+   `endure`, letters between its souls), plus golden programs chosen from the
+   challenge. Their output reaches the verifier as letters. The verifier runs
+   the same self-test programs with the same challenge in its own runtime and
+   compares outputs byte for byte, and compares the golden outputs with the
+   recordings compiled into its own image. Recorded output cannot pass, because
+   the expected output depends on the challenge. With trust in the author below
+   3 the verifier asks for every eligible golden program, otherwise for 32
+   chosen from the challenge.
+4. The candidate keeps making progress for three absence periods after the
+   test.
+5. Its boot options equal those of the accepted generation it replaces, except
+   `amae.runs`, which the loader sets, and the values a generation may change
+   (`amae.absence` within 1 to 10 seconds and the `amae.config.*` values read
+   with `world "NAME"`); `amae.renewal` and every other option can change only
+   by booting the whole machine anew. A change of an allowed value is listed in
+   the generation's archive entry and in the verdict line.
 
-On keep the verifier writes `round r: slot c generation g: kept` into its ledger,
-warms to the author if the image differs from its parent (novelty), and sends
-the author the verdict. On rejection it writes `rejected` with the reason,
-wounds the author (`FEEL wound`, so the author holds the scar) and sends the
-verdict; the author restores the previous generation. If the author is absent,
-the verifier restores the candidate itself from the archive.
+On keep the verifier writes `round r: slot c generation g: kept` into its
+ledger, copies the image into its own archive area, warms to the author once,
+and once more when the generation brings a new self-test program that passes
+(novelty: the self-test set grows only through kept generations), and sends the
+author the verdict. On rejection it writes `rejected` with the reason, wounds
+the author (`FEEL wound`, so the author holds the scar) and sends the verdict;
+the author restores the previous generation. If the author is absent, the
+verifier restores the candidate itself from its own archive area.
 
 ### 6.6 The machine
 
@@ -529,11 +593,11 @@ rejects unknown or extra fields:
 |---|---|---|
 | `slots` | 1 s | every slot with state, epoch, hash, CPUs, memory, progress |
 | `archive` | 1 s | every generation with parent, author, hash, boot options |
-| `prepare` | 30 min | the author makes the next generation (below) and adds it to the archive as proposed |
-| `load` | 30 s | copies a proposed or accepted generation into the candidate slot and checks its hash; the slot becomes `loading` |
-| `start` | 10 s | clears the slot's rings, gives it a new epoch, starts its CPUs at the image entry with the boot information |
+| `prepare` | 30 min | the author makes the next generation (below) and puts it into its own archive area as proposed |
+| `load` | 30 s | copies a proposed or kept generation into the candidate slot and checks its hash; the slot becomes `loading`, then `measured` once the verifier has recorded its hash |
+| `start` | 10 s | refused before `measured`; gives the slot a new epoch, resets its outgoing rings, starts its CPUs at the image entry with the boot information |
 | `stop` | 2 s | sends INIT IPIs to the slot's CPUs; they stop at once |
-| `restore` | 60 s | `stop`, `load` and `start` of the slot's previous kept generation, three attempts with 1 s, 4 s and 16 s pauses; after the third failure the slot becomes `quarantined` and the circle skips it |
+| `restore` | 60 s | `stop`, `load`, measurement and `start` of the slot's last kept generation, three attempts with 1 s, 4 s and 16 s pauses; then the repair rules of 6.5 apply |
 | `verdict` | 1 s | what the verifier's ledger says about round `r`, or `undecided` |
 
 `load`, `start`, `stop` and `restore` are refused unless the target is the
@@ -542,16 +606,18 @@ round's author or verifier, and the caller is not the target. On bare this check
 is made by the caller's own C code against memory every kernel can write, so it
 protects against bugs, not against a malicious kernel (section 10).
 
-The archive lives in the shared region (64 MiB for bare kernels, 256 MiB for
-Linux kernels with their initramfs) and holds the proposed generation and the
-last two kept generations of each slot, so the verifier can restore a candidate
-when the author is absent. `prepare` has two modes. In `replay` mode, used by
+The archive areas live in the shared region (64 MiB per slot for bare kernels,
+256 MiB per slot for Linux kernels with their initramfs). Each slot's area holds
+the generation it proposes and its own copies of the last two kept generations
+of the other slots, so either neighbour can restore a candidate when the other
+is absent. `prepare` has two modes. In `replay` mode, used by
 CI, it takes the next prepared image, whose SHA-256 is pinned in
 `kernels/replay.sha256`. In `llm` mode, the author runs a configured coding
 agent (as an argv array, without a shell) with a prompt that names the parent's
-source and the change to make, builds the kernel and proposes it; this happens
-before the round's `together` block, so the long build does not count against
-the absence period.
+source and the change to make; the agent's build runs as the agent's user too,
+and only the resulting image file is handed to the protocol, which proposes it.
+This happens before the round's `together` block. `llm` mode exists only with
+Linux kernels; bare kernels have no processes to run an agent and use `replay`.
 
 ### 6.7 What the operator sees
 
@@ -564,7 +630,10 @@ formats documented in the reference:
 [slot 0 gen 5.2] k2 is absent (no progress for 2000 ms)
 [slot 0 gen 5.2] k2 is back (epoch 8.1)
 [slot 1 gen 7.1] dropped 14 messages from slot 2 (sender not in directory)
-[slot 1 gen 7.1] slot 2 quarantined after 3 failed restores
+[slot 1 gen 7.1] round 9: author k2 untrusted, skipped
+[slot 0 gen 5.2] round 10: slot 1 repair to generation 7, verified by k2: kept
+[slot 2 gen 6.1] corrupted: ledger checksum differs; halting
+[slot 1 gen 7.1] slot 2 quarantined after 3 failed repairs; renewal paused
 ```
 
 The `slots` and `archive` commands give the whole state as JSON at any time.
@@ -669,12 +738,22 @@ malicious (non-goal). The defences address faults:
 - On Linux, `/dev/amae-mk` is mode 0600 with `CAP_SYS_BOOT` required for slot
   control; the coding agent has no access to it and no cluster credentials.
 - On hosted, the machine file is private to its user.
-- CI boots only prepared kernels whose SHA-256 is pinned in a gate file, built
-  on pushes to main; actions added for QEMU and caching are pinned by commit.
+- CI builds the bare replay kernels from the pull request's own tree in the
+  same job, so they carry the runtime under test. For Linux, only the kernel
+  binaries (without Amae) come from a cache; they are built on pushes to main and
+  pinned by SHA-256 in a gate file, checked before boot, while the initramfs
+  with the protocol is built from the pull request. Actions added for QEMU and
+  caching are pinned by commit.
+- Every instance checksums its ledger and code once per round and halts on a
+  mismatch, so a faulty neighbour's stray write turns into a repair, not into a
+  wrong decision.
 
 The limit, stated once: a kernel in ring 0 on shared memory can overwrite its
-neighbours, its own boot options and the ledgers. A generation written to
-subvert the protocol is outside what this design defends.
+neighbours, its own boot options and the ledgers. The self-checks detect such
+writes after the fact; they do not prevent them. A generation written to
+subvert the protocol, including one produced by a prompt-injected agent, is
+outside what this design defends; the owner's acceptance of this limit is
+recorded in section 17.
 
 ## 11. Operational readiness
 
@@ -685,12 +764,14 @@ Signals are on COM3 (6.7); `slots` gives the full state.
 | new kernel never boots | verifier sees absence, records `rejected (absent)`, author restores |
 | new kernel boots and fails or skips the self-test | verifier records the reason, author restores |
 | new kernel hangs after the test | no progress for three absence periods: rejected |
-| author absent during the round | verifier restores the candidate from the archive and records `rejected (author absent)` |
+| author absent during the round | verifier restores the candidate from its archive area and records `rejected (author absent)` |
+| verifier slow past the deadline | verifier records `expired`; author restores after the deadline |
+| instance absent for three periods, or corrupted | repair round restores its last kept generation |
+| three failed repairs | slot `quarantined`, renewal paused, one repair attempt per circle |
 | verifier absent during the round | nothing is kept; author restores |
 | a decision reached one side late | both read the verifier's ledger (`verdict`); the ledger wins |
 | ring full | writer fails with `vera does not read` after the absence period |
 | machine command hangs | catchable error at its deadline |
-| restore fails three times | slot `quarantined`, circle skips it, line on COM3 |
 | memory of a slot exhausted | "out of memory" on COM2, instance halts, neighbours see absence |
 
 Enabling: the boot option `amae.renewal=on`. The loader copies boot options
@@ -702,7 +783,7 @@ starts a round.
 
 | behaviour | level | test | passes when |
 |---|---|---|---|
-| hosted unchanged (story 2) | unit | `make test`, `make bootstrap`, `make ddc`, Python tests, and `make test` inside the alpine build stage | byte-identical; CI also runs `git diff --exit-code origin/main -- tests/golden` |
+| hosted unchanged (story 2) | unit | `make test`, `make bootstrap`, `make ddc`, Python tests, and `make test` inside the alpine build stage | byte-identical; on pull requests CI fetches the full history and runs `git diff --diff-filter=MD --exit-code origin/main -- tests/golden`, so recordings may be added but never changed or removed |
 | SIGTERM on hosted | unit | `tests/test_amae.py`: program listening to the world gets SIGTERM | exit 0, no child left |
 | decimals | unit | `build/numcheck` | 10M random + boundary values agree with libc; a planted one-ulp change in `num.c` makes it fail |
 | formatter | unit | `tests/test_fmt.py`, cases generated from every format string in `runtime/` | agrees with libc |
@@ -715,16 +796,23 @@ starts a round.
 | letters (story 3) | hosted + QEMU | scenario `letters` | 10,000 letters in order, none lost, p99 within limit |
 | feelings across instances | hosted + QEMU | scenario `wound`: wound, apologize, thank, leave between instances | trust and scars on both sides equal the same program run in one process |
 | consent and together | hosted + QEMU | scenarios `accept`, `refuse` | both sides print the same decision |
-| loss | QEMU | scenario `loss`: another instance stops the verifier with the production `stop` (INIT IPI) | author goes `apart` within limit, nothing kept |
-| hung neighbour | hosted + QEMU | scenario `wedge`: the verifier runs a program that loops forever with interrupts on | author goes `apart` within limit |
+| loss | QEMU | scenario `loss`: the harness, through QEMU's gdbstub, writes `cli; hlt` over the verifier's round loop (no hook in the kernel) | author goes `apart` within limit, nothing kept, round expires |
+| hung neighbour | hosted + QEMU | scenario `wedge`: the harness writes `sti; jmp .` over the verifier's round loop through the gdbstub (hosted: `SIGSTOP` of the round thread only) so interrupts keep arriving | author goes `apart` within limit |
+| late verifier | hosted | scenario `late-verifier`: the verifier's progress stalls past the deadline, then resumes | verifier writes `expired`, never `kept`; ledger and running generation agree |
+| replayed output | QEMU | scenario `replay-output`: the candidate streams recorded golden outputs without running them | rejected (self-test differs) |
+| stray write | QEMU | scenario `stray-write`: the candidate writes into the verifier's ledger | verifier reports `corrupted` and halts, round expires, both slots repaired |
+| permanent loss and quarantine | QEMU | scenarios `verifier-dies-permanently`, `quarantine-then-repair` | the slot is repaired; quarantine pauses renewal and lifts after a successful repair |
+| ledger wrap | hosted | scenario `ledger-wrap`: 300 replay rounds | round counter keeps growing, roles stay correct |
+| slow prepare | hosted | scenario `slow-prepare`: `prepare` longer than the absence period | author not reported absent |
 | split decision | hosted | scenario `split`: the harness delays the last `DONE` past the absence period | both sides report the verdict from the verifier's ledger |
+| guard | unit | `stop` and `load` aimed at a slot that is not the candidate | refused |
 | garbage, spoofing, flood | hosted | scenarios `garbage`, `spoof`, `flood`, `deep-json` | messages dropped and counted; receiver memory bounded; no crash |
 | epochs | QEMU | scenario `restart-same-slot`: restore a slot twice | first letters of the new epoch accepted, nothing stale applied |
 | renewal circle, bare (story 4) | QEMU | `make test-renewal`: three rounds | every slot rebuilt once, ledgers equal, COM3 equals the expected log |
 | bad generations | QEMU | scenarios `bad-selftest`, `never-boots`, `liar` (skips the test and replays a digest), `hangs-after-test`, `wrong-boot-options`, `unknown-version` | each rejected with its reason, author scarred, previous generation restored |
-| roles and trust | QEMU | scenario `untrusted-author` | after a rejection the verifier authors the next round of that slot |
+| roles and trust | QEMU | scenario `untrusted-author` | the distrusted author's next round is recorded as skipped, all three instances agree on the roles, the distrusted kernel never writes `kept` |
 | author absent | QEMU | scenario `author-dies-mid-round` and one more round | verifier restores, both survivors log the same next round |
-| restore failure | QEMU | scenario `restore-fails` | slot quarantined, circle continues |
+| restore failure | QEMU | scenario `restore-fails` | three failed repairs, slot quarantined, renewal paused and logged |
 | renewal circle, Linux | QEMU in the workshop pod and CI | `make test-renewal-linux`, `replay` mode | as for bare |
 | `amae-mk` permissions | Linux | open as an unprivileged user; map another slot writable | `EPERM`; `EACCES` |
 | LLM authoring | stand | one recorded run in `llm` mode | a generation written by the agent is proposed, verified and kept or rejected, with the log |
@@ -734,8 +822,10 @@ CI runs on `ubuntu-24.04` with QEMU from the distribution under TCG, in
 separate jobs for hosted, numbers, bare and the machine scenarios. `make
 test-bare` and `make test-machine` join `make test` as required checks and in
 `verify.command` of `.agent-proof.yaml`. `tests/golden/`, `tests/limits.json`,
-`tests/bare-excluded` and `kernels/replay.sha256` become gate files in
-CODEOWNERS.
+`tests/bare-excluded`, `kernels/replay.sha256`, `kernels/selftest/`, and the
+harnesses that compare (`tests/*.sh`, `tests/test_*.py`, `tests/bare/`,
+`tests/machine/`, `bin/amae-machine`) become gate files in CODEOWNERS, and
+branch protection on `main` requires code-owner review and the named checks.
 
 ## 13. Risks
 
@@ -897,3 +987,52 @@ from the seven reports, each claim about the code checked against the
 repository (the 14 `soul machine` declarations, the `cat` line, the
 `runtime/amae.c` consumers, the `wound` code path, the QEMU monitor's lack of a
 per-CPU halt).
+
+Control pass, 2026-12-06, the roles that raised blockers (buyer, security, red
+team). Buyer and security accepted with changes; red team rejected with two
+blockers. Resolved in this revision:
+
+16. **Trust handed the deciding vote to the distrusted kernel; roles depended on
+    local state** (red team blocker, security). Roles are now a pure function of
+    the round number; low trust skips the author's round, recorded in the
+    ledger. Section 6.5; scenario `untrusted-author`.
+17. **A slow verifier could keep after the author restored** (red team blocker).
+    Round deadlines on the shared clock; `kept` only before the deadline,
+    `expired` after; the author restores only after `rejected`, `expired` or the
+    deadline plus one absence period. Section 6.5; scenario `late-verifier`.
+18. **Recorded golden output could pass the self-test** (security, red team).
+    Self-test programs compute from the challenge, the verifier runs them
+    itself; golden programs chosen by the challenge. Section 6.5; scenario
+    `replay-output`.
+19. **Stray writes and lasting loss** (buyer, security). Per-round self-checks,
+    repair rounds, quarantine with one repair per circle and renewal paused
+    while a slot is quarantined. Section 6.5; scenarios `stray-write`,
+    `verifier-dies-permanently`, `quarantine-then-repair`.
+20. **When the image is hashed; ring resets with one writer; ledger wrap and
+    survival; per-slot archive areas; layout versions** (security, red team,
+    buyer). `measured` state before `start`; each writer resets its own ring;
+    64-bit round counter; ledgers copied on boot; one archive area per slot;
+    append-only layout. Sections 6.4, 6.6, 9.
+21. **Boot options frozen forever; `amae.runs` broke the equality check**
+    (buyer, red team). Equality except `amae.runs`; `amae.absence` and
+    `amae.config.*` may change with a generation, listed in its archive entry.
+    Section 6.5.
+22. **Harnesses not gated; shallow checkout broke the golden diff** (red team).
+    Harnesses join CODEOWNERS, branch protection requires code-owner review and
+    the checks, the diff uses full history and `--diff-filter=MD`. Section 12.
+23. **The loss test needed a hook or bypassed the guard** (red team). `loss` and
+    `wedge` patch the verifier's round loop through QEMU's gdbstub; the guard is
+    tested separately. Section 12.
+24. **Novelty bought with one byte** (red team). Novelty is a new self-test
+    program that passes. Section 6.5.
+25. **`prepare` and the absence period; who builds in `llm` mode; CI kernels and
+    the PR's runtime** (buyer, security, red team). Machine commands run while
+    rounds continue; the agent builds as its own user; bare replay kernels are
+    built from the PR in the same job. Sections 6.4, 6.6, 10.
+
+Decisions the owner is asked to confirm (reported 2026-12-06): `world "NAME"`
+reads the kernel command line on bare (ADR-4); the hosted platform gets the new
+formatter and `endure` unwinding, proven identical by the golden runs (section
+9); a generation written to subvert the protocol is outside what renewal
+defends, because without a hypervisor nothing confines a kernel (section 4,
+ADR-2).
