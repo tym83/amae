@@ -68,6 +68,97 @@ python3 -m unittest discover -s tests     # what the programs mean
 в `AMAE_HISTORY`) ещё до того, как начнётся, поэтому одна и та же программа
 никогда не выполняется в первый раз дважды.
 
+## Платформа bare
+
+Первая стадия умеет компилировать программы в ядро x86-64 с загрузкой по
+Multiboot 1, которому не нужна libc. Сам компилятор при этом работает на
+обычной, hosted-платформе. На x86-64 Linux понадобятся пакеты
+`build-essential`, `binutils`, `qemu-system-x86` и `python3`; CI ставит их
+прямо из Ubuntu, поэтому отдельный образ для сборки не нужен. Пакет
+`musl-tools` даёт вторую библиотеку C, на которой CI проверяет hosted-сборку,
+а для теста раскрутки стека на AArch64 CI дополнительно ставит
+`gcc-aarch64-linux-gnu` и `qemu-user`.
+
+```
+make
+bin/tc examples/hello.amae --platform=bare -o hello.o
+make bare PROG=examples/hello.amae
+make run-bare PROG=examples/hello.amae ARGS="--feelings amae.runs=1"
+make test-bare
+```
+
+Ключи можно писать и до исходного файла, и после него; `bin/tc --help`
+перечисляет их все. Платформу bare выбирает и переменная окружения
+`AMAE_PLATFORM=bare`. Компилятор выдаёт объектный файл, в котором определена
+функция `const Program *amae_program(void)`, а `main` нет. `make bare`
+собирает из него образ `build/bare/hello.mb`, и QEMU загружает этот образ в
+режиме TCG со стеком в 256 КиБ, под которым оставлена защитная страница.
+Через COM1 идёт стандартный вывод, через COM2 — поток ошибок, COM3 отведён
+под машинные журналы, а в COM4 ядро пишет запись `exit N`. Запуск считается
+неудачным, если такой записи нет, если машина перезагрузилась или если вышло
+время.
+
+`make run-bare` печатает строку `exit N`. Если код завершения важен для
+скрипта, пользуйтесь `bin/run-bare`: он собирает образ, пересылает
+стандартный вывод и поток ошибок и возвращает код из COM4 (от 0 до 255):
+
+```
+bin/run-bare examples/hello.amae --feelings amae.runs=1
+```
+
+Вручную образ собирается и загружается так:
+
+```
+make build/bare/libamae.a runtime/bare/kernel.o
+bin/tc prog.amae --platform=bare -o prog.o
+cc -ffreestanding -nostdlib -mno-red-zone -fno-pic -no-pie -static \
+   runtime/bare/kernel.o prog.o build/bare/libamae.a \
+   -T runtime/bare/kernel.ld -o prog.elf
+objcopy -O elf32-i386 prog.elf prog.mb
+qemu-system-x86_64 -accel tcg -m 256M -kernel prog.mb -append "--feelings" \
+   -display none -monitor none -no-reboot \
+   -serial stdio -serial file:/dev/stderr -serial null -serial file:exit.txt \
+   -device isa-debug-exit,iobase=0xf4,iosize=0x04
+```
+
+Код, с которым завершается сам процесс QEMU, задаёт устройство debug-exit, а
+не программа, поэтому настоящий код программы (от 0 до 255) нужно читать из
+`exit.txt` или брать у `bin/run-bare`.
+
+На платформе bare компилятор отвергает `hear world`, `ask world`,
+`listen to world`, `read file`, `write … to file` и `append … to file`, потому
+что всем им нужна операционная система. О каждом таком месте он сообщает
+отдельно:
+
+```
+amae: line 5: hear world needs an operating system, and the bare platform has none;
+build it without --platform=bare, or pass values on the kernel command line and read them with world "NAME"
+```
+
+Выражение `world "NAME"` по-прежнему работает: пару `NAME=value` передают в
+`ARGS`, а значения с пробелами заключают в кавычки. Переменные `AMAE_CLOCK`,
+`AMAE_DETERMINISTIC` и `AMAE_FATE` значат то же, что и на hosted-платформе.
+Число прошлых запусков задаёт пара `amae.runs=N`, а если её не передали, оно
+равно нулю. `learn` по-прежнему выполняется во время компиляции на машине, где
+работает компилятор. Пределы платформы описаны в
+[справочнике](docs/reference.ru.md#платформа-bare).
+
+CI ставит из пакетов Ubuntu build-essential, binutils, qemu-system-x86,
+musl-tools, python3, python3-yaml, gcc-aarch64-linux-gnu, qemu-user, nodejs,
+git, asciinema и fonts-dejavu-core. Проверочные скрипты он берёт из базовой
+ветки, а исходники собирает в отдельной рабочей копии, где нет эталонных
+записей. Изменения в самих проверках проходят только с меткой `gate-approved`,
+которую ставит владелец и которая снимается при каждом новом push. Подробнее —
+в описании [порядка ввода CI и самопроверок](tests/ci/README.md).
+
+### Контекстные слова
+
+`elsewhere` и `machine` не зарезервированы. По проекту слово `elsewhere`
+после `soul NAME is` появится во второй стадии, а `machine` после `ask` — в
+третьей; в первой стадии ни одна из этих конструкций не реализована.
+Объявления вроде `soul machine`, которые уже есть в программах, остаются
+правильными.
+
 ## Язык
 
 Программа — это перечень душ, каждая из которых записана как
