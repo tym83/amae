@@ -126,7 +126,8 @@ zero. `learn` still runs during compilation on the host. See the reference for
 [bare limits](docs/reference.md#bare-platform).
 
 CI installs build-essential, binutils, qemu-system-x86, musl-tools, python3,
-python3-yaml, gcc-aarch64-linux-gnu, qemu-user and nodejs from Ubuntu packages.
+python3-yaml, gcc-aarch64-linux-gnu, qemu-user, nodejs, git, asciinema and
+fonts-dejavu-core from Ubuntu packages.
 It uses base-branch harnesses and a separate source checkout without golden
 recordings. Gate changes need the owner’s `gate-approved` label, reset on
 every push. See [CI rollout and self-tests](tests/ci/README.md).
