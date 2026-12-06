@@ -366,6 +366,27 @@ ritual trust_wariness st, weighty
     give back wary
 end
 
+# Sort the keys of a map without changing its values.
+ritual trust_order_map value
+    let names = keys of value
+    let sort_keys = []
+    let i = 1
+    while i <= length of names
+        put [names[i]] into sort_keys
+        recall value names sort_keys
+        i = i + 1
+    end
+    perform sorted with names, sort_keys into names
+    let result = {}
+    i = 1
+    while i <= length of names
+        result[names[i]] = value[names[i]]
+        recall value names result
+        i = i + 1
+    end
+    give back result
+end
+
 # Status keys have a fixed wire order; unknown extension fields are omitted.
 ritual trust_normalize st
     let result = {}
@@ -404,7 +425,25 @@ ritual trust_normalize st
     perform field with st, "history", [] into value
     result["history"] = value
     perform field with st, "pods", {} into value
-    result["pods"] = value
+    perform trust_order_map with value into entries
+    let names = keys of entries
+    let i = 1
+    while i <= length of names
+        perform trust_order_map with entries[names[i]] into entry
+        entries[names[i]] = entry
+        recall st result entries names
+        i = i + 1
+    end
+    result["pods"] = entries
+    let history = result["history"]
+    i = 1
+    while i <= length of history
+        perform trust_order_map with history[i] into entry
+        history[i] = entry
+        recall st result history
+        i = i + 1
+    end
+    result["history"] = history
     if place of "turning" in st > 0
         result["turning"] = st["turning"]
     end
@@ -547,7 +586,6 @@ ritual mediate_observe st, seen, look, settings
                     if loser == pair_[1]
                         st["owner"] = pair_[2]
                     end
-                    let message = message
                     perform mediate_record with st, message, settings["at"] into st
                     put {"type": "Warning", "reason": "Parted", "message": message} into said
                 end
@@ -564,6 +602,7 @@ ritual mediate_observe st, seen, look, settings
             end
         end
     end
+    recall st seen settings look path_ manager said
     let restore = ""
     if st["resolution"] == "consent" or st["resolution"] == "yielded"
         let chosen = st["owner"]
@@ -755,6 +794,7 @@ ritual part_reconcile state, ns, ps, ticking
                 end
             end
         end
+        recall sent calm st ns ps
         i = i + 1
     end
     put "done" into st["acts"]

@@ -94,8 +94,6 @@ ritual act what
 end
 
 
-
-
 # Whether a pod is still on a node: 2 if it lives and works there, 1 if it
 # is there but on its way out, 0 if it is gone. A pod of a StatefulSet comes
 # back under its own name, so the name alone does not say it never left.
@@ -103,8 +101,6 @@ end
 # Whether the last pod let go is gone and its owner has caught up.
 # An eviction can be refused, by a disruption budget for one; a pod that is
 # still working where it was after a while is asked again.
-
-
 
 
 # A node that is stuck says why once, and again only when the reason changes.

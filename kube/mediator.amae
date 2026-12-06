@@ -127,8 +127,6 @@ ritual owners_of object, values_
 end
 
 
-
-
 # One pair's rolling swaps. Intervening third managers never count for it.
 
 ritual restore_field st, object, resource, item
@@ -182,13 +180,23 @@ ritual observe_field object, resource, path_, item, object_key, st
     perform annotation with object, "amaenetes.io/agreement" into text
     let rows = lines of text
     let agreed = ""
+    let pair_ = []
+    if length of st > 0
+        pair_ = st["between"]
+        if length of pair_ == 0
+            pair_ = [st["manager"], item["manager"]]
+        end
+    end
     let i = 1
     while i <= length of rows
         let prefix = path_ + "="
         if part 1 (length of prefix) of rows[i] == prefix
-            agreed = part (length of prefix + 1) (length of rows[i]) of rows[i]
+            let candidate = part (length of prefix + 1) (length of rows[i]) of rows[i]
+            if agreed == "" and place of candidate in pair_ > 0
+                agreed = candidate
+            end
         end
-        recall object resource path_ item object_key st key_ rows agreed
+        recall object resource path_ item object_key st key_ rows agreed pair_
         i = i + 1
     end
     perform annotation with object, "amaenetes.io/parted" into loser
