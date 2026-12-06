@@ -12,7 +12,7 @@ CONSTRUCTS = re.compile(r'^\s*(hear\s+world|ask\s+world|listen\s+to\s+world|read
 
 
 def exclusions():
-    return {line.strip() for line in (ROOT / 'tests/bare-excluded').read_text().splitlines()
+    return {line.strip() for line in (ROOT / 'tests/excluded').read_text().splitlines()
             if line.strip() and not line.startswith('#')}
 
 

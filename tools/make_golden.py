@@ -21,6 +21,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 import minsky  # noqa: E402
 
 INLINE = {
+    "whole-large-decimal": 'written by "tests"\nsoul s\n say whole of number of "1e20"\nend\n',
     "world-name": 'written by "tests"\nsoul s\n say world "NAME"\nend\n',
     "rule-ritual-arity": "written by \"tests\"\nritual r a\nend\nsoul s\n perform r with 1, 2\nend\n",
     "rule-tell-a-stranger": "written by \"tests\"\nsoul a\n tell b 1\nend\nsoul b\n hear a into x\nend\n",

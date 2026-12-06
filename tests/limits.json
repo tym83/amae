@@ -1,5 +1,5 @@
 {
-  "bare_eligible_min": 119,
+  "bare_eligible_min": 120,
   "bare_timeout_seconds": 30,
   "numcheck_random_doubles": 10000000,
   "bare_stack_bytes": 262144,

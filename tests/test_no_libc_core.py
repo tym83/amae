@@ -41,3 +41,27 @@ class FreestandingCore(unittest.TestCase):
         sys.path.insert(0, str(ROOT / 'tools'))
         import gen_jmp
         self.assertEqual((ROOT / 'runtime/lib/jmp-inline.h').read_text(), gen_jmp.render())
+
+    def test_complete_bare_image_symbols(self):
+        subprocess.run(['nice', 'make', '-j4', 'all', 'build/bare/libamae.a',
+                        'runtime/bare/kernel.o'], cwd=ROOT, check=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            obj = Path(tmp) / 'program.o'
+            subprocess.run([str(ROOT / 'bin/tc'), '--platform=bare',
+                            str(ROOT / 'examples/hello.amae'), '-o', str(obj)], cwd=ROOT, check=True)
+            inputs = [ROOT / 'build/bare/libamae.a', ROOT / 'runtime/bare/kernel.o', obj]
+            defined, undefined = set(), set()
+            for path in inputs:
+                for option, symbols in [('--defined-only', defined), ('-u', undefined)]:
+                    output = subprocess.check_output(['nm', '-g', option, str(path)], text=True)
+                    for line in output.splitlines():
+                        fields = line.split()
+                        if len(fields) >= 2 and not line.endswith(':'):
+                            symbols.add(fields[-1])
+            self.assertFalse(undefined - defined, f'unresolved image symbols: {sorted(undefined - defined)}')
+            self.assertTrue({'memcpy', 'memset', 'memmove', 'memcmp'} <= defined)
+            image = Path(tmp) / 'program.elf'
+            subprocess.run(['cc', '-nostdlib', '-static', '-no-pie', *map(str, inputs[1:]),
+                            str(inputs[0]), '-T', str(ROOT / 'runtime/bare/kernel.ld'),
+                            '-o', str(image)], check=True)
+            self.assertEqual(subprocess.check_output(['nm', '-u', str(image)]), b'')

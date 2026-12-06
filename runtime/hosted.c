@@ -307,7 +307,7 @@ void pf_start(World *w, int argc, char **argv) {
     add_source(w, 0); the_world = w;
     signal(SIGTERM, asked_to_go); signal(SIGINT, asked_to_go);
 }
-void pf_finish(World *w) {
+void pf_end_world(World *w) {
     for (size_t i = 0; i < w->nsrc; i++) if (w->src[i].pid > 0) {
         kill(-w->src[i].pid, SIGTERM);
         while (waitpid(w->src[i].pid, NULL, 0) < 0 && errno == EINTR) {}

@@ -9,7 +9,6 @@ Makefile
 tests/gate-files
 tests/golden/
 tests/limits.json
-tests/bare-excluded
 tests/excluded
 tests/*.sh
 tests/test_*.py

@@ -9,7 +9,7 @@ from runner import boot
 ROOT = Path(os.environ.get('AMAE_TEST_ROOT', Path(__file__).resolve().parents[2]))
 GOLDEN = Path(os.environ.get('AMAE_GOLDEN_ROOT', ROOT / 'tests/golden'))
 sys.path.insert(0, str(ROOT / 'tests'))
-from test_bare_reject import exclusions
+from test_reject import exclusions
 
 
 def compile_image(source, directory):

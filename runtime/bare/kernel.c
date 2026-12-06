@@ -16,7 +16,7 @@ void bare_main(uint32_t address) {
     pf_exit(amae_main(amae_program(), argc, argv));
 }
 void pf_start(World *w, int argc, char **argv) { (void)w; (void)argc; (void)argv; }
-void pf_finish(World *w) { (void)w; }
+void pf_end_world(World *w) { (void)w; }
 int pf_world_line(World *w, Value *v) { (void)w; (void)v; return -1; }
 void pf_await_world(World *w, double timeout) {
     (void)w;

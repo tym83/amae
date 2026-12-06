@@ -1119,8 +1119,9 @@ Value t_whole(World *w, Value v) {
     if (v.tag == T_INT) return v;
     if (v.tag != T_DEC) t_fail(w, "only numbers have a whole part, not %s", cs(v));
     double f = amae_floor(v.d);
+    /* Match x86-64's indefinite integer without an undefined C conversion. */
     if (!(f >= -9223372036854775808.0 && f < 9223372036854775808.0))
-        t_fail(w, "the number grew too large to hold");
+        return t_int(INT64_MIN);
     return t_int((int64_t)f);
 }
 
@@ -2141,7 +2142,7 @@ int amae_main(const Program *p, int argc, char **argv) {
         }
     }
     int code = live(w);
-    pf_finish(w);
+    pf_end_world(w);
     if (code < 0) { amae_printf(2, "amae: %s\n", w->error); code = 1; }
     if (show_feelings) feelings(w);
     return code;
