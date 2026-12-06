@@ -102,6 +102,16 @@ ritual remember what, message
     perform keep_memory with known
 end
 
+# Collect platform errors while parsing so every unavailable statement is named.
+ritual needs_host construct
+    if note "platform" == "bare"
+        perform where with note "cj" into at
+        cry "amae: " + at + ": " + construct + " needs an operating system, and the bare platform has none;"
+        cry "build it without --platform=bare, or pass values on the kernel command line and read them with world \"NAME\""
+        note "platform errors" = note "platform errors" + 1
+    end
+end
+
 ritual fail message
     perform where with note "cj" into at
     perform refuse with "amae: " + at + ": " + message
@@ -1158,6 +1168,7 @@ ritual statement_of head, j
         else
             perform is_word with "world" into outside
             if outside
+                perform needs_host with "hear world"
                 mode = "TO_WORLD"
             else
                 perform target_fn into t
@@ -1397,6 +1408,7 @@ ritual statement_of_world head, j
         give back 0
     end
     if head == "ask"
+        perform needs_host with "ask world"
         perform expect_word with "world"
         perform expr_fn into command
         let given = "t_int(0)"
@@ -1415,6 +1427,7 @@ ritual statement_of_world head, j
         give back 0
     end
     if head == "listen"
+        perform needs_host with "listen to world"
         perform expect_word with "to"
         perform expect_word with "world"
         perform with_value with "OP_LISTEN", "t_listen"
@@ -1422,6 +1435,7 @@ ritual statement_of_world head, j
         give back 0
     end
     if head == "read"
+        perform needs_host with "read file"
         perform expect_word with "file"
         perform expr_fn into e
         perform expect_word with "into"
@@ -1432,6 +1446,7 @@ ritual statement_of_world head, j
         give back 0
     end
     if head == "write" or head == "append"
+        perform needs_host with head + " ... to file"
         perform expr_fn into e
         perform expect_word with "to"
         perform expect_word with "file"
@@ -2168,6 +2183,8 @@ ritual say_all
 end
 
 soul compiler
+    note "platform" = world "AMAE_PLATFORM"
+    note "platform errors" = 0
     note "keywords" = "soul end let say meet tell confide hear into anyone warm cool to promise give heart wound forgive leave wait mark return if else while first time goodbye and or not trust intimacy passion commitment bond with scars scar of runs afraid world recall length part me note word words place in number named kind bring from silence for as ritual perform back cry ask telling listen read write append file seconds endure when hurts learn keys json meaning whole fate now put remove lines send receive letters thank hope hoping resentment toward apologize tenderly take distance jealous ashamed before longing admit consent withdraw together apart guard crossings is anxious avoidant secure eros ludus storge pragma mania agape knowingly deterministic chemistry love phase core lineage hash source written by"
     note "none" = ", .var=-1, .var2=-1, .unit=-1"
     note "hn" = 0
@@ -2203,6 +2220,9 @@ soul compiler
     note "j" = 1
     while note "j" <= note "lines"
         perform declaration
+    end
+    if note "platform errors" > 0
+        goodbye with 1
     end
     if note "units" == 0
         perform fail_plain with "a program needs at least one soul"
@@ -2244,6 +2264,10 @@ soul compiler
     perform remember_making
     perform trust_the_author
     perform out_body with "static const Program PROGRAM = {" + note "units" + ", UNITS, SOURCE, " + note "deterministic" + ", LINEAGE};"
-    perform out_body with "int main(int argc, char **argv) { return amae_main(&PROGRAM, argc, argv); }"
+    if note "platform" == "bare"
+        perform out_body with "const Program *amae_program(void) { return &PROGRAM; }"
+    else
+        perform out_body with "int main(int argc, char **argv) { return amae_main(&PROGRAM, argc, argv); }"
+    end
     perform say_all
 end

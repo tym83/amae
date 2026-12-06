@@ -11,23 +11,33 @@ set -e
 home=${AMAE_HOME:-$(cd "$(dirname "$0")/.." && pwd)}
 core=${AMAE_CORE:-$home/build/tc-core}
 cc=${CC:-cc}
-if [ $# -lt 1 ]; then
-    echo "usage: tc program.amae [-o output | -c]" >&2
-    exit 64
-fi
-source=$1
-shift
-output=$(basename "$source" .amae)
+usage() {
+    echo 'amae: usage: tc [--platform=hosted|bare] [-o output | -c] [--give-heart] [--forgive] program.amae'
+}
+source=
+output=
 only_c=0
+platform=${AMAE_PLATFORM:-hosted}
 while [ $# -gt 0 ]; do
     case $1 in
-        -o) output=$2; shift 2 ;;
+        --help) usage; exit 0 ;;
+        --platform=hosted|--platform=bare) platform=${1#--platform=}; shift ;;
+        -o) [ $# -ge 2 ] || { usage >&2; exit 64; }; output=$2; shift 2 ;;
         -c) only_c=1; shift ;;
         --give-heart) AMAE_GIVE_HEART=1; export AMAE_GIVE_HEART; shift ;;
         --forgive) AMAE_FORGIVE=1; export AMAE_FORGIVE; shift ;;
-        *) echo "tc: unknown option $1" >&2; exit 64 ;;
+        -*) echo "amae: unknown option $1" >&2; usage >&2; exit 64 ;;
+        *) [ -z "$source" ] || { usage >&2; exit 64; }; source=$1; shift ;;
     esac
 done
+[ -n "$source" ] || { usage >&2; exit 64; }
+case $platform in hosted|bare) ;; *) usage >&2; exit 64 ;; esac
+AMAE_PLATFORM=$platform
+export AMAE_PLATFORM
+if [ -z "$output" ]; then
+    output=$(basename "$source" .amae)
+    [ "$platform" != bare ] || output=$output.o
+fi
 if [ ! -x "$core" ]; then
     echo "tc: no compiler at $core; run make in $home" >&2
     exit 1
@@ -41,5 +51,11 @@ fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 "$core" < "$source" > "$work/program.c"
+if [ "$platform" = bare ]; then
+    "$cc" -std=c11 -O2 -ffreestanding -fno-builtin -fno-stack-protector \
+        -mno-red-zone -fno-pic -fno-pie -Iruntime -I"$home/runtime" \
+        -c "$work/program.c" -o "$output"
+    exit 0
+fi
 "$cc" -std=c11 -D_POSIX_C_SOURCE=200809L -D_DEFAULT_SOURCE -O2 -w -I"$home/runtime" \
     "$work/program.c" "$home/runtime/amae.c" -o "$output" -lm
