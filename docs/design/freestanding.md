@@ -1368,9 +1368,9 @@ The design is accepted on 2026-12-06: the last control passes of both roles
 that raised blockers (red team, maintainer) ended with accept-with-changes, and
 those changes are made above.
 
-Decisions the owner is asked to confirm (reported 2026-12-06): `world "NAME"`
-reads the kernel command line on bare (ADR-4); the hosted platform gets the new
-formatter and the poisoned error path, proven identical by the golden runs (section
-9); a generation written to subvert the protocol is outside what renewal
-defends, because without a hypervisor nothing confines a kernel (section 4,
-ADR-2).
+Decisions confirmed by the owner on 2026-12-06: `world "NAME"` stays, reading
+the kernel command line on bare and the start event on wasm (ADR-4); the hosted
+platform takes the new formatter and the poisoned error path, proven identical
+by the golden runs (section 9); a generation written to subvert its neighbours
+stays outside the threat model, because the operating system is an
+experiment (section 10).
