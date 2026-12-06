@@ -184,7 +184,7 @@ ritual observe_field object, resource, path_, item, object_key, st
     if length of st > 0
         pair_ = st["between"]
         if length of pair_ == 0
-            pair_ = [st["manager"], item["manager"]]
+            pair_ = [st["side"], item["manager"]]
         end
     end
     let i = 1
@@ -200,7 +200,7 @@ ritual observe_field object, resource, path_, item, object_key, st
         i = i + 1
     end
     perform annotation with object, "amaenetes.io/parted" into loser
-    let seen = {"manager": item["manager"], "value": item["value"], "parts": item["parts"], "agreed": agreed, "parted": loser}
+    let seen = {"side": item["manager"], "value": item["value"], "parts": item["parts"], "agreed": agreed, "parted": loser}
     perform mediate_observe with st, seen, note "look", {"patience": note "patience", "threshold": note "threshold", "at": now} into result
     st = result["state"]
     let said = result["said"]

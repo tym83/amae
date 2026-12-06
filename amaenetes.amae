@@ -474,7 +474,8 @@ ritual describe all_nodes, all_pods, scheduler, spaces, bonds
                 perform field with free[nn], "cpu", 0 into cores
                 perform distrust with objects[pn], nn, bonds into wary
                 put nn into candidates
-                put [rank, 0 - lean, wary, 0 - cores / 1000, hash of ("pod:" + pn + " node:" + nn)] into order
+                perform gs_tie_key with pn, nn, {"proposer": "pod:", "acceptor": " node:"} into tie
+                put [rank, 0 - lean, wary, 0 - cores / 1000, tie] into order
             end
             recall pending pn wanted candidates order i pods objects up_nodes free fits likes ours wants why all_nodes residents machines dying ports placed guarded spaces around bonds
             j = j + 1

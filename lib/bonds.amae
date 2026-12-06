@@ -118,7 +118,31 @@ ritual two_digits n
     give back "" + n
 end
 
-# Preference strings already contain deterministic tie breaking.
+# Strict preference strings retain their order. Optional @ranks entries refine
+# ties with SHA-256; @tie_format supplies caller-specific text prefixes.
+ritual gs_tie_key proposer, acceptor, format_
+    perform field with format_, "proposer", "proposer:" into left
+    perform field with format_, "acceptor", " acceptor:" into right
+    give back hash of (left + proposer + right + acceptor)
+end
+
+ritual gs_preferences name, candidates, proposing, rankings, format_
+    let order = []
+    let i = 1
+    while i <= length of candidates
+        let other = candidates[i]
+        if proposing
+            perform gs_tie_key with name, other, format_ into tie
+        else
+            perform gs_tie_key with other, name, format_ into tie
+        end
+        put [rankings[other], tie, other] into order
+        recall name candidates proposing rankings format_ order
+        i = i + 1
+    end
+    perform sorted with candidates, order into ordered
+    give back ordered
+end
 ritual gs_match proposers, acceptors, likes, seats
     perform gs_match_allowed with proposers, acceptors, likes, seats, {} into homes
     give back homes
@@ -130,19 +154,24 @@ ritual gs_order items, keys_
 end
 
 ritual gs_match_allowed proposers, acceptors, likes, seats, allowed
+    perform field with likes, "@ranks", {} into rankings
+    perform field with likes, "@tie_format", {} into format_
     let shaped = {}
     let names = proposers + " " + acceptors
     let i = 1
     while i <= words of names
         let name = word i of names
         perform gs_words with likes[name] into preference
+        if place of name in rankings > 0
+            perform gs_preferences with name, preference, place of name in proposers > 0, rankings[name], format_ into preference
+        end
         shaped[name] = preference
-        recall names likes shaped proposers acceptors seats allowed
+        recall names likes shaped proposers acceptors seats allowed rankings format_
         i = i + 1
     end
     perform gs_words with proposers into ps
     perform gs_words with acceptors into ns
-    let data = {"pods": ps, "nodes": ns, "likes": shaped, "seats": seats}
+    let data = {"proposers": ps, "acceptors": ns, "likes": shaped, "seats": seats}
     let ranks = {}
     let held = {}
     let counts = {}
@@ -150,8 +179,8 @@ ritual gs_match_allowed proposers, acceptors, likes, seats, allowed
     let homes = {}
     let nexts = {}
     let i = 1
-    while i <= length of data["nodes"]
-        let nn = data["nodes"][i]
+    while i <= length of data["acceptors"]
+        let nn = data["acceptors"][i]
         counts[nn] = 0
         worst[nn] = 0
         let j = 1
@@ -164,8 +193,8 @@ ritual gs_match_allowed proposers, acceptors, likes, seats, allowed
         i = i + 1
     end
     i = 1
-    while i <= length of data["pods"]
-        let pn = data["pods"][i]
+    while i <= length of data["proposers"]
+        let pn = data["proposers"][i]
         while pn != ""
             perform field with nexts, pn, 1 into proposal
             homes[pn] = "nowhere"
@@ -249,6 +278,10 @@ end
 
 ritual trust_relate old, o, at
     let st = {}
+    perform field with old, "step", 0 into step
+    st["step"] = step + 1
+    perform field with old, "forgiven", [] into forgiven
+    st["forgiven"] = forgiven
     let fresh = 0
     let names = ["positive", "criticism", "contempt", "defensiveness", "stonewalling"]
     let negative = 0
@@ -341,13 +374,14 @@ ritual trust_relate old, o, at
         history = rest
     end
     st["history"] = history
-    st["pods"] = o["pods"]
+    st["members"] = o["members"]
     give back {"state": st, "health": health, "was": was_health, "fresh": fresh}
 end
 
 ritual trust_spoiled st
     perform field with st, "health", "" into health
     perform field with st, "scars", 0 into marks
+    perform trust_unforgiven with st into marks
     give back health == "failing" and marks >= 3
 end
 
@@ -366,84 +400,96 @@ ritual trust_wariness st, weighty
     give back wary
 end
 
-# Sort the keys of a map without changing its values.
-ritual trust_order_map value
-    let names = keys of value
-    let sort_keys = []
+# Forgiveness records scar identities, never subtracting from the total.
+ritual trust_unforgiven st
+    perform field with st, "scars", 0 into total
+    perform field with st, "forgiven", [] into forgiven
+    let marked = {}
     let i = 1
-    while i <= length of names
-        put [names[i]] into sort_keys
-        recall value names sort_keys
+    while i <= length of forgiven
+        let index = forgiven[i]["scar"]
+        if index >= 1 and index <= total
+            marked[index] = 1
+        end
+        recall st total forgiven marked
         i = i + 1
     end
-    perform sorted with names, sort_keys into names
-    let result = {}
-    i = 1
-    while i <= length of names
-        result[names[i]] = value[names[i]]
-        recall value names result
-        i = i + 1
-    end
-    give back result
+    give back total - length of marked
 end
 
-# Status keys have a fixed wire order; unknown extension fields are omitted.
+ritual trust_forgive st, at, reason
+    perform field with st, "scars", 0 into total
+    perform field with st, "step", 0 into step
+    perform field with st, "forgiven", [] into forgiven
+    let marked = {}
+    let i = 1
+    while i <= length of forgiven
+        marked[forgiven[i]["scar"]] = 1
+        recall st at reason total step forgiven marked
+        i = i + 1
+    end
+    perform stamp_of with at into stamp
+    i = 1
+    while i <= total
+        if place of i in marked == 0
+            put {"scar": i, "step": step, "at": stamp, "reason": reason} into forgiven
+        end
+        recall st reason total step forgiven marked stamp
+        i = i + 1
+    end
+    st["forgiven"] = forgiven
+    give back st
+end
+
+# Inspect serialized delimiters to distinguish containers without host APIs.
+# All scalar formatting remains the runtime's own JSON formatting.
+ritual trust_canonical value
+    let text = json of value
+    if part 1 1 of text == "{"
+        let names = keys of value
+        let order = []
+        let i = 1
+        while i <= length of names
+            put [names[i]] into order
+            recall value names order
+            i = i + 1
+        end
+        perform sorted with names, order into names
+        let result = {}
+        i = 1
+        while i <= length of names
+            perform trust_canonical with value[names[i]] into item
+            result[names[i]] = item
+            recall value names result
+            i = i + 1
+        end
+        give back result
+    end
+    if part 1 1 of text == "["
+        let result = []
+        let i = 1
+        while i <= length of value
+            perform trust_canonical with value[i] into item
+            put item into result
+            recall value result
+            i = i + 1
+        end
+        give back result
+    end
+    give back value
+end
+
 ritual trust_normalize st
+    let defaults = {"positive": 0, "criticism": 0, "contempt": 0, "defensiveness": 0, "stonewalling": 0, "scars": 0, "bids": 0, "towards": 0, "away": 0, "against": 0, "phase": "", "language": "", "spokenLanguages": [], "health": "", "ratio": "-", "lastSeen": "", "history": [], "members": {}, "step": 0, "forgiven": []}
+    let names = keys of defaults
     let result = {}
-    perform field with st, "positive", 0 into value
-    result["positive"] = value
-    perform field with st, "criticism", 0 into value
-    result["criticism"] = value
-    perform field with st, "contempt", 0 into value
-    result["contempt"] = value
-    perform field with st, "defensiveness", 0 into value
-    result["defensiveness"] = value
-    perform field with st, "stonewalling", 0 into value
-    result["stonewalling"] = value
-    perform field with st, "scars", 0 into value
-    result["scars"] = value
-    perform field with st, "bids", 0 into value
-    result["bids"] = value
-    perform field with st, "towards", 0 into value
-    result["towards"] = value
-    perform field with st, "away", 0 into value
-    result["away"] = value
-    perform field with st, "against", 0 into value
-    result["against"] = value
-    perform field with st, "phase", "" into value
-    result["phase"] = value
-    perform field with st, "language", "" into value
-    result["language"] = value
-    perform field with st, "spokenLanguages", [] into value
-    result["spokenLanguages"] = value
-    perform field with st, "health", "" into value
-    result["health"] = value
-    perform field with st, "ratio", "-" into value
-    result["ratio"] = value
-    perform field with st, "lastSeen", "" into value
-    result["lastSeen"] = value
-    perform field with st, "history", [] into value
-    result["history"] = value
-    perform field with st, "pods", {} into value
-    perform trust_order_map with value into entries
-    let names = keys of entries
     let i = 1
     while i <= length of names
-        perform trust_order_map with entries[names[i]] into entry
-        entries[names[i]] = entry
-        recall st result entries names
+        perform field with st, names[i], defaults[names[i]] into value
+        result[names[i]] = value
+        recall st defaults names result
         i = i + 1
     end
-    result["pods"] = entries
-    let history = result["history"]
-    i = 1
-    while i <= length of history
-        perform trust_order_map with history[i] into entry
-        history[i] = entry
-        recall st result history
-        i = i + 1
-    end
-    result["history"] = history
     if place of "turning" in st > 0
         result["turning"] = st["turning"]
     end
@@ -451,13 +497,17 @@ ritual trust_normalize st
 end
 
 ritual trust_bytes st
-    perform trust_normalize with st into ordered
+    # The formatter emits nan/inf/-inf for nonfinite values. Parsing its
+    # output rejects those tokens, including deeply nested or unknown fields.
+    let checked = meaning of json of st
+    perform trust_normalize with checked into normalized
+    perform trust_canonical with normalized into ordered
     give back json of ordered
 end
 
 ritual trust_from_bytes bytes
-    perform trust_normalize with meaning of bytes into st
-    give back st
+    perform trust_bytes with meaning of bytes into checked
+    give back meaning of checked
 end
 
 ritual mediate_record st, message, at
@@ -506,54 +556,54 @@ ritual mediate_observe st, seen, look, settings
         recall st seen look settings said path_
         i = i + 1
     end
-    let manager = seen["manager"]
+    let side = seen["side"]
     if length of keys of st == 0
-        st = {"path": path_, "manager": manager, "value": seen["value"], "elder": manager, "values": {}, "swaps": [], "count": 0, "resolution": "", "owner": "", "between": [], "scars": 0, "history": [], "restore": {}}
+        st = {"path": path_, "side": side, "value": seen["value"], "elder": side, "values": {}, "swaps": [], "count": 0, "resolution": "", "owner": "", "between": [], "scars": 0, "history": [], "restore": {}}
     end
     let restored = st["restore"]
     let own_restore = 0
     if length of keys of restored > 0
-        own_restore = manager == restored["manager"] and seen["value"] == restored["value"]
+        own_restore = side == restored["side"] and seen["value"] == restored["value"]
     end
-    let changed = (manager != st["manager"] or seen["value"] != st["value"]) and not own_restore
-    # A controller returning to exactly the pre-restore value still overwrote
-    # our successful patch, even if no intermediate look saw the restored value.
+    let changed = (side != st["side"] or seen["value"] != st["value"]) and not own_restore
+    # A side returning to exactly the pre-restore value still overwrote
+    # our successful restoration, even if no intermediate look saw the restored value.
     if length of keys of restored > 0 and not own_restore
         changed = 1
     end
     let swaps_ = st["swaps"]
-    if manager != st["manager"] and seen["value"] != st["value"] and not own_restore
-        put {"a": st["manager"], "b": manager, "look": look} into swaps_
+    if side != st["side"] and seen["value"] != st["value"] and not own_restore
+        put {"a": st["side"], "b": side, "look": look} into swaps_
         if st["resolution"] != ""
             let pair_ = st["between"]
-            if (st["manager"] == pair_[1] and manager == pair_[2]) or (st["manager"] == pair_[2] and manager == pair_[1])
+            if (st["side"] == pair_[1] and side == pair_[2]) or (st["side"] == pair_[2] and side == pair_[1])
                 st["count"] = st["count"] + 1
             end
         end
     end
-    perform mediate_swaps with swaps_, st["manager"], manager, look, settings["patience"] into counted
+    perform mediate_swaps with swaps_, st["side"], side, look, settings["patience"] into counted
     st["swaps"] = counted["recent"]
-    recall st seen settings look path_ manager changed said
+    recall st seen settings look path_ side changed said
     let values_ = st["values"]
     if not own_restore
-        values_[manager] = seen["value"]
+        values_[side] = seen["value"]
     end
     st["values"] = values_
     if st["resolution"] == "" and counted["count"] >= settings["threshold"]
-        st["between"] = [st["manager"], manager]
+        st["between"] = [st["side"], side]
         st["count"] = counted["count"]
         st["resolution"] = "open"
         st["began"] = look
-        st["latecomer"] = manager
-        if manager == st["elder"]
-            st["latecomer"] = st["manager"]
+        st["latecomer"] = side
+        if side == st["elder"]
+            st["latecomer"] = st["side"]
         end
-        let message = st["manager"] + " and " + manager + " keep overwriting " + path_
+        let message = st["side"] + " and " + side + " keep overwriting " + path_
         perform mediate_record with st, message, settings["at"] into st
         put {"type": "Warning", "reason": "Conflict", "message": message} into said
     end
-    recall st seen settings look path_ manager changed said
-    st["manager"] = manager
+    recall st seen settings look path_ side changed said
+    st["side"] = side
     st["value"] = seen["value"]
     st["restore"] = {}
     if st["resolution"] != ""
@@ -572,7 +622,7 @@ ritual mediate_observe st, seen, look, settings
                 put {"type": "Normal", "reason": "Agreed", "message": message} into said
             end
         else
-            if st["resolution"] == "yielded" and changed and seen["manager"] == st["latecomer"]
+            if st["resolution"] == "yielded" and changed and seen["side"] == st["latecomer"]
                 st["scars"] = st["scars"] + 1
             end
             if loser == pair_[1] or loser == pair_[2] or (st["resolution"] == "yielded" and st["scars"] >= 3)
@@ -602,20 +652,20 @@ ritual mediate_observe st, seen, look, settings
             end
         end
     end
-    recall st seen settings look path_ manager said
+    recall st seen settings look path_ side said
     let restore = ""
     if st["resolution"] == "consent" or st["resolution"] == "yielded"
         let chosen = st["owner"]
-        if manager != "mediator" and manager != chosen and place of chosen in st["values"] > 0
+        if side != chosen and place of chosen in st["values"] > 0
             restore = chosen
         end
     end
     give back {"state": st, "said": said, "restore": restore}
 end
 
-ritual mediate_restored st, manager, at
-    st["restore"] = {"manager": manager, "value": st["values"][manager]}
-    perform mediate_record with st, "Restored " + st["path"] + " to " + manager, at into st
+ritual mediate_restored st, side, at
+    st["restore"] = {"side": side, "value": st["values"][side]}
+    perform mediate_record with st, "Restored " + st["path"] + " to " + side, at into st
     give back st
 end
 

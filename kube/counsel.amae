@@ -684,12 +684,20 @@ ritual relate o, known, looks
     if place of key_ in kept > 0
         old = kept[key_]
     end
-    perform trust_relate with old, o, now into related
+    let moments = o
+    moments["members"] = o["pods"]
+    remove "pods" from moments
+    perform trust_relate with old, moments, now into related
     let st = related["state"]
     let fresh = related["fresh"]
     let health = related["health"]
     let was_health = related["was"]
-    body["status"] = st
+    st["pods"] = st["members"]
+    remove "members" from st
+    let status = st
+    remove "step" from status
+    remove "forgiven" from status
+    body["status"] = status
     # Read again: a list kept across the loops above would have faded.
     let remembered = note "kept"
     remembered[key_] = st

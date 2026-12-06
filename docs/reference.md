@@ -1034,43 +1034,77 @@ turn. `lib/kube.amae` learns this library automatically.
 | `gs_order items, keys_` | Stable lexicographic sorting, an alias of `sorted`; equal keys retain input order. |
 | `trust_health positive, negative` | `"stable"` below 0.01 negatives or at a ratio of at least 5:1, `"at risk"` at least 1:1, otherwise `"failing"`. |
 | `trust_relate old, moments, at` | Returns `{state, health, was, fresh}` after one observation. `old` may be `{}`. |
-| `trust_spoiled st` | One for failing health with at least three scars, otherwise zero. |
+| `trust_spoiled st` | One for failing health with at least three unforgiven scars, otherwise zero. |
+| `trust_forgive st, at, reason` | Marks every currently unforgiven scar, preserving its identity and the total count; returns updated state. |
 | `trust_wariness st, weighty` | Scars plus three for at-risk health or ten for failing health; doubled when `weighty` is nonzero. |
 | `trust_bytes st` | JSON status with a fixed top-level key order, numeric flags and no boolean or null values. |
 | `trust_from_bytes bytes` | Reads JSON and supplies missing status defaults. Unknown top-level extensions are omitted. |
 | `mediate_observe st, seen, look, settings` | Returns `{state, said, restore}` for one disputed resource field. |
-| `mediate_restored st, manager, at` | Records a successful restoration and returns the updated state. |
+| `mediate_restored st, side, at` | Records a successful restoration and returns the updated state. |
 | `part_reconcile state, nodes, pods, ticking` | Returns `{state, acts}` for one observation of gentle parting. |
 
 Matching uses proposer-led deferred acceptance, including displacement from
 full acceptors. Names must be distinct across the two sides. Preferences
 contain distinct names from the opposite side; acceptance requires both
-sides to list each other. Ties must already be resolved in the preference
-strings. The scheduler retains its existing ranking keys and stable ordering.
+sides to list each other. Strict preference strings retain their supplied order. For ties, add
+`likes["@ranks"] = {name: {candidate: numericRank}}`; lower ranks win.
+Every listed candidate of a ranked participant needs a rank. Equal ranks
+are ordered by ascending `hash of ("proposer:" + p + " acceptor:" + a)`,
+the lowercase SHA-256 hexadecimal digest of that UTF-8 text. The pair is
+always oriented proposer then acceptor, even when ordering an acceptor's
+preferences. A digest collision falls back to candidate name.
+`likes["@tie_format"] = {"proposer": "prefix", "acceptor": "separator"}`
+overrides the two literal prefixes; those two metadata keys are reserved.
+`gs_tie_key proposer, acceptor, format_` exposes the same key calculation,
+with `{}` selecting the default. Amaenetes explicitly passes
+`{"proposer": "pod:", "acceptor": " node:"}` while building its original
+multi-component ranking keys, preserving its existing order. Ordered strings
+without `@ranks` are not re-sorted. Proposer optimality and strict stability
+are with respect to the deterministic refinement; the original tied ranks
+also have no strictly blocking pair (weak stability).
 Zero capacity is supported. Empty sides and empty preferences are allowed.
 
 Trust moments contain numeric `positive`, `criticism`, `contempt`,
 `defensiveness`, `stonewalling`, `new scars`, `distance scars`, `bids`,
-`towards`, `away`, and `against`; strings `phase` and `language`; a `pods`
+`towards`, `away`, and `against`; strings `phase` and `language`; a `members`
 map; and a `told` list of history messages. `partner.name` supplies the name
 when a language is first recorded. Signal weighting is done by the caller.
-Existing moment and bid totals fade by 0.99 and round to two decimal places;
-scars never fade. With at least 20 bids, turning below 33% means failing and
+Each `trust_relate` call increments `step` once and multiplies existing
+moment and bid totals by 0.99, rounding to two decimals as before. Elapsed
+wall time never changes fading: `at` supplies only timestamps (`lastSeen`
+and history). Replaying the same calls with the same arguments gives the
+same serialized bytes. Fading uses repeated multiplication, never host
+powers or logarithms. Decimal arithmetic uses addition, subtraction,
+multiplication and division; existing explicit whole-number rounding keeps
+the thresholds unchanged. Calendar remainder operations use integers.
+Scars never fade. `trust_forgive` does not constitute an observation or fade
+totals: it marks each unforgiven scar with `{scar, step, at, reason}` using
+the current observation step and a UTC timestamp. Repeated forgiveness is
+idempotent until new scars arrive. The total `scars` remains unchanged;
+`trust_spoiled` excludes marked identities, while `trust_wariness` still
+counts the permanent total. Amaenetes never calls forgiveness. With at least 20 bids, turning below 33% means failing and
 below 86% means at best at risk. History retains the last ten entries.
 `fresh` reports new negatives, distance scars, bids turned away or against,
 phase/language/health changes, or new history; the caller decides when to
 persist unchanged observations. State includes `health`, string `ratio`,
-`lastSeen`, `history`, `spokenLanguages`, `pods`, and `turning` when bids exist.
+`lastSeen`, `history`, `spokenLanguages`, `members`, and `turning` when bids exist.
 Serialization supplies zero numeric totals, empty strings/lists/maps, and
-`"-"` for an absent ratio. Pod names, pod-record keys and history-record keys are sorted lexically.
+`"-"` for an absent ratio. All map keys, at every depth, are sorted lexically; list order is retained.
+The neutral `members` map replaces the old adapter's `pods` field. Defaults
+also include `step=0` and `forgiven=[]`. `trust_bytes` validates the runtime's
+serialized input before normalization, rejecting NaN and positive or negative
+infinity even in nested values or unknown extensions. Finite numbers are
+printed solely through the runtime JSON formatter, without an alternative
+float formatter. Quoted strings such as `"nan"` remain ordinary strings.
+`trust_from_bytes` applies the same finite-number validation.
 
-Mediation starts with `{}`. `seen` contains `manager`, `value` (serialized
-text), `parts` (field path components), `agreed` (manager or empty string),
-and `parted` (manager or empty string). `settings` contains `patience`,
+Mediation starts with `{}`. `seen` contains `side`, `value` (serialized
+text), `parts` (field path components), `agreed` (side or empty string),
+and `parted` (side or empty string). `settings` contains `patience`,
 `threshold`, and `at`; the operators use six looks and three swaps. A rolling
 window of three times patience counts swaps between the same pair. `said`
 is an ordered list of `{type, reason, message}` events; their history is
-already recorded in `state`. `restore` is a manager name or an empty string.
+already recorded in `state`. `restore` is a side name or an empty string.
 The caller sends events, applies any restoration using `state.values`, calls
 `mediate_restored` only after success, emits its Restored event, then persists
 the quarrel. Resolution is empty, `open`, `consent`, `yielded`, or `parted`.
