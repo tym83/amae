@@ -1,6 +1,6 @@
 ---
-title: Run Amae without an operating system and let kernels of one machine rewrite each other
-status: in-review
+title: Run Amae without an operating system, on bare hardware and as a WebAssembly module
+status: accepted
 tier: 2
 authors: [tym83]
 reviewers:
@@ -14,21 +14,25 @@ reviewers:
 review-closes: 2026-12-08
 ---
 
-# Run Amae without an operating system and let kernels of one machine rewrite each other
+# Run Amae without an operating system, on bare hardware and as a WebAssembly module
 
 ## 1. Summary
 
 Amae programs today run only as ordinary processes on Linux or macOS. This
-design lets the same programs run inside an operating system kernel, with no C
-library underneath, and lets souls that live in different kernels of one
-machine write each other letters, wound and thank each other, and agree on
-things together. The first user is a research operating system in which three
-kernels share one x86 machine and rewrite each other in turn: one kernel writes
-a new version of a neighbour, the other checks it, and the new kernel is kept
-only if both agree. The relationships between the kernels (consent, trust,
-scars, forgiveness, the lineage of generations) are what Amae already
-expresses, so the protocol that decides whether a kernel lives is written in
-Amae, while drivers and the kernels themselves stay in C.
+design lets the same programs run where there is no operating system and no C
+library underneath: on bare x86-64 hardware booted by a minimal kernel, and as
+a WebAssembly module that any kernel able to run WebAssembly can host. It also
+lets souls that live in different kernels of one machine write each other
+letters, wound and thank each other, and agree on things together. The first
+user is a research operating system in which three kernels, written from
+scratch in Lisp, Amae and C and built in entirely different ways, share one x86
+machine and rewrite each other in turn. The three kernels have no user space,
+no C library and no language in common, so the protocol that decides whether a
+kernel lives runs in each of them as the same WebAssembly module, compiled from
+Amae. The relationships between the kernels (consent, trust, scars,
+forgiveness, the lineage of generations) are what Amae already expresses; the
+operating system project defines the renewal policy itself, and this design
+gives it a language that runs inside its kernels.
 
 ## 2. Glossary
 
@@ -46,6 +50,12 @@ Amae, while drivers and the kernels themselves stay in C.
   a process of an operating system.
 - **Bare platform**: the runtime built with `-ffreestanding -nostdlib`, linked
   into a kernel image and run directly on the hardware.
+- **Wasm platform**: the runtime and a compiled program built for `wasm32` as
+  a WebAssembly 1.0 module that a kernel's engine runs; it talks to the kernel
+  only through the imports and events of 6.3a.
+- **Event**: one thing the host hands to a wasm module in a call of
+  `amae_step`: a letter, a fired timer, an answer, a change of a neighbour's
+  presence, or the start.
 - **Platform layer**: the narrow C interface through which the language core
   asks for memory, time, output, wake-ups and messages. Each platform implements
   it once.
@@ -56,36 +66,21 @@ Amae, while drivers and the kernels themselves stay in C.
   virtualization, as in CI runners and in pods on the workshop cluster.
 - **Slot**: a part of the machine given to one kernel: a set of CPUs and a
   physical memory range.
-- **Instance**: one kernel running in one slot. Each boot of an instance has an
-  **epoch**: the pair (generation, boot counter).
+- **Instance**: one running copy of an Amae program in one kernel or slot. Each
+  start of an instance has an **epoch**.
 - **IPI** (inter-processor interrupt): an interrupt one CPU sends to another
-  through the local APIC. Here it wakes a neighbour that has mail, and the INIT
-  IPI stops a CPU for real.
-- **Ring**: a single-producer single-consumer circular buffer in memory shared
-  by two instances, one per direction of every pair.
+  through the local APIC. In the bare test kernel it wakes a neighbour that has
+  mail, and the INIT IPI stops a CPU.
+- **Ring**: a single-producer single-consumer circular buffer in shared memory,
+  one per direction of every pair of instances.
 - **Elsewhere soul**: a soul declared as living in another instance
   (`soul vera is elsewhere`).
 - **Absence**: the state of an instance that has made no progress for the
   absence period; its souls are treated as gone. The word is chosen so as not to
   collide with `wait for silence`, which already means "nobody can move".
 - **Generation**: one kernel image with its lineage: the generation it was
-  written from, its author, and the SHA-256 of its bytes.
-- **Ledger**: the record, kept by every instance in its own slot entry, of
-  every round of renewal it has seen decided: round number, slot, generation,
-  verdict.
-- **Round of renewal**: one cycle in which one instance (the **candidate**) is
-  replaced, one neighbour (the **author**) provides the new image and the other
-  (the **verifier**) checks it.
-- **Multikernel patches**: the RFC series "kernel: Introduce multikernel
-  architecture support" by Cong Wang: v1 with 7 patches on 2025-09-18
-  ([kexec list](https://lists.infradead.org/pipermail/kexec/2025-September/033829.html)),
-  v2 with 16 patches on 2025-10-19
-  ([LKML](https://lkml.indiana.edu/2510.2/04050.html),
-  [LWN](https://lwn.net/Articles/1042586)). It loads several Linux kernels with
-  `kexec_file_load`, gives each its CPUs and memory, brings CPUs up with an x86
-  INIT trampoline and adds an IPI messaging framework.
-- **Jailhouse**: a partitioning hypervisor by Siemens that splits a machine
-  into cells; a Linux root cell owns the hypervisor and creates the others.
+  written from, its author, and the hash of its bytes. The operating system
+  keeps the lineage; Amae reads and writes its records through `ask machine`.
 - **Workshop cluster, stand**: the Kubernetes cluster where heavy builds and
   QEMU runs happen (never on a developer's laptop), and the Amae test cluster in
   it.
@@ -121,78 +116,92 @@ statements need a message protocol.
 
 Goals, each checked by a test named in section 12:
 
-1. The same runtime source builds for two platforms. On hosted, every golden
-   program gives byte-identical output, errors and exit codes, with glibc and
-   with musl (the container image), and `make bootstrap` and `make ddc` stay
-   green.
+1. The same runtime source builds for three platforms: hosted, bare and wasm.
+   On hosted, every golden program gives byte-identical output, errors and exit
+   codes, with glibc and with musl (the container image), and `make bootstrap`
+   and `make ddc` stay green.
 2. On bare, every golden program that does not need an operating system
    compiles, runs in QEMU from a Multiboot image, and its output, error output
    and exit code are byte-identical to the same recordings, on both recorded
    runs.
-3. A program that uses a construct needing an operating system fails to
-   compile for bare with a message naming the line, the construct and what to
-   do instead.
-4. Souls in different instances on different CPUs of one QEMU machine exchange
-   letters through shared-memory rings and IPIs; consent, togetherness and the
-   feelings that touch the partner (`wound`, `thank`, `apologize`, `leave`) work
-   between them with the same meaning as in one program; an instance that stops
-   or hangs is treated as absent after a bounded time.
-5. An Amae program loads a kernel image into a neighbour's slot, starts it,
-   hands it its role, and rolls it back to the previous generation unless the
-   verifier keeps it. A full circle in which each of three instances is rebuilt
-   once, plus bad generations that the quorum rejects, passes in QEMU with bare
-   kernels and then with Linux kernels.
+3. On wasm, the same eligible golden programs compile to a `wasm32` module
+   that imports only the functions of the `amae` interface (6.3a), run in a
+   reference host, and give byte-identical output, error output and exit code,
+   on both recorded runs.
+4. A program that uses a construct needing an operating system fails to
+   compile for bare or wasm with a message naming the line, the construct and
+   what to do instead.
+5. Souls in different instances exchange letters through the platform's letter
+   calls; consent, togetherness and the feelings that touch the partner
+   (`wound`, `thank`, `apologize`, `leave`) work between them with the same
+   meaning as in one program, and an instance that stops or hangs is treated
+   as absent after a bounded time. This is proven with three bare instances on
+   different CPUs of one QEMU machine, linked by shared-memory rings and IPIs,
+   and with three wasm instances in the reference host.
+6. `ask machine` gives an Amae program the host's commands for the lineage and
+   the slots (read and write a lineage record, stop and start a slot), so that
+   the operating system's renewal protocol can be written in Amae. A test
+   program drives a circle of three slots in the reference host and in the
+   bare QEMU machine, with a bad generation that is rolled back.
 
 Non-goals:
 
-- Running the compiler itself on bare. The compiler stays hosted and
-  cross-compiles programs for bare.
-- `hear world`, `ask world`, `listen to world` and files on bare. A kernel has
-  no shell and no file system at this level; the C side of the kernel offers
-  its own commands through `ask machine` (section 6.6).
-- Protection against a malicious generation. The kernels share physical
-  memory in ring 0 with no hypervisor and no IOMMU (ADR-2 explains why), so an
-  image written to subvert the protocol can overwrite its neighbours. The
-  protocol protects against faulty generations: images that do not boot, hang,
-  fail their tests, or lie by mistake. Section 10 states this limit once.
+- Running the compiler itself on bare or wasm. The compiler stays hosted and
+  cross-compiles programs.
+- `hear world`, `ask world`, `listen to world` and files on bare and wasm. A
+  kernel has no shell and no file system at this level; the kernel offers its
+  own commands through `ask machine` (section 6.5).
+- The renewal policy: who writes, who verifies, when a generation is kept,
+  trust and repair. It belongs to the operating system's design (its section
+  6.18), which writes it in Amae on top of this design.
+- The letter format inside the operating system's rings and the machine
+  hand-over code. The operating system defines them; Amae binds to them
+  through the platform calls of 6.4.
+- Protection against a malicious generation. Kernels that share physical
+  memory in ring 0 can overwrite each other; section 10 states this limit
+  once.
 - Device drivers, a file system or a network stack written in Amae.
 - Other architectures than x86-64 for bare, other boot protocols than
-  Multiboot 1, and more than three slots in the tests (the layout allows up to
-  eight).
-- Upstreaming the multikernel patches or our changes to them.
+  Multiboot 1, `wasm64`, and more than three instances in the tests.
 
 ## 5. User stories
 
-1. As the author of the self-modifying OS, I write the renewal protocol in Amae,
-   compile it for bare, link it into my kernel and boot it in QEMU, so that the
-   decision whether a kernel lives is a readable program.
+1. As the author of the self-modifying OS, I write the kernels' protocol in
+   Amae, compile it to one WebAssembly module and run it unchanged in three
+   kernels with three different engines, so that the decision whether a kernel
+   lives is a readable program.
 2. As a language maintainer, I change the runtime and run `make test` and
-   `make test-bare`; both prove that hosted and bare say the same, byte for byte.
+   `make test-bare` and `make test-wasm`; they prove that hosted, bare and wasm
+   say the same, byte for byte.
 3. As a kernel developer, I write a program in which `vera` lives in another
    kernel; `send vera "ready"`, `wound vera` and `together with vera … apart …
    end` behave as in one program, and a kernel that stops or hangs makes my soul
    go `apart` instead of waiting forever.
-4. As an operator of the research machine, I read on the log console which
-   generation each slot runs, who wrote it, who verified it, and every rejection
-   with its reason and the scar it left.
+4. As a kernel developer, I embed the module in my engine, provide seven
+   imports and feed events, and can snapshot or move the module between any
+   two calls, because it keeps no stack between them.
 5. As a newcomer, I read `README.md` or `README.ru.md` and `docs/reference.md`
-   or `docs/reference.ru.md`, build and boot `hello` on bare, and learn which
-   statements are not available on bare and why.
+   or `docs/reference.ru.md`, build and boot `hello` on bare, run it as a
+   module in the reference host, and learn which statements are not available
+   there and why.
 
 ## 6. Proposal
 
 ### 6.0 How it fits together
 
 ```
- one x86 machine, three slots
- ┌───────────── slot 0 ─────────────┐ ┌──── slot 1 ────┐ ┌──── slot 2 ────┐
- │ CPUs 0-1, memory A               │ │ CPUs 2-3, B    │ │ CPUs 4-5, C    │
- │ C: drivers, boot, ask machine    │ │ ...            │ │ ...            │
- │ Amae: renewal.amae (soul k0)     │ │ (soul k1)      │ │ (soul k2)      │
- │ runtime core + bare platform     │ │                │ │                │
- └──────────────┬───────────────────┘ └───────┬────────┘ └───────┬────────┘
-                └── shared region: header, slot table, ledgers, archive, rings ──┘
-                    wake-ups by IPI
+ one x86 machine, three kernels written from scratch
+ ┌──── graph kernel (Lisp) ────┐ ┌─ relations kernel (Amae) ┐ ┌─── time kernel (C) ───┐
+ │ WAMR                        │ │ interpreter in Amae      │ │ wasm3                 │
+ │  └ protocol.wasm (Amae)     │ │  └ protocol.wasm (Amae)  │ │  └ protocol.wasm      │
+ │     imports: letter_send,   │ │                          │ │                       │
+ │     timer_set, console,     │ │                          │ │                       │
+ │     lineage_*, slot_*,      │ │                          │ │                       │
+ └──────────────┬──────────────┘ └────────────┬─────────────┘ └───────────┬───────────┘
+                └──────── letters in the operating system's rings ─────────┘
+
+ for Amae's own tests: three bare instances in one QEMU machine (rings + IPIs),
+ or three wasm instances in the reference hosts
 ```
 
 ### 6.1 What the user sees
@@ -206,15 +215,19 @@ use it, and the README shows how to run it.
 ```
 $ bin/tc examples/hello.amae --platform=bare -o hello.o
 $ make bare PROG=examples/hello.amae          # build/bare/hello.mb, a Multiboot image
-$ make run-bare PROG=examples/hello.amae      # boots it in QEMU
+$ bin/run-bare examples/hello.amae            # boots it in QEMU
 hello, world
 $ echo $?
 0
 ```
 
 `make run-bare` connects COM1 to the terminal's standard output and COM2 to
-its standard error, passes `ARGS=` to the program's command line, and exits
-with the program's own exit code. By hand the same steps are:
+its standard error, passes `ARGS=` to the program's command line, and prints
+the program's exit code; GNU make cannot pass any code but 0 and 2 through, so
+`bin/run-bare PROG [ARGS...]` does the same and exits with the program's own
+code, 0 to 255. Golden programs whose recording is a compile error are checked
+on bare by compiling them for bare and comparing the error and its exit code
+with the recording. By hand the same steps are:
 
 ```
 bin/tc prog.amae --platform=bare -o prog.o
@@ -242,11 +255,27 @@ build it without --platform=bare, or pass values on the kernel command line and 
 The compiler reports every such construct in the program, not only the first,
 and exits with the usual compile-error code.
 
+For wasm the prerequisites are `clang` and `wasm-ld` with the WebAssembly
+target (LLVM 17 or later), wabt for the module checks, and CMake for the WAMR
+host; `make` builds both reference hosts from pinned sources, and the
+build image carries all of it:
+
+```
+$ bin/tc examples/hello.amae --platform=wasm -o hello.wasm
+$ make run-wasm PROG=examples/hello.amae          # runs it in the wasm3 host
+hello, world
+$ make run-wasm PROG=examples/hello.amae HOST=wamr
+hello, world
+```
+
+The same constructs are rejected for wasm, with `the wasm platform` in the
+message, and the same next step.
+
 New words, available on both platforms and contextual rather than reserved:
 
 ```
 soul vera is elsewhere           a soul that lives in another instance
-ask machine c into x             a command to the C side of the kernel (6.6)
+ask machine c into x             a command to the kernel that runs it (6.5)
 ```
 
 With an elsewhere soul a program may use `send`, `receive from`, `receive
@@ -262,7 +291,7 @@ words told face to face do not`.
 
 ### 6.2 Splitting the runtime
 
-The runtime is split into the language core, shared libraries and two platform
+The runtime is split into the language core, shared libraries and three platform
 files:
 
 - `runtime/core/*.c`: souls, rounds, relationships, values, JSON, messages to
@@ -275,21 +304,24 @@ files:
   test list from the source: `%s %.*s %d %lld %zu %x %04x %08x` and decimals),
   `num.c` (decimal to text exactly as glibc's `%.*g` loop of `decimal_text`
   prints it, including exponent layout such as `1e+21`; text to decimal with
-  correct rounding; `floor`; `fmod`), and `jmp.S` (setjmp and longjmp for
-  x86-64 and arm64).
+  correct rounding; `floor`; `fmod`), and, in PR 1 only, `jmp.S` (setjmp and
+  longjmp for x86-64 and arm64), which PR 2 removes together with every
+  `longjmp` (ADR-5).
 - `runtime/hosted.c`: the platform layer over libc and POSIX, with everything
   that needs an operating system (`ask world`, `listen to world`, files, SIGTERM,
   the history file, the machine file of 6.4).
 - `runtime/bare/`: the platform layer for a kernel and the minimal Multiboot
   test kernel.
+- `runtime/wasm/`: the platform layer over the imports of 6.3a and the exports
+  `amae_init`, `amae_alloc` and `amae_step` (PR 2).
 - `runtime/amae.c` stays as a unity file that includes the core, the libraries
   and `hosted.c`. Every current consumer keeps working unchanged: `bin/tc`,
   the Makefile, `tests/golden.sh`, `tests/test_amae.py`, `tools/make_golden.py`,
   the Dockerfile, and `tools/ddc.amae`, whose build command is part of what DDC
   compares. The core objects are the same source in both builds.
 
-The platform interface (`runtime/platform.h`); stage 1 adds the first block,
-stage 2 the second, stage 3 the third:
+The platform interface (`runtime/platform.h`); PR 1 adds the first block, PR 2
+reshapes it for events, PR 3 adds letters and PR 4 the machine:
 
 ```c
 /* stage 1 */
@@ -304,17 +336,23 @@ int      pf_wait(uint64_t deadline_ns);      /* sleep until an event or the dead
 const char *pf_env(const char *name);        /* environment, or the boot command line */
 int64_t  pf_runs(const char key[65]);        /* runs of this program so far, then +1 */
 int      pf_args(char ***argv);
-/* stage 2 */
-int      pf_ring_put(int peer, const void *msg, size_t n);   /* 0 when full */
-int      pf_ring_take(int *peer, void *msg, size_t cap);
-void     pf_progress(void);                  /* called by the round loop */
-uint64_t pf_peer_progress(int peer);
-/* stage 3 */
-int      pf_machine(const char *json, size_t n, char **out, size_t *outn, uint64_t deadline_ns);
+/* PR 2: events. The loop itself lives in runtime/core.h (amae_world_start,
+   amae_world_event), which platforms call; these are what they provide. */
+int      pf_timer_set(uint64_t deadline_ns);         /* replaces pf_wait */
+void     pf_finish(int code);                        /* replaces pf_exit; returns */
+_Noreturn void pf_out_of_memory(void);               /* exit 1, halt, or trap */
+/* PR 3 */
+int      pf_letter_send(int instance, const void *msg, size_t n);  /* 0 when full */
+/* PR 4 */
+int      pf_machine(uint32_t request_id, const char *json, size_t n);  /* answer comes as an event */
 ```
 
-`endure` keeps its meaning: errors unwind with `amae_longjmp` to the frame of
-the soul's attempt on both platforms.
+In PR 1 `endure` keeps its meaning by unwinding with `amae_longjmp` to the
+frame of the soul's attempt. From PR 2 on, errors poison the world on every
+platform (6.3a, ADR-5), with the same meaning. PR 1 was already under way when
+the wasm platform was added, so its `jmp.S` and `pf_wait`/`pf_exit` live for
+one pull request; reordering would have discarded more finished work than it
+saves.
 
 ### 6.3 The bare platform and its test kernel
 
@@ -326,7 +364,7 @@ the soul's attempt on both platforms.
   long mode, SSE and the FPU; and calls `bare_main` with the Multiboot
   information.
 - `serial.c`: COM1 carries what souls say, COM2 what they complain about (the
-  same bytes as stderr on hosted), COM3 the log of the machine (6.7), COM4 the
+  same bytes as stderr on hosted), COM3 the log of the machine, COM4 the
   exit record. Writes take a machine-wide spinlock so lines from instances do
   not interleave.
 - `alloc.c`: a first-fit allocator with boundary tags and coalescing over the
@@ -343,8 +381,8 @@ the soul's attempt on both platforms.
   `AMAE_FATE` work as on hosted.
 - Run history: `pf_runs` returns the number given by the boot option
   `amae.runs=N`. Whoever starts the kernel knows it: the test harness passes 0
-  and then 1, and the loader of 6.6 passes the number of times the generation
-  has run, which it reads from the ledgers. Nothing is printed when it is
+  and then 1, and a loader passes the number of times the generation has run,
+  which it reads from the lineage. Nothing is printed when it is
   missing; the count is then 0, as with a fresh history file on hosted.
 - `exit.c`: `pf_exit(code)` writes `exit <code>\n` to COM4 and then writes 0 to
   the `isa-debug-exit` port. The harness takes the exit code from COM4 (0 to
@@ -358,35 +396,242 @@ and emits `amae_program` without `main`. `learn` works at compile time.
 new for this: the compiler reads `AMAE_PLATFORM` with `world`, which the seed
 already understands, and `bin/tc` translates `--platform=bare` into it.
 
+
+### 6.3a The wasm platform
+
+The operating system's three kernels run WebAssembly with three different
+engines: WAMR's classic interpreter in the graph kernel, which is written in
+Lisp, an interpreter written in Amae in the relations kernel, and wasm3 in the
+time kernel, which is written in C. A module therefore uses only WebAssembly 1.0 (MVP)
+plus bulk memory and mutable globals, and nothing else: no sign-extension or
+saturating conversion operators, no reference types, no threads, no exception
+handling, no SIMD and no multi-value results. These limits also keep execution
+deterministic, so that the kernel that replays its journal gets the same
+result.
+
+**Build.** `bin/tc --platform=wasm prog.amae -o prog.wasm` compiles the program
+to C as for bare, then compiles it with the core, `runtime/lib` and
+`runtime/wasm/` using `clang --target=wasm32-unknown-unknown -mcpu=mvp
+-mbulk-memory -mmutable-globals -ffreestanding -nostdlib`. `-mcpu=mvp` matters:
+without it clang's default CPU turns on sign-extension, saturating conversions
+and reference types, which a strict MVP interpreter rejects at load time. The
+link uses `wasm-ld --no-entry --stack-first -z stack-size=262144` and exports
+exactly the symbols below; `--stack-first` puts the C stack at the bottom of
+memory, so an overflow traps below address 0 instead of running into data.
+Helpers that clang would take from compiler-rt (128-bit multiplication behind
+the runtime's overflow checks, for example) come from `runtime/lib/builtins.c`,
+so the module imports nothing from `env`.
+
+Conversions whose result C leaves undefined are made explicit in the core: a
+decimal too large for a whole number converts the way x86-64 hosted does
+today (to the smallest 64-bit integer), on every platform, so `1e20` truncated
+to whole periods prints the same everywhere.
+
+**Checks of the module.** `tests/test_wasm_interface.py` builds every eligible
+golden program and checks each module three ways. `wasm-validate` from wabt runs
+with every post-MVP feature disabled except bulk memory and mutable globals, so
+it judges the instructions themselves, not the `target_features` section, which
+the build writes about itself and a strip can remove. A scan of the code section
+fails on the opcodes of sign extension (`0xC0`–`0xC4`) and of saturating
+conversions (`0xFC 0x00`–`0x07`). The import and export sections must hold
+exactly the lists below, with exactly these signatures, and the module must
+have exactly one mutable global, the stack pointer. Mutation fixtures (a module
+with one `i32.extend8_s`, one with `target_features` stripped, one with an extra
+import from `env`) must fail the test.
+
+**Event model.** A module may move from one kernel to another while it runs,
+and a call stack cannot be carried between different engines. Between two calls
+the module therefore has no live stack: everything it knows lies in its linear
+memory. The stack pointer is back at its initial value after every call, so a
+snapshot is the memory's bytes and its size in pages, nothing more. Hosts
+cannot read the stack pointer, which is not exported, so the module checks it
+itself. Each export is a frameless wrapper written in WebAssembly assembly
+(`runtime/wasm/entry.s`): it reads `__stack_pointer`, which must equal the
+linker's `__stack_high`, calls the C function, reads it again, and returns
+error code 3 (stack drift) when either reading differs. Because the wrapper
+has no frame, the readings measure the pointer itself and not a function's own
+frame. Fixtures built at
+`-O0` and `-O2` show that a normal run never reports drift and that a variant
+leaking stack in one call always does. What the host itself still owes the module (timers it has armed, machine
+requests it has not answered, letters it has not delivered) is written next to
+the snapshot and restored with it. The module exports:
+
+| export | meaning |
+|---|---|
+| `memory` | the linear memory |
+| `amae_init() -> i32` | prepares the module's memory; 0 or an error code |
+| `amae_alloc(len: i32) -> i32` | returns a buffer in linear memory where the kernel places the next event |
+| `amae_step(ptr: i32, len: i32) -> i32` | handles one event and runs rounds; returns 0 when every soul waits for an event, 1 when the round budget ran out and there is more to do, 256 + exit code when the program has ended, or an error code (2 to 255) |
+
+The round budget comes with the start event (default 10,000 rounds per call;
+each kernel chooses it so that one call on its engine lasts at most a quarter
+of the absence period, because a module that stays inside one call longer is
+reported absent),
+so a soul that loops without waiting still returns control to the kernel, which
+can snapshot or move the module and then call `amae_step` with a `continue`
+event.
+
+Every event carries its time, which is the only clock the module has: the
+kernel's monotonic time, or on the deterministic kernel the logical time of its
+journal. The kinds:
+
+| event | carries |
+|---|---|
+| `start` | interface version, arguments, run count, round budget, memory limit in pages, absence period (the operating system passes its own, 5 s; the reference hosts default to 2 s), a 64-bit seed for everything the language draws by chance, the wall-clock time at start, and `name=value` pairs (`AMAE_CLOCK`, `AMAE_FATE`, `AMAE_DETERMINISTIC`, and the values `world "NAME"` reads) |
+| `letter` | the sending instance and the payload |
+| `space` | an instance whose ring has room again after `letter_send` returned 0 |
+| `timer` | the deadline that fired |
+| `answer` | the request id and the answer of a machine request |
+| `presence` | an instance and whether it is now absent or back |
+| `continue` | nothing; resumes after a call that returned 1 |
+
+`now` is the wall-clock time at start plus the time elapsed since the start
+event, or `AMAE_CLOCK` when it is given, as on hosted. Nothing else is random
+and nothing reads a clock, so a journal of events determines the run.
+
+The module imports only these functions from the module `amae`, and every one
+returns at once:
+
+| import | meaning |
+|---|---|
+| `letter_send(to: i32, kind: i32, ptr: i32, len: i32) -> i32` | sends a letter of `kind` 1 (Amae) to instance `to`, at most 4 KiB of opaque bytes; 1 when sent, 0 when the ring is full (a `space` event follows), negative on error |
+| `timer_set(deadline_ns: i64) -> i32` | asks for a `timer` event at the deadline |
+| `lineage_read(req: i32, gen: i32) -> i32` | requests the lineage record of generation `gen`; it arrives in an `answer` event |
+| `lineage_write(req: i32, ptr: i32, len: i32) -> i32` | requests that a lineage record be appended |
+| `slot_stop(req: i32, slot: i32) -> i32` | requests that a slot be stopped through the machine hand-over code |
+| `slot_start(req: i32, slot: i32, gen: i32) -> i32` | requests that a generation be started in a slot |
+| `console(stream: i32, ptr: i32, len: i32)` | stream 1 is what souls say, 2 what they complain about, 3 the log |
+
+Memory grows with `memory.grow` up to the limit carried in the start event;
+the module refuses to grow past it even where the engine would allow more, so
+a module moved to another kernel, or a journal replayed there, runs out of
+memory at the same point. When growth is
+refused, the runtime writes `amae: out of memory` to stream 2 and executes
+`unreachable`; a host that sees this trap right after that line reports exit
+code 1, as hosted does, and treats any other trap as a fault of the module.
+
+**The runtime under events.** The runtime already keeps every soul's state on
+the heap: the compiled code of a unit is a `step` function that performs one
+instruction of one soul, and the round loop calls it. Under events the loop
+becomes reentrant. The core exposes it in `runtime/core.h` (what platforms
+call: `amae_world_start`, `amae_world_event`), separate from
+`runtime/platform.h` (what platforms provide). Hosted feeds it the same events
+plus three of its own, a line from the world, the end of the world's input and
+SIGTERM, so `hear world` and `listen to world` no longer poll inside a step.
+
+Souls now wait in two ways. A soul waits *inward* when only another soul of the
+same instance can end its wait, and *outward* when an event can (a letter from
+an elsewhere soul, a presence change, a timer, a machine answer, a line from
+the world). Silence and deadlock keep their meaning and count only inward
+waits: when no soul can move and none waits outward, souls at `wait for
+silence` advance, and if there are none, the program laments and exits with 2,
+exactly as today. When no soul can move but some wait outward, the call returns
+0 and the instance waits for the next event. A program without elsewhere souls
+or world input behaves exactly as before.
+
+**Errors without `setjmp`.** WebAssembly 1.0 cannot unwind a stack, so
+`t_fail` cannot `longjmp`. From PR 2 on, errors poison the world on every
+platform (ADR-5): `t_fail` keeps the first error and returns; every runtime
+entry point returns a neutral value and does nothing once the world is
+poisoned; the soul's attempt checks the poison after the `step` function
+returns and handles `endure` and unendured errors as it did after a `longjmp`.
+Inside the runtime, code after a failure must not run on, because today it
+relies on `t_fail` never returning. Four rules make that hold. Every `t_fail`
+site is followed at once by a `return` of a neutral value in the same block.
+Helpers that return a pointer or an index (`resolve`, `item`, `known`, the
+JSON reader) return a failure their callers check before using the result, so
+nothing dereferences a NULL or reads past a buffer, and the JSON depth guard
+still stops the recursion. No state of the world changes after a failure:
+every function the runtime offers, those in `runtime/core.h` that platforms
+call and those in `runtime/amae.h` that generated code calls (`t_let`, `t_set`,
+`t_say` and every other), begins with a poison check, so a step such as
+`return t_let(w, s, slot, e(w, s));` stores nothing when `e` failed;
+and every call into generated code from the runtime (`ins->a`, `ins->target`,
+the sender's expression evaluated during a transfer, and the others) and every
+call to a function that can reach `t_fail` is followed by a poison check before
+anything is written, so a failed expression never becomes a letter, a heard
+value, a relationship change or another soul's step, and the attempt reports
+the line where the error happened while `endure` matches the right handler.
+Finally, the poison has a clear owner: the attempt clears it once `endure` has
+handled the error or the error has been reported, and the two places that
+discard errors today, the lament's target lookup and the anxious soul's quiet
+probe, save the poison, clear it, run, and restore what they saved, so a
+discarded error never reaches the next soul. Event handlers outside any soul's
+attempt (decoding a letter, a machine answer or a line from the world) do the
+same: a failure there drops the event, counts it as a dropped message and
+leaves the world as it was. Functions that take no world (`t_int`, `t_str`,
+`t_cstr`, `t_dec`, `t_truthy`, `t_not`, `t_and`, `t_or`, `t_pc`) are pure and
+cannot fail; they are the only exemption from the poison check, listed by name
+in the source check. `_Noreturn` is removed from
+`t_fail` and `not_json`.
+Generated code does not change, so the seed in `boot/tc.c`, `make bootstrap`
+and `make ddc` keep working unchanged in PR 2. The three `setjmp` calls of the
+runtime (the attempt, the lament's target lookup and the anxious soul's quiet
+probe) and the trap that `live()` installs at the program entry without a
+`setjmp` (a failure outside any attempt jumps to an uninitialised buffer
+today) become checks of the poison, and `jmp.S` is
+removed. Out of memory stays the one error that stops the program at once:
+hosted exits with 1 as today, bare halts after its exit record, wasm traps as
+described above.
+
+**Reference hosts.** For tests, `tests/wasm/host-wasm3/` (C, wasm3 pinned by
+commit) and `tests/wasm/host-wamr/` (C, WAMR's classic interpreter pinned by
+commit; CMake joins the prerequisites and the build image) load a module, provide
+the imports, feed it events, write streams 1 and 2 to stdout and stderr and
+exit with the program's code. They run with the smallest call-stack depth and
+limits every kernel engine must provide by the operating system's contract (a
+call depth of at least 1,024 and a value stack of at least 64 KiB, and the
+memory limit from the start event), set exactly there rather than at the
+engines' own maxima and kept in `tests/limits.json` (a gate file), so a deep
+value that would trap in a kernel traps in the test. The third kernel's engine, an
+interpreter written in Amae for the relations kernel, joins as a third host as
+soon as it exists; until then the bulk memory, memory growth and call tests of the official
+WebAssembly test suite (`bulk.wast`, `memory_copy.wast`, `memory_fill.wast`,
+`memory_grow.wast`, `call.wast`), and later the operating system's own set in
+its `shared/wasm/`, run in every host. They also have a mode in which
+`letter_send` returns 0 for the first N calls to each peer. `make test-wasm`:
+
+- runs every eligible golden program in both hosts, twice with run counts 0
+  and 1, and compares with the same recordings as `make test`;
+- runs each of them once more with a snapshot after every call: the host writes
+  the memory and its page count to a file and exits, and a process of the other
+  host restores it into a fresh instance and handles the next event, so the
+  engines alternate on every step;
+- records the event journal of a run whose clock is jittered real time, and
+  replays it in both hosts with time taken only from the journal and with
+  different engine memory limits; the output must be identical, and a journal
+  with one changed byte in a letter or in the seed must give a different
+  output.
+
 ### 6.4 Elsewhere souls: messages between instances
 
-**Shared region.** One shared region, at a physical address every instance
-learns from its boot information, holds:
+**Transport.** The runtime hands every message to the platform and gets
+messages back from it; it never touches rings itself. The platform layer has
+`pf_letter_send(instance, bytes, len)` and delivers incoming messages and
+changes of a neighbour's presence as events to the round loop of 6.3a. Each
+platform provides the transport its host has:
 
-- a header with the layout version, the number of slots and the offsets below;
-- the slot table: for each slot its APIC IDs, memory range, state (`empty`,
-  `loading`, `measured`, `booting`, `alive`, `stopped`, `quarantined`), epoch,
-  image hash, a progress counter, the directory (names of its souls, at most 64
-  of 32 bytes) and its ledger: a 64-bit round counter and the last 256 entries,
-  each with its round number and a checksum;
-- one archive area per slot, holding the generation that slot proposes as
-  author and its copies of the last two kept generations of the other slots
-  (6.6);
-- for each ordered pair of slots (i, j) a ring of 64 KiB written only by i and
-  read only by j.
+- On wasm, `pf_letter_send` is the import `letter_send` with kind 1, and
+  messages and presence changes arrive as events of `amae_step`. The host
+  decides when a neighbour is absent (in the operating system, from its pulse)
+  and tells the module with a presence event.
+- On bare, the test kernel keeps a shared region whose address every instance
+  learns from its boot information: a header with the layout version, a
+  directory per instance (names of its souls, at most 64 of 32 bytes), a
+  progress counter per instance, and for each ordered pair (i, j) a ring of 64
+  KiB written only by i and read only by j. Writing copies the message into the
+  ring, publishes the new head with a release store and sends IPI vector
+  `0xF1` to the receiver's CPU; the interrupt handler only sets a flag, and the
+  platform drains the rings with acquire loads before each round.
+- On hosted, the same region is a file mapped with `mmap` (`AMAE_MACHINE=/path`,
+  created with `O_CREAT|O_EXCL|O_NOFOLLOW`, mode 0600, refused if another user
+  owns it), and the wake-up is a futex on Linux and a pipe on macOS.
+  `bin/amae-machine 3 prog.amae` starts three hosted instances over one file,
+  so the letter scenarios run quickly in CI.
 
-For three slots the region takes 384 KiB of rings, 64 KiB of slot table and the
-archive areas. Each field has exactly one writer: a slot writes only its own
-slot entry, its own archive area and its outgoing rings. A new layout may only
-append fields at the end of a structure, which older readers ignore; the header
-carries the layout version, and an incompatible layout is never introduced by
-renewal, only by booting the whole machine anew.
-
-A slot's ledger survives its rebuild in the following way: an instance that
-boots copies the ledger entries from the two other ledgers, which must agree
-entry by entry on every round both hold, and refuses to act while they do not.
-The round counter is the highest round number recorded in any of the three
-ledgers plus one.
+The operating system frames Amae's messages in its own rings with its own
+header (`shared/spec.md` of that project); the payload is the message below,
+at most 4 KiB.
 
 **Messages.** Every message has a header with the protocol version, the
 sender's epoch, a sequence number, the sending and receiving soul names and a
@@ -401,24 +646,19 @@ kind:
 | `DONE b` | the sender reached the `end` of block `b` |
 | `GONE` | the sender's soul ended |
 
-Writing a message copies it into the ring, publishes the new head with a
-release store and sends IPI vector `0xF1` to the receiver's CPU. The receiver's
-interrupt handler only sets a flag; the runtime drains its rings at the start
-of every round with acquire loads.
-
 **Validation.** The reader drops and counts a message whose length, kind,
-version or sequence is wrong, whose sender soul is not in the directory of the
-slot that owns the ring, or whose receiver is not one of its own souls. A name
+version or sequence is wrong, whose sender soul is not registered by the
+instance it came from, or whose receiver is not one of its own souls. A name
 already registered by another slot cannot be registered again; the later slot
 gets an error at its start. Letter values are decoded with a depth limit of 64.
-Dropped messages are reported on COM3 at most once per second per peer, with
+Dropped messages are reported on the log stream (COM3 on bare, stream 3 on
+wasm) at most once per second per peer, with
 the number suppressed since the last report.
 
-**Epochs.** When a slot is started, its loader gives it a new epoch and resets
-the slot's own outgoing rings, which the new instance will write. Every other
-writer resets its ring to that slot itself when it sees the new epoch in the
-slot table, so each ring keeps one writer. A reader that sees a new epoch in a
-ring resets the expected sequence, and forgets the elsewhere souls of the old epoch: they are
+**Epochs.** Every instance gets a new epoch when it is started. On bare and
+hosted the starter resets the instance's outgoing rings, and every other
+writer resets its own ring to that instance when it sees the new epoch, so each
+ring keeps one writer. A reader that sees a new epoch from a sender resets the expected sequence, and forgets the elsewhere souls of the old epoch: they are
 gone, their unread letters turn into scars, and a soul of the new epoch with
 the same name is met as a new acquaintance whose relationship starts afresh,
 except that scars stay where they were written.
@@ -437,222 +677,73 @@ arrived.
 Because absence is decided by each side alone, two instances may disagree
 whether a block ended together: one may take the other's `DONE` just before the
 other gives up. Programs therefore never use the end of a `together` block
-alone as a decision that matters to a third party. The renewal protocol records
-its decision in one place, the verifier's ledger (6.5), and both sides read the
-decision from there.
+alone as a decision that matters to a third party; a decision that matters
+beyond the pair is recorded in one place that both read, such as the lineage
+through `ask machine` (6.5).
 
-**Progress and absence.** The runtime calls `pf_progress` at the start of every
-round, which increments the slot's progress counter. The counter does not move
-when the runtime hangs or loops, even if interrupts still arrive. An instance
-whose counter has not changed for the absence period (default 2 s, boot option
-`amae.absence=MS`, environment `AMAE_ABSENCE` on hosted) is absent: its souls
-are gone for the purposes of togetherness, letters and waiting. A soul waiting
-for `ask machine` does not stop the round loop: the command runs on the C side
-while rounds go on, so a long `prepare` does not make its instance absent. A
-statement
-waiting for one of them fails with `vera is absent`, which `endure` can catch.
-A `send` to a full ring waits, and fails with `vera does not read` after the
-absence period, so a reader that is alive but no longer drains cannot hold the
-writer. The reader keeps at most 1,024 unread letters and 1 MiB of letter
-values per elsewhere soul; beyond that it stops draining that ring, so the
-pressure reaches the writer instead of exhausting the reader's memory.
+**Progress and absence.** On bare and hosted the platform counts progress:
+it increments the instance's counter at the start of every round, each time a
+call of the loop returns, and each time its idle wait wakes up while no call is
+running. A soul that computes for a long time without waiting runs many rounds,
+so a busy instance counts; only a runtime stuck inside one round stops
+counting. While idle, the
+platform arms a heartbeat timer at a quarter of the absence period in addition
+to any deadline the program asked for (the APIC timer on bare, a timeout on the
+futex or pipe on hosted), so an instance whose souls wait for a letter that
+never comes still wakes and counts. An instance whose
+souls all wait for a letter therefore keeps counting while it sleeps, and an
+instance whose core is stuck inside one call stops counting, even if
+interrupts still arrive. An instance whose counter has not changed for the
+absence period (default 2 s, boot option `amae.absence=MS`, environment
+`AMAE_ABSENCE` on hosted) is absent; on wasm the host reports absence with a
+`presence` event. On bare the counter is incremented in the idle loop after
+`hlt` returns, never in the timer's interrupt handler, so a core spinning with
+interrupts enabled does not count. The reference hosts apply the same rule to
+modules: a module that returned and waits for an event is present, and a module
+that has stayed inside one call of `amae_step` for longer than the absence
+period is absent, which the host reports to the other instances. To make that
+observable, the reference hosts run each instance in its own process, joined
+by a small broker over Unix sockets that carries letters, `space` and
+`presence` events between them; a watchdog thread in each host process
+measures how long the current call has lasted and tells the broker, which
+sends the `presence` event while the stuck call is still running. The souls of an absent instance are gone for the purposes of
+togetherness, letters and waiting: a statement waiting for one of them fails
+with `vera is absent`, which `endure` can catch. When `letter_send` reports a
+full ring, the soul waits outward for the `space` event, and fails with `vera
+does not read` after the absence period, so a reader that is alive but no
+longer drains cannot hold the writer. The reader keeps at most 1,024 unread
+letters and 1 MiB of letter values per elsewhere soul; beyond that it stops
+taking from that sender, so the pressure reaches the writer instead of
+exhausting the reader's memory.
 
-**Hosted too.** On hosted the shared region is a file mapped with `mmap`
-(`AMAE_MACHINE=/path`, created with `O_CREAT|O_EXCL|O_NOFOLLOW`, mode 0600, and
-refused if another user owns it), the wake-up is a futex on Linux and a pipe on
-macOS, and progress comes from the same round loop. `bin/amae-machine 3
-renewal.amae` starts three hosted instances over one machine file and plays
-the role of the loader. This runs the protocol tests quickly in CI and lets
-Linux kernels in stage 3 run the protocol as an ordinary process over the
-multikernel shared memory.
+### 6.5 The machine: lineage and slots
 
-### 6.5 Renewal: a quorum of two out of three
+`ask machine c into x` gives an Amae program the commands of the kernel it runs
+in. A command is JSON with a parser that rejects unknown or extra fields; the
+answer arrives as an event, so the asking soul waits like a soul at `receive`,
+with a deadline after which the statement fails with a catchable error.
 
-A round of renewal involves the candidate slot `c`, which is rebuilt, the
-author `a`, which provides the image, and the verifier `v`, which checks it. In
-round `r` (6.4), `c = r mod 3`, `a = (r + 1) mod 3`, `v = (r + 2) mod 3`. Roles
-are a pure function of `r`, so every instance and the machine guard of 6.6 agree
-on them.
-
-Trust never changes who verifies. It changes how a round goes: when the
-verifier's calculated trust in the author is 0 or below at the start of the
-round, the verifier records `round r: author k<a> untrusted, skipped` and the
-round passes without a new generation; the author has to earn trust back by
-verifying well in the rounds where it is verifier (the candidate of a skipped
-round warms to nobody and is scarred by nobody). A distrusted kernel thus loses
-its next turn as author and never gains a vote.
-
-The candidate does not vote. The new generation is kept only if the verifier
-writes `kept` for it into its own ledger, and the loader acts only on that
-record. This is the quorum of two: the author proposes by loading, the verifier
-disposes by keeping.
-
-**Deadlines.** The verifier opens the round by writing `round r opened, deadline
-T` into its ledger, where `T` is the time of the shared clock (the invariant TSC,
-which all CPUs of the machine share, calibrated once at boot of the machine and
-published in the header) plus the round limit (default 10 minutes in QEMU). The
-verifier writes `kept` only while the shared clock is before `T`, checking the
-clock immediately before the write; after `T` it writes `expired`. The author
-restores only when the ledger says `rejected` or `expired`, or when the shared
-clock passes `T` plus one absence period and the verifier's ledger still says
-nothing. A verifier that is slow but alive therefore cannot keep a generation
-the author has already restored.
-
-**Repair.** A slot whose instance has been absent for three absence periods,
-or whose ledger checksum fails, becomes the candidate of a repair round as soon
-as the current round is decided: the author of the repair round restores the
-slot's last kept generation instead of proposing a new one, and the verifier
-checks it as usual. A slot that fails three repairs in a row becomes
-`quarantined`; a quarantined slot gets one repair attempt per circle, so it
-returns as soon as a repair succeeds. With one slot quarantined the remaining
-two cannot form a round of renewal (a candidate needs both an author and a
-verifier), so renewal pauses and only repair attempts continue; this is
-logged on COM3.
-
-**Self-checks.** Every instance computes the checksums of its own ledger and of
-its code once per round. A mismatch means something wrote where it must not:
-the instance stops writing anything, reports `corrupted` on COM3 and halts, so
-its neighbours see it absent and repair it. A faulty candidate that writes into
-a neighbour therefore costs the round and a repair, but the corrupted
-neighbour's ledger is never trusted again.
-
-The protocol in Amae (`kernels/renewal.amae`, abridged; each instance runs the
-same program with its own soul `k0`, `k1` or `k2`):
-
-```
-soul k1 is elsewhere
-soul k2 is elsewhere
-...
-# as author, before the round: prepare the image (replay, or llm on Linux), outside any together
-ask machine "{\"do\":\"prepare\",\"slot\":" + c + "}" into proposal
-together with verifier
-    ask machine "{\"do\":\"load\",\"slot\":" + c + ",\"generation\":" + g + "}" into loaded
-    receive from verifier into measured     # the verifier hashed the loaded image
-    ask machine "{\"do\":\"start\",\"slot\":" + c + "}" into started
-    receive from verifier into verdict      # what the verifier's ledger says
-apart
-    ask machine "{\"do\":\"verdict\",\"round\":" + r + "}" into verdict
-end
-if verdict = "kept"
-    thank verifier
-else
-    ask machine "{\"do\":\"restore\",\"slot\":" + c + "}" into restored
-end
-```
-
-The verifier does not take the candidate's word for anything. It keeps the
-generation only if all of these hold:
-
-1. After `load` and before `start`, the verifier computes the SHA-256 of the
-   loaded image by reading the candidate slot's memory itself, records
-   `round r: measured <hash>` in its ledger, and checks that the generation's
-   parent (from the author's archive area) is the generation the slot ran
-   before. `start` is refused until that record exists and the slot is
-   `measured`, so the hash covers exactly the bytes that will run.
-2. The candidate's soul `k<c>` registers in the directory and sends its first
-   letter within the absence period.
-3. The self-test is bound to a fresh random challenge. The verifier sends the
-   challenge; the candidate runs the self-test programs of
-   `kernels/selftest/`, which read the challenge with `world "AMAE_CHALLENGE"`
-   and compute from it (numbers, decimals, lists, maps, JSON, rituals,
-   `endure`, letters between its souls), plus golden programs chosen from the
-   challenge. Their output reaches the verifier as letters. The verifier runs
-   the same self-test programs with the same challenge in its own runtime and
-   compares outputs byte for byte, and compares the golden outputs with the
-   recordings compiled into its own image. Recorded output cannot pass, because
-   the expected output depends on the challenge. With trust in the author below
-   3 the verifier asks for every eligible golden program, otherwise for 32
-   chosen from the challenge.
-4. The candidate keeps making progress for three absence periods after the
-   test.
-5. Its boot options equal those of the accepted generation it replaces, except
-   `amae.runs`, which the loader sets, and the values a generation may change
-   (`amae.absence` within 1 to 10 seconds and the `amae.config.*` values read
-   with `world "NAME"`); `amae.renewal` and every other option can change only
-   by booting the whole machine anew. A change of an allowed value is listed in
-   the generation's archive entry and in the verdict line.
-
-On keep the verifier writes `round r: slot c generation g: kept` into its
-ledger, copies the image into its own archive area, warms to the author once,
-and once more when the generation brings a new self-test program that passes
-(novelty: the self-test set grows only through kept generations), and sends the
-author the verdict. On rejection it writes `rejected` with the reason, wounds
-the author (`FEEL wound`, so the author holds the scar) and sends the verdict;
-the author restores the previous generation. If the author is absent, the
-verifier restores the candidate itself from its own archive area.
-
-### 6.6 The machine
-
-`ask machine c into x` sends a JSON command to the C side of the kernel and
-waits for the answer, at most the deadline of the command; a command that does
-not answer in time fails with a catchable error. On hosted the commands go to
-`bin/amae-machine`. The commands, all with JSON arguments and a parser that
-rejects unknown or extra fields:
-
-| command | deadline | answer |
+| command | platform call | answer |
 |---|---|---|
-| `slots` | 1 s | every slot with state, epoch, hash, CPUs, memory, progress |
-| `archive` | 1 s | every generation with parent, author, hash, boot options |
-| `prepare` | 30 min | the author makes the next generation (below) and puts it into its own archive area as proposed |
-| `load` | 30 s | copies a proposed or kept generation into the candidate slot and checks its hash; the slot becomes `loading`, then `measured` once the verifier has recorded its hash |
-| `start` | 10 s | refused before `measured`; gives the slot a new epoch, resets its outgoing rings, starts its CPUs at the image entry with the boot information |
-| `stop` | 2 s | sends INIT IPIs to the slot's CPUs; they stop at once |
-| `restore` | 60 s | `stop`, `load`, measurement and `start` of the slot's last kept generation, three attempts with 1 s, 4 s and 16 s pauses; then the repair rules of 6.5 apply |
-| `verdict` | 1 s | what the verifier's ledger says about round `r`, or `undecided` |
+| `{"do":"lineage","gen":g}` | `lineage_read` | the lineage record of generation `g` as JSON |
+| `{"do":"record", ...}` | `lineage_write` | the number of the record written |
+| `{"do":"stop","slot":s}` | `slot_stop` | `stopped`, or the error |
+| `{"do":"start","slot":s,"gen":g}` | `slot_start` | `started`, or the error |
 
-`load`, `start`, `stop` and `restore` are refused unless the target is the
-candidate of the current round computed from the ledgers, the caller is that
-round's author or verifier, and the caller is not the target. On bare this check
-is made by the caller's own C code against memory every kernel can write, so it
-protects against bugs, not against a malicious kernel (section 10).
+What these calls do, who may make them and how the operating system decides
+whether a generation lives is defined by the operating system (its design,
+sections 6.4 and 6.18). On bare, the test kernel implements the same calls over
+an archive of generations in its shared region and over INIT and SIPI
+interrupts, so that a test program can drive a circle of three slots in QEMU;
+the reference hosts of 6.3a implement them by swapping the module that an
+instance runs; on hosted, `bin/amae-machine` plays the kernel over the machine
+file and answers on the instance's wake-up pipe.
 
-The archive areas live in the shared region (64 MiB per slot for bare kernels,
-256 MiB per slot for Linux kernels with their initramfs). Each slot's area holds
-the generation it proposes and its own copies of the last two kept generations
-of the other slots, so either neighbour can restore a candidate when the other
-is absent. `prepare` has two modes. In `replay` mode, used by
-CI, it takes the next prepared image, whose SHA-256 is pinned in
-`kernels/replay.sha256`. In `llm` mode, the author runs a configured coding
-agent (as an argv array, without a shell) with a prompt that names the parent's
-source and the change to make; the agent's build runs as the agent's user too,
-and only the resulting image file is handed to the protocol, which proposes it.
-This happens before the round's `together` block. `llm` mode exists only with
-Linux kernels; bare kernels have no processes to run an agent and use `replay`.
-
-### 6.7 What the operator sees
-
-COM3 carries one line per event, with the slot and epoch first, in fixed
-formats documented in the reference:
-
-```
-[slot 2 gen 6.1] round 4: slot 1 generation 7 by k0, verified by k2: kept
-[slot 2 gen 6.1] round 5: slot 2 generation 8 by k1, verified by k0: rejected (self-test digest differs); k1 scarred
-[slot 0 gen 5.2] k2 is absent (no progress for 2000 ms)
-[slot 0 gen 5.2] k2 is back (epoch 8.1)
-[slot 1 gen 7.1] dropped 14 messages from slot 2 (sender not in directory)
-[slot 1 gen 7.1] round 9: author k2 untrusted, skipped
-[slot 0 gen 5.2] round 10: slot 1 repair to generation 7, verified by k2: kept
-[slot 2 gen 6.1] corrupted: ledger checksum differs; halting
-[slot 1 gen 7.1] slot 2 quarantined after 3 failed repairs; renewal paused
-```
-
-The `slots` and `archive` commands give the whole state as JSON at any time.
-
-### 6.8 Linux kernels
-
-Stage 3 repeats the circle with three Linux kernels. The protocol runs as a
-hosted Amae process in each Linux instance, the shared region is memory
-reserved for it on the kernel command line, and `ask machine` is served by a
-small kernel module, `amae-mk`. The module exposes the shared region through
-`/dev/amae-mk` (mode 0600, owned by the protocol's user), requires
-`CAP_SYS_BOOT` for `load`, `start`, `stop` and `restore`, maps other slots'
-entries read-only, delivers the doorbell IPI through the multikernel IPI
-framework, and performs `load` and `start` with `kexec_file_load` into the
-candidate's reserved memory. The coding agent of `llm` mode runs as a separate
-user without access to `/dev/amae-mk`, with only its API key in its environment
-and no cluster credentials; its log is scanned for secrets before any part of
-it reaches the console. The choice of the multikernel patches over Jailhouse is
-ADR-2.
+The test program `tests/machine/circle.amae` shows the shape: three instances
+rebuild each other in turn by recorded generations, the verifier soul keeps or
+rejects through `consent` and `together … apart`, and a bad generation is
+stopped and the previous one started again. The renewal policy of the operating
+system replaces it in that project.
 
 ## 7. Alternatives considered
 
@@ -681,8 +772,8 @@ The limits below are pinned in `tests/limits.json`, a gate file, and the tests
 assert them.
 
 1. **Byte identity.** All golden programs are byte-identical on hosted (glibc
-   and musl) and every eligible one on bare. Test: `make test`, `make
-   test-bare`, the musl job.
+   and musl) and every eligible one on bare and on wasm in both reference
+   hosts. Test: `make test`, `make test-bare`, `make test-wasm`, the musl job.
 2. **Decimal correctness.** `num.c` agrees with glibc's `%.*g` loop and
    `strtod` on 10,000,000 random doubles and every boundary case (subnormals,
    powers of two and ten, halfway cases). Test: `build/numcheck`, whose
@@ -692,9 +783,9 @@ assert them.
    `letters`.
 4. **Bounded wait on a stopped or hung neighbour.** `together` goes `apart`
    within the absence period plus 500 ms. Tests: scenarios `loss` and `wedge`.
-5. **Rollback.** A rejected generation is replaced by the previous one and the
-   slot makes progress again within 30 s in QEMU. Test: scenario
-   `bad-selftest` of `make test-renewal`.
+5. **Replay.** A wasm run fed the same journal of events gives the same output
+   byte for byte, in either reference host. Test: the replay step of `make
+   test-wasm`.
 
 ## 9. Compatibility and upgrade
 
@@ -708,124 +799,149 @@ The new words are contextual, which the reference will document in a new list
 next to the reserved words: `elsewhere` is read only after `soul NAME is`, and
 `machine` only after `ask`, where only `world` may stand today. Fourteen golden
 programs and examples declare `soul machine`, and they keep compiling. The
-compiler learns `elsewhere` (stage 2) and `ask machine` (stage 3) through the
+compiler learns `elsewhere` (PR 3) and `ask machine` (PR 4) through the
 seed first, in words the previous generation understands, followed by `make
 seed`; each stage's PR shows `make bootstrap` and `make ddc` green.
 
-The protocol between instances is versioned from the start. A generation may
-raise the protocol version only if it still speaks the previous one; the
-verifier rejects a candidate that speaks no version it knows, with the reason
-`unknown protocol version`, and leaves the shared region untouched. A version
-is dropped only after all three slots run generations that speak its
-successor.
+The message format between instances is versioned from the start. An
+instance drops a message with a version it does not speak and reports it on
+the log stream; raising the version is a two-step change, first speaking both,
+then using the new one, as the operating system's design requires of all its
+letters. The wasm interface (exports, imports, event layout) carries a version
+in the start event, and a host refuses a module whose version it does not know.
 
 ## 10. Security
 
-Trust boundary: between instances. Each instance is assumed faulty, never
-malicious (non-goal). The defences address faults:
+Trust boundary: between instances, and on wasm between the module and its
+host. Each instance is assumed faulty, never malicious (non-goal). The
+defences address faults:
 
-- Every shared field has one writer (6.4); readers validate the header, the
-  slot table and every message, and a corrupted header makes the reader treat
-  the writer as absent instead of crashing.
-- A message is accepted only from a soul registered by the ring's owner, and a
-  name cannot be registered twice.
-- Letter values are decoded with a depth limit of 64 on a stack with a guard
-  page; per-peer quotas bound the memory a neighbour can make us keep.
-- The verifier checks what it measures itself (image hash, challenge digest,
-  output it receives), never what the candidate or the author reports.
-- The renewal decision exists in one record, the verifier's ledger, and the
-  loader acts only on it.
-- On Linux, `/dev/amae-mk` is mode 0600 with `CAP_SYS_BOOT` required for slot
-  control; the coding agent has no access to it and no cluster credentials.
+- Readers validate every message: length, kind, version and sequence; the
+  sender must be registered by the instance it came from, a name cannot be
+  registered twice, and letter values are decoded with a depth limit of 64 on a
+  stack with a guard page (bare) or within the module's memory limit (wasm).
+- Per-peer quotas bound the memory a neighbour can make an instance keep.
+- On bare and hosted each ring has one writer, and a corrupted header makes the
+  reader treat the writer as absent instead of crashing.
+- A wasm module imports seven functions and nothing else; CI checks the import
+  and export sections, so the module cannot reach anything the kernel did not
+  hand it. It reads no clock but the time of its events and draws chance only from the seed
+  of the start event.
+- `ask machine` commands are parsed strictly; what a kernel allows each
+  command to do is the operating system's decision.
 - On hosted, the machine file is private to its user.
-- CI builds the bare replay kernels from the pull request's own tree in the
-  same job, so they carry the runtime under test. For Linux, only the kernel
-  binaries (without Amae) come from a cache; they are built on pushes to main and
-  pinned by SHA-256 in a gate file, checked before boot, while the initramfs
-  with the protocol is built from the pull request. Actions added for QEMU and
-  caching are pinned by commit.
-- Every instance checksums its ledger and code once per round and halts on a
-  mismatch, so a faulty neighbour's stray write turns into a repair, not into a
-  wrong decision.
 
-The limit, stated once: a kernel in ring 0 on shared memory can overwrite its
-neighbours, its own boot options and the ledgers. The self-checks detect such
-writes after the fact; they do not prevent them. A generation written to
-subvert the protocol, including one produced by a prompt-injected agent, is
-outside what this design defends; the owner's acceptance of this limit is
-recorded in section 17.
+The limit, stated once: instances that share physical memory in ring 0 can
+overwrite each other, and a kernel's engine can do anything to its module. A
+generation written to subvert its neighbours is outside what this design
+defends.
 
 ## 11. Operational readiness
 
-Signals are on COM3 (6.7); `slots` gives the full state.
+Signals are on the log stream (COM3 on bare, stream 3 on wasm, stderr lines
+prefixed with the instance on hosted).
 
 | failure | behaviour |
 |---|---|
-| new kernel never boots | verifier sees absence, records `rejected (absent)`, author restores |
-| new kernel boots and fails or skips the self-test | verifier records the reason, author restores |
-| new kernel hangs after the test | no progress for three absence periods: rejected |
-| author absent during the round | verifier restores the candidate from its archive area and records `rejected (author absent)` |
-| verifier slow past the deadline | verifier records `expired`; author restores after the deadline |
-| instance absent for three periods, or corrupted | repair round restores its last kept generation |
-| three failed repairs | slot `quarantined`, renewal paused, one repair attempt per circle |
-| verifier absent during the round | nothing is kept; author restores |
-| a decision reached one side late | both read the verifier's ledger (`verdict`); the ledger wins |
+| neighbour stops or hangs | after the absence period its souls are gone; waiting statements fail with `vera is absent`, catchable by `endure` |
 | ring full | writer fails with `vera does not read` after the absence period |
-| machine command hangs | catchable error at its deadline |
-| memory of a slot exhausted | "out of memory" on COM2, instance halts, neighbours see absence |
+| malformed or spoofed message | dropped, counted, reported at most once per second per peer |
+| machine command does not answer | catchable error at its deadline |
+| memory of an instance exhausted, or `memory.grow` refused | "out of memory" on the error stream, exit code 1 |
+| wasm host does not know the interface version | refuses the module at start |
 
-Enabling: the boot option `amae.renewal=on`. The loader copies boot options
-from the accepted generation, never from the author, so one slot cannot turn
-renewal off for itself; a machine booted without the option on all slots never
-starts a round.
+Enabling: nothing changes for existing users; the new platforms are used only
+when `--platform=bare` or `--platform=wasm` is given.
 
 ## 12. Test plan
 
 | behaviour | level | test | passes when |
 |---|---|---|---|
-| hosted unchanged (story 2) | unit | `make test`, `make bootstrap`, `make ddc`, Python tests, and `make test` inside the alpine build stage | byte-identical; on pull requests CI fetches the full history and runs `git diff --diff-filter=MD --exit-code origin/main -- tests/golden`, so recordings may be added but never changed or removed |
+| hosted unchanged (story 2) | unit | `make test`, `make bootstrap`, `make ddc`, Python tests, and `make test` inside the alpine build stage | byte-identical; on pull requests CI fetches the full history and runs `git diff --no-renames --diff-filter=MDT --exit-code origin/main...HEAD -- tests/golden`, so recordings may be added but never changed, moved, replaced by links or removed; a CI self-test renames a golden directory and a recording in a scratch commit and expects the check to fail |
 | SIGTERM on hosted | unit | `tests/test_amae.py`: program listening to the world gets SIGTERM | exit 0, no child left |
 | decimals | unit | `build/numcheck` | 10M random + boundary values agree with libc; a planted one-ulp change in `num.c` makes it fail |
 | formatter | unit | `tests/test_fmt.py`, cases generated from every format string in `runtime/` | agrees with libc |
-| freestanding core | build | `tests/test_no_libc_core.py`: `nm -u` on core and lib objects, `-Werror=implicit-function-declaration` | only `pf_*` and lib symbols undefined; no platform `#if` in core |
 | bare golden (stories 1, 2) | QEMU | `make test-bare`: each eligible golden program booted twice (`amae.runs=0`, `amae.runs=1`), reading the same `tests/golden` files as `make test` | COM1, COM2 and COM4 exit code equal the recording for both runs |
-| bare exclusions (goal 3) | compiler | `tests/test_bare_reject.py` | each excluded program contains one of the six constructs of 6.3 and is rejected with the full message; the eligible count is at least the number in `tests/limits.json` |
+| exclusions (goal 4) | compiler | `tests/test_reject.py` over the one list `tests/excluded`, for bare and for wasm | each excluded program contains one of the six constructs of 6.3 and is rejected with the full message naming its platform; the eligible sets of bare and wasm are equal, and their size is at least the number in `tests/limits.json` |
+| elsewhere errors | compiler + hosted | `meet`, `tell`, `hear`, `confide`, `give heart`, `note … of` with an elsewhere soul, named directly and through a variable | the compile error and the catchable run-time error of 6.1 |
+| undefined conversions | all three | golden case printing `1e20` truncated to whole periods | identical on hosted, bare and wasm |
 | exit codes | QEMU | programs ending with `goodbye with` 0, 1, 127, 128, 255 | decoded exactly |
 | CLI (story 5) | unit | `tests/test_tc_cli.py` | options before and after the source, `--help`, unknown option exits 64 with an Amae usage line |
 | allocator | unit | hosted build of `alloc.c` against a model | no overlap, coalescing, exhaustion returns NULL |
 | letters (story 3) | hosted + QEMU | scenario `letters` | 10,000 letters in order, none lost, p99 within limit |
 | feelings across instances | hosted + QEMU | scenario `wound`: wound, apologize, thank, leave between instances | trust and scars on both sides equal the same program run in one process |
 | consent and together | hosted + QEMU | scenarios `accept`, `refuse` | both sides print the same decision |
-| loss | QEMU | scenario `loss`: the harness, through QEMU's gdbstub, writes `cli; hlt` over the verifier's round loop (no hook in the kernel) | author goes `apart` within limit, nothing kept, round expires |
-| hung neighbour | hosted + QEMU | scenario `wedge`: the harness writes `sti; jmp .` over the verifier's round loop through the gdbstub (hosted: `SIGSTOP` of the round thread only) so interrupts keep arriving | author goes `apart` within limit |
-| late verifier | hosted | scenario `late-verifier`: the verifier's progress stalls past the deadline, then resumes | verifier writes `expired`, never `kept`; ledger and running generation agree |
-| replayed output | QEMU | scenario `replay-output`: the candidate streams recorded golden outputs without running them | rejected (self-test differs) |
-| stray write | QEMU | scenario `stray-write`: the candidate writes into the verifier's ledger | verifier reports `corrupted` and halts, round expires, both slots repaired |
-| permanent loss and quarantine | QEMU | scenarios `verifier-dies-permanently`, `quarantine-then-repair` | the slot is repaired; quarantine pauses renewal and lifts after a successful repair |
-| ledger wrap | hosted | scenario `ledger-wrap`: 300 replay rounds | round counter keeps growing, roles stay correct |
-| slow prepare | hosted | scenario `slow-prepare`: `prepare` longer than the absence period | author not reported absent |
-| split decision | hosted | scenario `split`: the harness delays the last `DONE` past the absence period | both sides report the verdict from the verifier's ledger |
-| guard | unit | `stop` and `load` aimed at a slot that is not the candidate | refused |
-| garbage, spoofing, flood | hosted | scenarios `garbage`, `spoof`, `flood`, `deep-json` | messages dropped and counted; receiver memory bounded; no crash |
-| epochs | QEMU | scenario `restart-same-slot`: restore a slot twice | first letters of the new epoch accepted, nothing stale applied |
-| renewal circle, bare (story 4) | QEMU | `make test-renewal`: three rounds | every slot rebuilt once, ledgers equal, COM3 equals the expected log |
-| bad generations | QEMU | scenarios `bad-selftest`, `never-boots`, `liar` (skips the test and replays a digest), `hangs-after-test`, `wrong-boot-options`, `unknown-version` | each rejected with its reason, author scarred, previous generation restored |
-| roles and trust | QEMU | scenario `untrusted-author` | the distrusted author's next round is recorded as skipped, all three instances agree on the roles, the distrusted kernel never writes `kept` |
-| author absent | QEMU | scenario `author-dies-mid-round` and one more round | verifier restores, both survivors log the same next round |
-| restore failure | QEMU | scenario `restore-fails` | three failed repairs, slot quarantined, renewal paused and logged |
-| renewal circle, Linux | QEMU in the workshop pod and CI | `make test-renewal-linux`, `replay` mode | as for bare |
-| `amae-mk` permissions | Linux | open as an unprivileged user; map another slot writable | `EPERM`; `EACCES` |
-| LLM authoring | stand | one recorded run in `llm` mode | a generation written by the agent is proposed, verified and kept or rejected, with the log |
-| docs (story 5) | review | newcomer role follows README and reference in the build image | builds and boots `hello` on bare |
+| hung neighbour | hosted + QEMU | scenario `wedge`: the harness writes `sti; jmp .` over one instance's loop through the gdbstub (hosted: `SIGSTOP` of the loop thread only) so interrupts keep arriving | its partner goes `apart` within the absence period plus 500 ms |
+| stopped neighbour | QEMU | scenario `loss`: the gdbstub writes `cli; hlt` over one instance | its partner goes `apart` within the same limit |
+| hung module | wasm | scenario `wedge` for wasm: a module loops inside one call with the round budget switched off | its partner receives an absent `presence` event and goes `apart` |
+| busy neighbour | hosted + QEMU + wasm, including the slowest reference engine | scenario `busy-peer`: vera computes without waiting for three absence periods while ana waits at `receive from vera` | no `vera is absent` |
+| idle neighbour | hosted + QEMU + wasm | scenario `idle-peer`: vera waits at `receive from` an elsewhere soul that never writes, with no timer armed, while ana waits three absence periods at `receive from vera` | no `vera is absent` |
+| split ending | hosted | scenario `split`: the harness delays the last `DONE` past the absence period | each side reports what it saw; the program records the decision in the lineage, and both read the same record |
+| full ring | hosted + wasm | scenario `flood` with the hosts' mode in which `letter_send` returns 0 for the first N calls | the writer waits for `space`, nothing is lost; with a reader that never drains, `vera does not read` after the absence period |
+| silence and deadlock with elsewhere souls | hosted + wasm | scenarios `silence-with-elsewhere` and `deadlock-with-elsewhere` | outward waits are neither silence nor deadlock; a purely local deadlock still laments and exits 2 |
+| epochs | QEMU + wasm | scenario `restart-same-slot`: one instance restarted twice | first letters of the new epoch accepted, nothing stale applied |
+| versions | hosted + wasm | a message with an unknown version; a start event with an unknown interface version | the message is dropped and logged; the host refuses the module |
+| garbage, spoofing, flood | hosted + wasm | scenarios `garbage` (including a letter with truncated JSON), `spoof`, `flood`, `deep-json` | messages dropped and counted; the next soul's step and stdout unchanged; receiver memory bounded; no crash |
+| wasm golden (stories 1, 2) | wasm | `make test-wasm`: each eligible golden program in the wasm3 and the WAMR host, twice with run counts 0 and 1, at the kernels' smallest stack depth and memory limit | stdout, stderr and exit code equal the recordings |
+| module checks | wasm | `tests/test_wasm_interface.py`: `wasm-validate` with post-MVP features disabled, an opcode scan, the import and export sections and signatures, the count of mutable globals | as in 6.3a; the three mutation fixtures fail |
+| no stack between events (story 4) | wasm | every eligible golden program once more with a snapshot to a file after every call and the next call in a new process of the other host; a program that grows memory past its initial size | output identical to an uninterrupted run; the snapshot grows; one flipped byte in a snapshot changes the output |
+| replay | wasm | a journal recorded with jittered real time, replayed with time only from the journal in both hosts | identical output; one changed byte in a letter or the seed changes it |
+| chance and clock | hosted + wasm | golden cases printing fate values for a fixed seed, and `now` under `AMAE_CLOCK` | identical on both platforms |
+| round budget | wasm | a program that loops without waiting, with the default budget and with a budget of 7 | `amae_step` returns 1 within each budget, and `continue` resumes it |
+| timers | wasm + QEMU | a program that waits a number of seconds and is woken by a timer event | the order of output equals hosted |
+| out of memory | wasm | a list-growing program with a memory limit of two pages | stream 2 ends with `amae: out of memory`, the host reports exit code 1 |
+| deep values | wasm | scenario `deep-json` and the deepest golden values at the smallest engine stack | identical output in both hosts, no trap |
+| poisoned errors | hosted | `tests/test_poison_sites.py` and the injection test of ADR-5 under AddressSanitizer and UndefinedBehaviorSanitizer, with its mutation fixture | every `t_fail` site returns at once with no further output; the digest of the whole world (every soul's memory, letters, relationships, `pc`, unit and frames) after the failure equals the digest the current `setjmp` runtime leaves at the same site; `let x be 1/0` then `say x` inside `endure` leaves the error in the handler's slot, `pc` at the handler and stdout empty; deep JSON stops at the guard; a failure forced in an anxious soul's quiet probe changes neither the next soul's step nor the output |
+| no `longjmp` | build | `nm -u` on hosted, bare and wasm objects | none of the `setjmp`/`longjmp` symbols of ADR-5 |
+| world input on events | hosted | golden programs with input, the SIGTERM test, and `listen to world` interleaved with a timer | unchanged output; SIGTERM exits 0 with no child left |
+| letters between wasm instances | wasm | three instances in the reference host run `letters`, `wound`, `accept`, `refuse` with presence events | as for bare |
+| `ask machine` | hosted + QEMU + wasm | `tests/machine/circle.amae`: three slots rebuilt in turn by recorded generations, one bad generation stopped and the previous one started | lineage records and the log equal the expected ones on every platform |
+| machine deadline | hosted + wasm | scenario `machine-slow-answer`: the answer arrives after the deadline | the asking statement fails with a catchable error; the late answer is dropped |
+| test plan coverage | build | `tests/test_design_names.py` extracts every scenario and test named in sections 4 to 11 and the ADRs | each appears in this table |
+| docs (story 5) | review | newcomer role follows README and reference in the build image with the network off | builds and boots `hello` on bare and runs it in both wasm hosts |
 
 CI runs on `ubuntu-24.04` with QEMU from the distribution under TCG, in
-separate jobs for hosted, numbers, bare and the machine scenarios. `make
-test-bare` and `make test-machine` join `make test` as required checks and in
-`verify.command` of `.agent-proof.yaml`. `tests/golden/`, `tests/limits.json`,
-`tests/bare-excluded`, `kernels/replay.sha256`, `kernels/selftest/`, and the
-harnesses that compare (`tests/*.sh`, `tests/test_*.py`, `tests/bare/`,
-`tests/machine/`, `bin/amae-machine`) become gate files in CODEOWNERS, and
-branch protection on `main` requires code-owner review and the named checks.
+separate jobs for hosted, numbers, bare, wasm and the letter scenarios, and the
+hosted letter scenarios also run on `macos-14` for the pipe wake-up. `make
+test-bare`, `make test-wasm` and `make test-machine` join `make test` as required checks and in
+`verify.command` of `.agent-proof.yaml`, whose `enforcement` becomes `blocking`. `tests/golden/`, `tests/limits.json`,
+`tests/excluded`, and the harnesses that compare (`tests/*.sh`,
+`tests/test_*.py`, `tests/bare/`, `tests/wasm/` with both hosts and their pins,
+`tests/machine/`, `bin/amae-machine`), the export list of `runtime/wasm/`, the
+`Makefile` and `.github/` become gate
+files, listed in CODEOWNERS and in `tests/gate-files`. Two mechanical checks
+protect them, both required by branch protection with `enforce_admins` on, so
+that the owner's own merges wait for them too:
+
+- The job `gate-files` runs in a separate workflow triggered by
+  `pull_request_target`, so GitHub takes its definition from the base branch,
+  not from the pull request; it checks out no code of the pull request and
+  reads only the list of changed files and the labels through the API. It
+  compares the files changed by the pull request with
+  `tests/gate-files` read from the base branch. If any gate file changed, it
+  passes only while the pull request carries the label `gate-approved`, which
+  only accounts with write access (the owner) can set; the workflow removes the
+  label on every new push, so an approval covers exactly the commits it saw.
+  Since `.github/` is a gate file, a pull request that edits a workflow needs
+  the same approval, and the edited workflow cannot replace `gate-files`,
+  whose definition comes from the base branch. A fixture pull request that
+  turns the test workflow green unconditionally is opened once at rollout and
+  must stay blocked by `gate-files`.
+- The test jobs run the harnesses of the base branch, checked out into a
+  separate directory, on the build outputs of the pull request, and call the
+  scripts directly instead of through the pull request's `Makefile` targets;
+  the modules, kernels and binaries under test are compiled in a separate
+  checkout of the pull request from which `tests/golden/` has been removed, so
+  a compiler cannot read the recordings and embed them; the reference hosts
+  are built from the base branch too, once they exist
+  there (the pull request that introduces them is covered by the label alone).
+  A self-test in CI applies fixtures that turn `test-bare` into `@true`, make
+  `tests/golden.sh` exit 0, make the wasm3 host print the recording without
+  loading the module, and make `bin/tc` embed a recording in what it compiles,
+  and expects each job to fail.
+
+A design-conformance pass by the owner's agent reviews gate changes before the
+label is set; the label, not the review, is what the check enforces.
 
 ## 13. Risks
 
@@ -836,41 +952,47 @@ Pre-mortem: it is March 2027 and the work failed. Why?
 2. **TCG timing makes the limits flaky.** Limits are pinned in one gate file at
    values measured on CI runners with a margin; a flaky test is fixed in code,
    never retried.
-3. **The multikernel series does not build, or a non-boot instance cannot load
-   a peer.** The stage 3 spike decides this first (ADR-2); we carry our own
-   extension in `kernel/multikernel/` if needed, and rebase on the kernel the
-   series was posted against if newer kernels reject it.
+3. **An engine behaves differently from the others** (WAMR, wasm3 and the
+   relations kernel's interpreter in Amae). The module uses only MVP with bulk memory
+   and mutable globals, both reference hosts run every golden program, and the
+   snapshot test moves a running module between engines.
 4. **The seed cannot learn `elsewhere` and `ask machine`** because the compiler
    fades in long loops as its tables grow. Teach the seed in words it knows,
    `recall` names in loops, add the words before `compiler.amae` uses them.
 5. **The split breaks the operator branches** (`feat/full-*`). The split keeps
    `runtime/amae.c` as a unity file and moves code without changing behaviour;
    operator branches rebase on it and run CI before merge.
-6. **A wedged instance corrupts the shared region.** Single writers and
-   validation turn corruption into absence, not into a crash of the readers.
+6. **Errors by flag miss a check somewhere**, so a failed call continues with a
+   sentinel value. Every golden program with an error path runs on all three
+   platforms, and a test injects a failure into every runtime function that can
+   fail and asserts that the step returns at once.
 7. **Pull requests exceed the project's 400-line limit.** The owner asked for one
    pull request per stage; the limit is advisory, and each PR's description
    lists its parts in review order.
 
 ## 14. Rollout plan
 
-Three pull requests, each merged after green CI:
+Four pull requests, each merged after green CI:
 
 1. `feat/freestanding-1`: the runtime split with the unity file, `runtime/lib`,
    the platform layer, the bare platform and test kernel, `--platform=bare` and
    the CLI changes, `make bare`, `make run-bare`, `make test-bare`, the musl
-   job, the build image, docs for the bare platform in README and reference
-   (EN and RU).
-2. `feat/freestanding-2`: elsewhere souls (taught to the seed first), the
-   message protocol, hosted and bare rings, SMP start of three instances in one
-   QEMU, `bin/amae-machine`, the machine scenarios, docs on messages between
-   kernels.
-3. `feat/freestanding-3`: `ask machine` (taught to the seed first), ledgers and
-   archive, `kernels/renewal.amae`, the bare circle with bad generations, the
-   ADR-2 spike, the Linux circle with `amae-mk`, the LLM run on the stand.
+   job, docs for the bare platform in README and reference (EN and RU).
+2. `feat/freestanding-wasm`: errors by flag on every platform (ADR-5), the
+   event-driven round loop (ADR-6), `--platform=wasm`, the reference hosts on
+   wasm3 and WAMR, `make test-wasm` with journal replay, the import and export
+   check, docs. The operating system's milestone 1 waits for this one, so it
+   comes right after the first.
+3. `feat/freestanding-2`: elsewhere souls (taught to the seed first), the
+   letter protocol over `letter_send` and letter events, the bare rings with
+   IPIs and SMP start of three instances in one QEMU, three instances in the
+   reference hosts, the letter scenarios, docs on letters between kernels.
+4. `feat/freestanding-3`: `ask machine` (taught to the seed first) over the
+   lineage and slot calls, the bare test kernel's archive and slot control,
+   `tests/machine/circle.amae` with a bad generation, docs.
 
-Rollback: each PR is reverted as a whole; stage 1 keeps hosted byte-identical,
-so reverting it loses only the bare platform.
+Rollback: each PR is reverted as a whole; hosted output stays byte-identical
+throughout, so a revert loses only the new platform or feature.
 
 ## 15. Decisions
 
@@ -882,27 +1004,18 @@ cannot drift. Confirmation: `tests/test_no_libc_core.py` checks undefined
 symbols of the core and lib objects and the absence of platform `#if`; the
 bare link uses `-nostdlib`; `numcheck` compares with libc.
 
-### ADR-2: Multikernel patches, not Jailhouse, for Linux kernels
+### ADR-2: Superseded — the operating system writes its own kernels
 
-Context: three Linux kernels must share one machine with no permanent arbiter
-and run in QEMU where we test. Jailhouse needs VT-x or AMD-V, in QEMU only with
-nested KVM, which CI runners and workshop pods do not offer, and a Linux root
-cell that owns the hypervisor and creates every other cell, so one kernel would
-always be the arbiter and could never be rewritten. The multikernel series needs
-no virtualization extensions, gives each kernel its CPUs and memory, and brings
-kernels up with `kexec_file_load`, an x86 INIT trampoline and IPI messaging, the
-mechanisms of 6.4 and 6.6. Decision: the multikernel series v2, in our fork,
-with the extensions risk 3 may require. The price is the security limit of
-section 10: without a hypervisor nothing confines a kernel. Confirmation: the
-stage 3 spike boots three instances under QEMU TCG and loads a new kernel into
-a peer's slot from a non-boot instance; the result and the base kernel version
-are recorded here before the Linux circle is implemented.
+The first version of this design chose the multikernel patches for Linux over
+Jailhouse. On 2026-12-06 the operating system dropped Linux and writes three
+kernels from scratch, so the choice no longer arises; the protocol reaches
+those kernels as a WebAssembly module (ADR-6).
 
-### ADR-3: Messages with local rounds, decisions in one ledger
+### ADR-3: Messages with local rounds
 
-Decision: instances exchange messages and keep their own rounds; a decision
-that matters beyond a pair is recorded by one writer. Confirmation: scenarios
-`loss`, `wedge` and `split`.
+Decision: instances exchange messages and keep their own rounds, with no global
+scheduler; a decision that matters beyond a pair is recorded in one place both
+read (the lineage). Confirmation: scenarios `wedge` and `split`.
 
 ### ADR-4: `world "NAME"` reads the boot command line on bare
 
@@ -912,15 +1025,60 @@ system. `hear world`, `ask world` and `listen to world` do, and are rejected.
 values: its command line. Decision: keep it, reading the command line, so that
 a kernel's protocol can be configured without recompiling. Confirmation:
 `tests/test_bare_reject.py` asserts that `world "NAME"` compiles for bare, and a
-bare golden case reads a value from `-append`.
+bare golden case reads a value from `-append`. On wasm the same values come as
+`name=value` pairs of the start event, so the 13 golden programs that use
+`world "NAME"` stay eligible there too.
+
+### ADR-5: Errors poison the world instead of `longjmp`, on every platform
+
+Context: the operating system runs the protocol on WebAssembly 1.0 engines,
+which cannot unwind a stack, and a module must be able to move between engines
+between two events. Options: Binaryen's Asyncify to emulate `longjmp` (larger
+and slower code, a build tool more, and a hidden stack in memory); an error
+path for wasm only (two behaviours to keep identical); a check after every call
+in generated code (about 57,000 call sites across the golden programs, a change
+to code generation and therefore to the seed and DDC); or poison: once an
+error is recorded, every runtime entry point returns a neutral value without
+effect, and the attempt checks after the step. Decision: poison on every
+platform, so one error path is tested by every golden program on hosted, bare
+and wasm, and generated code, the seed and DDC stay as they are (generated
+code never calls `t_fail`; each generated case is a single call into the
+runtime). The cost lies in the runtime: the 68 `t_fail` sites, the helpers
+that return pointers and every function of `runtime/amae.h` change by the four
+rules of 6.3a, because a read that
+runs on after a failure does not trap on wasm. Confirmation:
+`tests/test_poison_sites.py` checks that every `t_fail` call in `runtime/core`
+is followed by a `return` in the same block, that every function declared in
+`runtime/core.h` and `runtime/amae.h` begins with a poison check, that every call into generated
+code and every call to a function that can fail is followed by a poison check,
+and that `_Noreturn` marks neither `t_fail` nor `not_json`; an injection test runs a test-only build in which
+`t_fail` sites are numbered and the site chosen by `AMAE_FAIL_AT=n` fails,
+under AddressSanitizer and UndefinedBehaviorSanitizer, forces every site in
+turn and asserts that the step returns with no further output and with the
+digest of the whole world after the failure equal to the one a reference build
+of the current `setjmp` runtime leaves at the same site, includes JSON nested
+past depth
+1,000, and has a mutation fixture that deletes one `return` and must fail; `nm -u` on the hosted objects shows no
+`setjmp`, `_setjmp`, `sigsetjmp`, `__sigsetjmp`, `longjmp`, `_longjmp`,
+`siglongjmp` or `__longjmp_chk`; the golden tests on all three platforms.
+
+### ADR-6: Events, not a blocking loop, as the module's interface
+
+Context: the kernels snapshot and move the module between steps, and their
+engines differ. A blocking `amae_run` would hold a stack across waits.
+Decision: `amae_step` handles one event and returns when every soul waits or
+its round budget is spent; time and chance arrive only in events. Confirmation:
+the journal replay and alternating-engine snapshot runs of `make test-wasm`,
+and the module checks.
 
 ## 16. Open questions
 
 None blocking. Deferred:
 
-- The base kernel version for the multikernel fork. Owner: the Amae
-  maintainers; settled by the stage 3 spike and recorded in ADR-2 by
-  2026-12-20.
+- The ring header and the letter framing of the operating system
+  (`shared/spec.md` of that project), expected after its milestone 0. Until
+  then a letter's payload is the JSON of 6.4 and the framing belongs to the
+  host. Owner: the operating system project; Amae binds to it in PR 3.
 
 ## 17. Review log
 
@@ -1030,9 +1188,189 @@ blockers. Resolved in this revision:
     rounds continue; the agent builds as its own user; bare replay kernels are
     built from the PR in the same job. Sections 6.4, 6.6, 10.
 
+Second control pass, 2026-12-06, red team: rejected with two blockers. Resolved
+in this revision:
+
+26. **Trust as the skip rule never fired or always fired** (red team blocker).
+    Runtime trust starts afresh with an epoch, and `wound` lowers the
+    receiver's trust, not the sender's. The skip rule now reads standing from
+    the ledger: an author rejected in its last authored round loses exactly its
+    next turn. Feelings stay in the log and the runtime, without deciding.
+    Section 6.5; scenario `untrusted-author` without injected values.
+27. **Two writers on one decision; restore on `undecided`** (red team blocker,
+    major on the candidate's slot entry). The decision is a compare-and-swap
+    on the round's decision cell; the author never touches the candidate and
+    only swaps an open cell to `expired` after the deadline; the verifier is
+    the only writer of the candidate and checks the cell before every block.
+    The residual window of one 64 KiB block is covered by measuring before
+    start. Sections 6.4, 6.5, 6.6, 11; scenarios `late-verifier-window`,
+    `absent-then-back`, `verifier-stalls-then-resumes`,
+    `author-stalls-then-resumes`, `rogue-author`.
+28. **Two definitions of the current round** (red team). The current round is
+    the smallest round whose cell is not final. Section 6.5; round function
+    unit test.
+29. **Repair rounds broke the role function; ledgers could not agree** (red
+    team). Repair is a round whose candidate is broken, under the same roles;
+    rounds with a broken author or verifier end in one absence period; history
+    comes from the cells and neighbours' ledgers and no decision reads beyond
+    16 rounds. Section 6.5; scenarios `repair-roles`, `ledger-history`.
+30. **The challenge on the command line contradicted check 5; novelty was
+    free** (red team). The challenge comes as a letter and the self-tests are
+    rituals compiled into the image; novelty decides nothing. Section 6.5;
+    scenario `trivial-novelty`.
+31. **The golden diff let renames and links through** (red team).
+    `--no-renames --diff-filter=MDT` with a CI self-test. Section 12.
+32. **Code-owner review by the only maintainer** (red team). Required checks
+    with `enforce_admins`, `enforcement: blocking`, the remaining gap stated
+    once. Section 12.
+33. **The loss scenario did not test the deadline path** (red team). Its pass
+    criterion now does. Section 12.
+
+Third control pass, 2026-12-06, red team: rejected with one blocker; previous
+blockers recorded as resolved. Resolved in this revision:
+
+34. **Nobody could start a round whose verifier was gone** (red team blocker).
+    The author may move an unopened cell straight to `abandoned` when the
+    verifier is absent, broken or quarantined. Sections 6.5, 6.6, 11; scenario
+    `next-verifier-dead`.
+35. **Every rebuilt candidate counted as broken** (red team). Absence of a
+    candidate during its own round is judged by the verifier's checks and
+    counts again once the round is final. Section 6.5; `make test-renewal`
+    asserts a clean circle.
+36. **The restore after rejection ran outside the open cell** (red team). The
+    state `restoring` keeps the round from ending until the restore is done;
+    the author's expiry stops the candidate. Sections 6.5, 6.6; scenario
+    `reject-then-stall`.
+37. **A cell reused after 16 rounds could revive a stale command** (red team).
+    Commands and swaps are bound to the round number and candidate. Sections
+    6.5, 6.6; scenario `stale-load-wrap`.
+38. **Gate files ran from the pull request** (red team). Required job
+    `gate-files` with an owner label reset on every push; harnesses from the
+    base branch; replay kernels pinned by source and reproducible builds.
+    Sections 6.6, 12.
+39. **Standing undefined for most outcomes** (red team). `bad` only for a
+    rejected own proposal; table-driven unit test. Section 6.5.
+40. **`prepare` ran against the round limit** (red team). Preparing happens
+    before the round, the verifier waits for the proposal, the round limit for
+    Linux is 30 minutes. Sections 6.5, 6.6.
+
+Fourth control pass, 2026-12-06, red team: rejected with one blocker; items
+36, 37, 39 and 40 recorded as resolved. Resolved in this revision:
+
+41. **Renewal stalled when two slots could not act** (red team blocker). A
+    repair restores an already kept generation and needs one healthy slot; any
+    healthy slot abandons a round that cannot take place; an expiry before
+    `load` leaves the candidate unbroken; a broken slot refuses to act and its
+    transitions are undone. Section 6.5; scenario `verifier-dies-after-load`
+    and an exhaustive round-function test.
+42. **The author stopped the candidate before its swap** (red team). Swap
+    first, stop only if it won. Section 6.5; scenario `expire-vs-keep-race`.
+43. **A late start ran an unkept generation** (red team). The candidate checks
+    the cell of the round that started it before acting and treats itself as
+    broken afterwards. Section 6.5; scenario `late-start-window`.
+44. **Preparing ahead on a stale parent cost the author its turn** (red team).
+    Preparing starts once the previous round on that candidate is final; a
+    stale parent counts as no proposal. Section 6.5; scenario
+    `prepare-ahead-stale-parent`.
+45. **`gate-files` ran from the pull request's workflow** (red team). It runs
+    under `pull_request_target` from the base branch without PR code. Section
+    12.
+
+Rescoping, 2026-12-06 evening. The operating system dropped Linux; its three
+kernels are written from scratch and run the protocol as a WebAssembly module.
+The renewal protocol that items 16–45 reviewed (decision cells, standing,
+repair rounds, deadlines) moved to the operating system's design (its section
+6.18), together with its open findings, and sections 6.5–6.8, 10, 11 and 12 of
+this design were cut back to what Amae provides: the platforms, letters
+between instances and `ask machine` over the lineage and slot calls. The wasm
+platform (6.3a), ADR-5 and ADR-6 were added from the interface agreed with that
+project.
+
+Review of the wasm revision, 2026-12-06: maintainer accepted with changes (one
+blocker), red team rejected (four blockers). Resolved here:
+
+46. **The build was not MVP and the check read the build's own claim** (red
+    team blockers, maintainer). `-mcpu=mvp`, `wasm-validate` with features
+    disabled, an opcode scan, mutation fixtures, builtins without `env`
+    imports, explicit conversions with a golden case. Section 6.3a.
+47. **Reference hosts were not gated** (red team blocker). `tests/wasm/` and the
+    export list are gate files, hosts come from the base branch, a cheating
+    host fixture. Section 12.
+48. **Time outside the journal** (red team blocker, maintainer). `now_ns` is
+    gone; every event carries its time, the start event the wall-clock base,
+    the seed and the `AMAE_*` and `world "NAME"` values. Sections 6.3a, ADR-4,
+    ADR-6.
+49. **Idle instances counted as absent** (maintainer blocker). The platform
+    counts progress on every return and every idle wake-up. Section 6.4;
+    scenario `idle-peer`.
+50. **The error-flag refactor** (maintainer, red team). Poison instead of
+    checks in generated code, so the seed and DDC stay; injection test with
+    sanitizers and a mutation; symbol check; out of memory as the one stop.
+    Section 6.3a, ADR-5.
+51. **Snapshots, budget, full rings, silence** (red team, maintainer). Memory
+    only, one mutable global, cross-process alternation; a round budget with
+    `continue`; a `space` event; inward and outward waits. Sections 6.3a, 6.4.
+52. **Machine calls both synchronous and event-based** (maintainer). Imports
+    take a request id and return at once; answers are events. Sections 6.3a,
+    6.5.
+53. **Test plan gaps, eligibility, stack limits, prerequisites** (both). One
+    exclusion list for bare and wasm, smallest engine limits in the hosts,
+    CMake and wabt as prerequisites, missing rows added, a check that every
+    named scenario is in the table. Sections 6.1, 12.
+54. **PR order** (maintainer). PR 1 was already far along, so it stays; its
+    `jmp.S` lives for one pull request. Section 6.2.
+
+Control pass of the wasm revision, 2026-12-06: red team accepted with changes,
+all four earlier blockers resolved; maintainer rejected with two blockers.
+Resolved here:
+
+55. **Code after `t_fail` ran on** (maintainer blocker). Return at every site,
+    failures from pointer helpers, no change of `pc`, `unit` or frames,
+    `_Noreturn` removed; a source check and a site-numbered injection build.
+    Section 6.3a, ADR-5.
+56. **An idle instance never woke** (maintainer blocker). A heartbeat timer at
+    a quarter of the absence period while idle. Section 6.4.
+57. **The third engine was never run; the memory limit escaped the journal; a
+    compiler could embed recordings; the stack pointer could not be asserted**
+    (red team). Engine limits per engine in a gate file and a conformance set
+    until the third engine exists; the memory limit in the start event; builds
+    without `tests/golden/`; the module checks its own stack pointer and the
+    host saves its pending state with the snapshot. Sections 6.3a, 12.
+
+58. **State changed after a failure inside a generated expression; the poison
+    had no owner; wasm absence was undefined; the stack check compared frames
+    of different functions** (maintainer, second control pass). No world state
+    changes after a failure, with checks after every call into generated code;
+    the attempt, the lament and the quiet probe own the poison; the reference
+    hosts' absence rule and a wasm wedge scenario; the stack pointer read
+    directly. Sections 6.3a, 6.4, 12, ADR-5.
+
+59. **Generated steps still wrote after a failed expression; the digest asked
+    for more than the old runtime gives; the stack check still compared frames;
+    reference hosts could not see a stuck call** (maintainer, third control
+    pass). Poison checks at the start of every function in `runtime/amae.h`;
+    the digest compared with the `setjmp` runtime at the same site; frameless
+    assembly wrappers compared with `__stack_high`; one process per instance
+    with a broker and a watchdog. Sections 6.3a, 6.4, 12, ADR-5.
+
+60. **Engines changed** (operating system project, 2026-12-06): Rust and Zig
+    are out; the graph kernel is written in Lisp and runs WAMR, and the third
+    kernel is written in Amae. The reference hosts are wasm3 and WAMR.
+
+61. **Poison during event handling; busy instances looked absent; the pure
+    functions; the program entry** (maintainer, fourth control pass, accepted
+    with changes). Event handlers own the poison and drop the event; progress
+    counts every round and the wasm budget is sized by time; the pure
+    functions are named as the only exemption; the entry trap is listed.
+    Sections 6.3a, 6.4, 12.
+
+The design is accepted on 2026-12-06: the last control passes of both roles
+that raised blockers (red team, maintainer) ended with accept-with-changes, and
+those changes are made above.
+
 Decisions the owner is asked to confirm (reported 2026-12-06): `world "NAME"`
 reads the kernel command line on bare (ADR-4); the hosted platform gets the new
-formatter and `endure` unwinding, proven identical by the golden runs (section
+formatter and the poisoned error path, proven identical by the golden runs (section
 9); a generation written to subvert the protocol is outside what renewal
 defends, because without a hypervisor nothing confines a kernel (section 4,
 ADR-2).
