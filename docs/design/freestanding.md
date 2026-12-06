@@ -208,9 +208,12 @@ Non-goals:
 
 Prerequisites for bare, in addition to a C compiler and make: an x86-64 Linux
 host (or the `x86_64-linux-gnu` cross toolchain), `objcopy` from binutils, and
-`qemu-system-x86_64`. The Amae repository provides a container image,
-`ghcr.io/tym83/amae-build`, with all of them; CI and the workshop-cluster pod
-use it, and the README shows how to run it.
+`qemu-system-x86_64`. On Ubuntu they come from the packages
+`build-essential`, `binutils`, `qemu-system-x86` and `python3`. CI and the
+workshop-cluster pod install these packages directly instead of pulling a
+separate build image, because the distribution packages are pinned by the
+runner image and a second image would be one more artefact to publish and
+keep in step; the README lists the packages.
 
 ```
 $ bin/tc examples/hello.amae --platform=bare -o hello.o
@@ -336,6 +339,12 @@ int      pf_wait(uint64_t deadline_ns);      /* sleep until an event or the dead
 const char *pf_env(const char *name);        /* environment, or the boot command line */
 int64_t  pf_runs(const char key[65]);        /* runs of this program so far, then +1 */
 int      pf_args(char ***argv);
+/* stage 1, the world's life on the platform */
+void     pf_start(World *w, int argc, char **argv);  /* arguments, history, runs */
+void     pf_end_world(World *w);                     /* records the run at the end */
+void     pf_await_world(World *w, double seconds);   /* hosted: wait for a world line */
+int      pf_world_line(World *w, Value *line);       /* hosted: read one world line */
+uint64_t pf_entropy(void);                           /* seed for chance */
 /* PR 2: events. The loop itself lives in runtime/core.h (amae_world_start,
    amae_world_event), which platforms call; these are what they provide. */
 int      pf_timer_set(uint64_t deadline_ns);         /* replaces pf_wait */
@@ -990,6 +999,15 @@ Four pull requests, each merged after green CI:
 4. `feat/freestanding-3`: `ask machine` (taught to the seed first) over the
    lineage and slot calls, the bare test kernel's archive and slot control,
    `tests/machine/circle.amae` with a bad generation, docs.
+
+The CI of section 12 runs the harnesses of the base branch, but the base of
+PR 1 has none, because PR 1 introduces them. For PR 1 alone the jobs fall back
+to the harnesses of the pull request itself when the base branch has no
+`tests/ci/run.py`, and the change needs the `gate-approved` label like any
+other change to gate files; the pod logs of the full run go into the pull
+request. From PR 2 on the base branch carries the harnesses, and the fallback
+never applies again, which a CI self-test checks by running the job on a base
+that has them and a pull request that deletes them.
 
 Rollback: each PR is reverted as a whole; hosted output stays byte-identical
 throughout, so a revert loses only the new platform or feature.
