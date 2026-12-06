@@ -84,13 +84,17 @@ int pf_wait(uint64_t deadline) {
         if (bare_wakeup) { bare_wakeup = 0; __asm__ volatile("sti"); return 1; }
         uint64_t now = pf_monotonic_ns();
         if (deadline != UINT64_MAX && now >= deadline) { __asm__ volatile("sti"); return 0; }
-        uint64_t ns = deadline == UINT64_MAX ? 1000000000 : deadline - now;
+        if (deadline == UINT64_MAX) {
+            apic[0x380 / 4] = 0;
+            __asm__ volatile("sti; hlt" ::: "memory");
+            continue;
+        }
+        uint64_t ns = deadline - now;
         if (ns > 1000000000) ns = 1000000000;
         uint64_t ticks = ns * apic_interval / (UINT64_C(11932) * 1000000000 / 1193182);
         if (!ticks) ticks = 1;
         if (ticks > UINT32_MAX) ticks = UINT32_MAX;
         apic[0x380 / 4] = (uint32_t)ticks;
         __asm__ volatile("sti; hlt" ::: "memory");
-        if (deadline == UINT64_MAX) return 1;
     }
 }

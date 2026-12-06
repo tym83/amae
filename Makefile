@@ -130,7 +130,7 @@ build/numcheck: tests/num/check.c tests/num/reference.c runtime/lib/num.c runtim
 	$(CC) -std=c11 -O2 -ffreestanding -fno-builtin -Iruntime/lib tests/num/check.c tests/num/reference.c runtime/lib/num.c runtime/lib/mem.c -lm -o $@
 
 numcheck: build/numcheck
-	build/numcheck
+	num_samples=$$(python3 -c 'import json; n=json.load(open("tests/limits.json"))["numcheck_random_doubles"]; assert n >= 10000000; print(n)') && build/numcheck "$$num_samples"
 
 test-bare: $(BUILD)/tc-core build/bare/libamae.a runtime/bare/kernel.o
 	python3 tests/bare/golden.py

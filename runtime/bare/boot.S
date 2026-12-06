@@ -41,8 +41,7 @@ _start:
     add $4096, %eax
     add $8, %edi
     loop 3b
-    mov %cr4, %eax
-    or $0x620, %eax
+    mov $0x620, %eax
     mov %eax, %cr4
     mov $pml4, %eax
     mov %eax, %cr3
@@ -52,8 +51,8 @@ _start:
     wrmsr
     lgdt gdt_ptr
     mov %cr0, %eax
-    and $~4, %eax
-    or $0x80000003, %eax
+    and $~12, %eax
+    or $0x80000023, %eax
     mov %eax, %cr0
     ljmp $8, $long_entry
 .code64
