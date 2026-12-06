@@ -31,6 +31,7 @@ and how every feeling is counted.
 - [The compiler](#the-compiler)
 - [Constants](#constants)
 - [What Amae does not have](#what-amae-does-not-have)
+- [lib/bonds.amae](#libbondsamae)
 
 ## Programs and souls
 
@@ -1017,3 +1018,80 @@ them.
 
 - A ritual call is a statement, not an expression.
 - Strings cannot hold the character 0.
+
+## lib/bonds.amae
+
+`learn "bonds.amae"` provides pure relational algorithms. It imports nothing,
+performs no I/O, reads no clock and neither reads nor writes the caller's
+notes. Pass time explicitly as epoch seconds. Returned maps belong to the
+caller; keep them in notes between observations, or recall them on every loop
+turn. `lib/kube.amae` learns this library automatically.
+
+| Ritual | Arguments and result |
+|---|---|
+| `gs_match proposers, acceptors, likes, seats` | Space-separated names and preference strings, and a map of nonnegative capacities; returns `{proposer: acceptor}` with `"nowhere"` for unmatched proposers. |
+| `gs_match_allowed proposers, acceptors, likes, seats, allowed` | The same matching, excluding pairs whose `allowed[proposer + " " + acceptor]` is zero; omitted pairs are allowed. |
+| `gs_order items, keys_` | Stable lexicographic sorting, an alias of `sorted`; equal keys retain input order. |
+| `trust_health positive, negative` | `"stable"` below 0.01 negatives or at a ratio of at least 5:1, `"at risk"` at least 1:1, otherwise `"failing"`. |
+| `trust_relate old, moments, at` | Returns `{state, health, was, fresh}` after one observation. `old` may be `{}`. |
+| `trust_spoiled st` | One for failing health with at least three scars, otherwise zero. |
+| `trust_wariness st, weighty` | Scars plus three for at-risk health or ten for failing health; doubled when `weighty` is nonzero. |
+| `trust_bytes st` | JSON status with a fixed top-level key order, numeric flags and no boolean or null values. |
+| `trust_from_bytes bytes` | Reads JSON and supplies missing status defaults. Unknown top-level extensions are omitted. |
+| `mediate_observe st, seen, look, settings` | Returns `{state, said, restore}` for one disputed resource field. |
+| `mediate_restored st, manager, at` | Records a successful restoration and returns the updated state. |
+| `part_reconcile state, nodes, pods, ticking` | Returns `{state, acts}` for one observation of gentle parting. |
+
+Matching uses proposer-led deferred acceptance, including displacement from
+full acceptors. Names must be distinct across the two sides. Preferences
+contain distinct names from the opposite side; acceptance requires both
+sides to list each other. Ties must already be resolved in the preference
+strings. The scheduler retains its existing ranking keys and stable ordering.
+Zero capacity is supported. Empty sides and empty preferences are allowed.
+
+Trust moments contain numeric `positive`, `criticism`, `contempt`,
+`defensiveness`, `stonewalling`, `new scars`, `distance scars`, `bids`,
+`towards`, `away`, and `against`; strings `phase` and `language`; a `pods`
+map; and a `told` list of history messages. `partner.name` supplies the name
+when a language is first recorded. Signal weighting is done by the caller.
+Existing moment and bid totals fade by 0.99 and round to two decimal places;
+scars never fade. With at least 20 bids, turning below 33% means failing and
+below 86% means at best at risk. History retains the last ten entries.
+`fresh` reports new negatives, distance scars, bids turned away or against,
+phase/language/health changes, or new history; the caller decides when to
+persist unchanged observations. State includes `health`, string `ratio`,
+`lastSeen`, `history`, `spokenLanguages`, `pods`, and `turning` when bids exist.
+Serialization supplies zero numeric totals, empty strings/lists/maps, and
+`"-"` for an absent ratio. Pod names, pod-record keys and history-record keys are sorted lexically.
+
+Mediation starts with `{}`. `seen` contains `manager`, `value` (serialized
+text), `parts` (field path components), `agreed` (manager or empty string),
+and `parted` (manager or empty string). `settings` contains `patience`,
+`threshold`, and `at`; the operators use six looks and three swaps. A rolling
+window of three times patience counts swaps between the same pair. `said`
+is an ordered list of `{type, reason, message}` events; their history is
+already recorded in `state`. `restore` is a manager name or an empty string.
+The caller sends events, applies any restoration using `state.values`, calls
+`mediate_restored` only after success, emits its Restored event, then persists
+the quarrel. Resolution is empty, `open`, `consent`, `yielded`, or `parted`.
+Agreement wins over parting. Without agreement the latecomer yields after
+patience; three subsequent scars cause parting.
+
+Parting starts with `{}`. `nodes` is a list of lines such as
+`"node worker ready schedulable leaving"`; its fields are name,
+`ready|notready`, `schedulable|cordoned`, and `staying|leaving|left`.
+`pods` is a list such as `"shop/web worker ready shop/ReplicaSet/web"`,
+without a `pod` prefix: identity, node, `ready|waiting`, owner or `none`.
+Pass `ticking=1` only for timed observations, zero for watch notifications.
+The returned state tracks known nodes, the last eviction, replacement waiting
+counts, retry ticks and previously reported reasons. `acts` preserves action
+order: cordon and log, at most one new eviction and log, annotations for empty
+leaving nodes and their logs, then `"done"`. A refused eviction is retried
+after six ticks. The library only returns these strings; the caller executes
+them and handles failures.
+
+The pure helpers `field`, `earlier`, `sorted`, `seconds_of`, `stamp_of`, and
+`two_digits` also live here under their existing names. `field` supplies a
+default for missing or empty-string fields; the time helpers convert UTC
+ISO timestamps and epoch seconds. No Kubernetes objects are required by
+any library ritual.
