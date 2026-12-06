@@ -883,9 +883,11 @@ boundaries to libc. Limits live in `tests/limits.json`.
 
 `make test-bare` reads the same golden output/error/code files as hosted and
 requests runs 0 and 1. The exclusion list contains only the six constructs
-above. The contract currently also demands booting intentional compiler-error
-fixtures; those cannot produce an image and are reported as failures, rather
-than silently excluded or counted as successful boots.
+above. Intentional compiler-error fixtures compile on the host with
+`--platform=bare`; their stdout, stderr and exit code must match `out0`, `err0`
+and `code0`. They count as eligible passing cases, separately from boots.
+The suite currently has 119 eligible cases: 98 boot twice and 21 match
+compiler-error recordings; 19 cases require an operating system.
 
 ## The compiler
 

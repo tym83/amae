@@ -2,7 +2,7 @@
 # so a change to this file takes effect only after it is merged.
 apiVersion: agent-proof.dev/v1alpha1
 kind: Project
-enforcement: advisory # findings are reported, never fail the verdict
+enforcement: blocking
 approvers: [90071493] # numeric GitHub user IDs
 verify:
   command: make test && make test-bare

@@ -1,10 +1,11 @@
 """A QEMU process exit alone is never mistaken for a program exit."""
 import importlib.util
+import os
 from pathlib import Path
 import subprocess
 import unittest
 from unittest.mock import patch
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(os.environ.get('AMAE_TEST_ROOT', Path(__file__).resolve().parents[1]))
 spec = importlib.util.spec_from_file_location('amae_bare_runner', ROOT / 'tests/bare/runner.py')
 runner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runner)

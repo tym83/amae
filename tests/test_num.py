@@ -4,7 +4,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(os.environ.get('AMAE_TEST_ROOT', Path(__file__).resolve().parents[1]))
 
 
 class NumericMutation(unittest.TestCase):

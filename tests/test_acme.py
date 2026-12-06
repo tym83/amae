@@ -18,7 +18,7 @@ import threading
 import time
 import unittest
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(os.environ.get('AMAE_TEST_ROOT', Path(__file__).resolve().parents[1]))
 
 def b64(data):
     return base64.urlsafe_b64encode(data).decode().rstrip('=')

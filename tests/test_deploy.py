@@ -1,4 +1,5 @@
 """Render with kubectl alone: no cluster, YAML library or standalone kustomize."""
+import os
 from pathlib import Path
 import re
 import shutil
@@ -6,7 +7,7 @@ import subprocess
 import tempfile
 import unittest
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(os.environ.get('AMAE_TEST_ROOT', Path(__file__).resolve().parents[1]))
 
 def render(path):
     return subprocess.check_output(['kubectl', 'kustomize', str(path)], cwd=ROOT, text=True)
