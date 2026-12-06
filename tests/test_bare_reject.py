@@ -6,7 +6,8 @@ import re
 import subprocess
 import tempfile
 import unittest
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(os.environ.get('AMAE_TEST_ROOT', Path(__file__).resolve().parents[1]))
+GOLDEN = Path(os.environ.get('AMAE_GOLDEN_ROOT', ROOT / 'tests/golden'))
 CONSTRUCTS = re.compile(r'^\s*(hear\s+world|ask\s+world|listen\s+to\s+world|read\s+file|(?:write|append)\b.*\bto\s+file)\b', re.M)
 
 
@@ -18,13 +19,14 @@ def exclusions():
 class BareRejections(unittest.TestCase):
     def test_exclusions(self):
         excluded = exclusions()
-        all_cases = {p.parent.name for p in (ROOT / 'tests/golden').glob('*/prog.amae')}
+        all_cases = {p.parent.name for p in GOLDEN.glob('*/prog.amae')}
         self.assertTrue(excluded <= all_cases)
         limits = json.loads((ROOT / 'tests/limits.json').read_text())
         self.assertGreaterEqual(len(all_cases - excluded), limits['bare_eligible_min'])
         for name in sorted(excluded):
             with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:
-                source = ROOT / 'tests/golden' / name / 'prog.amae'
+                source = Path(tmp) / 'prog.amae'
+                source.write_bytes((GOLDEN / name / 'prog.amae').read_bytes())
                 self.assertRegex(source.read_text(), CONSTRUCTS)
                 result = subprocess.run([str(ROOT / 'bin/tc'), '--platform=bare', '-c', str(source)],
                                         capture_output=True, text=True,

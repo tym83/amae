@@ -135,7 +135,6 @@ numcheck: build/numcheck
 test-bare: $(BUILD)/tc-core build/bare/libamae.a runtime/bare/kernel.o
 	python3 tests/bare/golden.py
 
-# GNU make itself returns 2 for any failing recipe; the runner preserves the
-# COM4 code when invoked directly. The make exit-status requirement is blocked.
-run-bare: bare
-	python3 tests/bare/runner.py build/bare/$(BARE_NAME).mb $(ARGS)
+# Use bin/run-bare when the caller needs the program's exit status.
+run-bare:
+	@bin/run-bare $(PROG) $(ARGS); code=$$?; echo "exit $$code"

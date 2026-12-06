@@ -86,11 +86,11 @@ Options may precede or follow the source; `bin/tc --help` lists them.
 COM1 carries stdout, COM2 stderr, COM3 machine logs, and COM4 an `exit N`
 record. The runner rejects a missing exit record, a reboot, or a timeout.
 
-GNU make returns 2 when a recipe fails, so `make run-bare` cannot preserve
-arbitrary nonzero program exit codes. The runner itself returns the COM4 code:
+`make run-bare` prints `exit N`. When the exit status matters, use
+`bin/run-bare`: it builds, streams stdout/stderr, and returns the COM4 code (0–255):
 
 ```
-python3 tests/bare/runner.py build/bare/hello.mb --feelings amae.runs=1
+bin/run-bare examples/hello.amae --feelings amae.runs=1
 ```
 
 The manual link and boot steps are:

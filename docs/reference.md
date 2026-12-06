@@ -844,8 +844,8 @@ of the source, `--help` lists them, and an unknown option exits 64 with an
 Use `make bare PROG=program.amae` to link a Multiboot image, and
 `make run-bare PROG=program.amae ARGS="--feelings amae.runs=1"` to boot it.
 Prerequisites and manual commands are in the [README](../README.md#bare-platform).
-GNU make translates a failing recipe into status 2; the direct runner
-`python3 tests/bare/runner.py build/bare/program.mb` preserves the COM4 code.
+`make run-bare` prints `exit N`. Use `bin/run-bare program.amae [ARGS...]`
+to build, boot, stream COM1/COM2, and return the COM4 exit code (0–255).
 
 These six constructs require an operating system and are rejected on bare:
 
