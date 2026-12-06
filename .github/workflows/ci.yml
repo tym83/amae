@@ -8,6 +8,13 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Golden recordings remain unchanged
+        if: github.event_name == 'pull_request'
+        run: git diff --exit-code origin/main -- tests/golden
+      - name: Cross-architecture checks and evidence tooling
+        run: sudo apt-get update && sudo apt-get install -y gcc-aarch64-linux-gnu qemu-user asciinema fonts-dejavu-core python3-yaml
       - name: Build the compiler from the seed
         run: make
       - name: The compiler compiles itself; the generations recognize each other
@@ -18,9 +25,27 @@ jobs:
         run: make test
       - name: What the programs mean
         run: python3 -m unittest discover -s tests -v
+  musl:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - run: CC=musl-gcc nice make -j4 && CC=musl-gcc make test
+  numbers:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: make numcheck
+      - run: python3 -m unittest discover -s tests -p test_num.py -v
+  bare:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: sudo apt-get update && sudo apt-get install -y build-essential binutils qemu-system-x86 python3
+      - run: nice make -j4 && make test-bare
   image:
     if: github.event_name == 'push'
-    needs: test
+    needs: [test, musl, numbers, bare]
     runs-on: ubuntu-24.04
     permissions:
       contents: read

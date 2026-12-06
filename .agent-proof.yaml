@@ -5,6 +5,6 @@ kind: Project
 enforcement: advisory # findings are reported, never fail the verdict
 approvers: [90071493] # numeric GitHub user IDs
 verify:
-  command: make test
+  command: make test && make test-bare
 limits:
   prChangedLines: 400
