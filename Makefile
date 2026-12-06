@@ -9,7 +9,7 @@
 CC ?= cc
 CFLAGS ?= -std=c11 -D_POSIX_C_SOURCE=200809L -D_DEFAULT_SOURCE -O2 -Wall -Wextra -Wno-unused-parameter
 BUILD := build
-RUNTIME := runtime/amae.c runtime/amae.h
+RUNTIME := $(wildcard runtime/*.c runtime/*.h runtime/core/*.c runtime/lib/*)
 HISTORY := $(abspath $(BUILD))/history.json
 
 .PHONY: all test bootstrap seed ddc clean
@@ -98,3 +98,44 @@ $(BUILD)/amaenetes: amaenetes.amae lib/kube.amae $(BUILD)/tc-core
 
 $(BUILD)/parting: kube/parting.amae lib/kube.amae $(BUILD)/tc-core
 	AMAE_MEMORY=$(abspath $(BUILD))/compiler-memory.json AMAE_HISTORY=$(HISTORY) bin/tc $< -o $@
+
+# The same core and library sources build without any operating-system ABI.
+BARE_CFLAGS := -std=c11 -O2 -Wall -Wextra -Wno-unused-parameter -ffreestanding -fno-builtin -fno-stack-protector -mno-red-zone -fno-pic -fno-pie -Werror=implicit-function-declaration -Iruntime
+BARE_SOURCES := runtime/core/runtime.c runtime/lib/mem.c runtime/lib/num.c runtime/lib/fmt.c runtime/bare/alloc.c runtime/bare/serial.c runtime/bare/time.c runtime/bare/cmdline.c runtime/bare/exit.c
+BARE_OBJECTS := $(patsubst runtime/%.c,build/bare/%.o,$(BARE_SOURCES)) build/bare/lib/jmp.o
+PROG ?= examples/hello.amae
+BARE_NAME = $(basename $(notdir $(PROG)))
+
+build/bare/%.o: runtime/%.c $(RUNTIME)
+	mkdir -p $(dir $@)
+	$(CC) $(BARE_CFLAGS) -c $< -o $@
+
+build/bare/%.o: runtime/%.S
+	mkdir -p $(dir $@)
+	$(CC) $(BARE_CFLAGS) -c $< -o $@
+
+build/bare/libamae.a: $(BARE_OBJECTS)
+	$(AR) rcs $@ $^
+
+runtime/bare/kernel.o: build/bare/bare/boot.o build/bare/bare/kernel.o
+	$(CC) -nostdlib -no-pie -Wl,-r $^ -o $@
+
+.PHONY: bare run-bare test-bare numcheck
+bare: $(BUILD)/tc-core build/bare/libamae.a runtime/bare/kernel.o
+	bin/tc --platform=bare $(PROG) -o build/bare/$(BARE_NAME).o
+	$(CC) -ffreestanding -nostdlib -mno-red-zone -fno-pic -no-pie -static runtime/bare/kernel.o build/bare/$(BARE_NAME).o build/bare/libamae.a -T runtime/bare/kernel.ld -o build/bare/$(BARE_NAME).elf
+	objcopy -O elf32-i386 build/bare/$(BARE_NAME).elf build/bare/$(BARE_NAME).mb
+
+build/numcheck: tests/num/check.c tests/num/reference.c runtime/lib/num.c runtime/lib/mem.c runtime/lib/num.h | $(BUILD)
+	$(CC) -std=c11 -O2 -ffreestanding -fno-builtin -Iruntime/lib tests/num/check.c tests/num/reference.c runtime/lib/num.c runtime/lib/mem.c -lm -o $@
+
+numcheck: build/numcheck
+	build/numcheck
+
+test-bare: $(BUILD)/tc-core build/bare/libamae.a runtime/bare/kernel.o
+	python3 tests/bare/golden.py
+
+# GNU make itself returns 2 for any failing recipe; the runner preserves the
+# COM4 code when invoked directly. The make exit-status requirement is blocked.
+run-bare: bare
+	python3 tests/bare/runner.py build/bare/$(BARE_NAME).mb $(ARGS)

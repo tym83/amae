@@ -1,0 +1,7 @@
+written by "bare environment tests"
+soul ana
+    say world "NAME"
+    say now
+    say fate 100
+    say runs
+end
