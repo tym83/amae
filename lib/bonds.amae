@@ -1,4 +1,37 @@
 # Pure relational algorithms. All state and time are supplied by callers.
+#
+# part_reconcile state, leaving, held, ticking -> {state, acts}
+# Inputs are ordered lists; their order breaks selection ties.
+# leaving entries: id identifies a holder; accepting is 1 while it accepts
+# new resources; departing is 1 while it requests departure, 0 otherwise.
+# held entries: id identifies a resource; kind names its replacement group;
+# can_move is 1 when release is permitted; holder identifies its present
+# holder; ready is 1 when usable, 0 while waiting or being released.
+# All flags are numeric 0/1. Supply all holders and resources in each look,
+# including replacements elsewhere, so group readiness can be compared.
+# ticking is 1 for an elapsed retry step and 0 for an untimed observation.
+# There is no implicit clock; all other time-taking APIs receive at explicitly.
+#
+# Start state at {} and carry returned state into the next call. State fields:
+# known: holder IDs already seen; let go: last released resource ID (or "");
+# let go from: its holder; group: its replacement group; before: that group's
+# waiting count before release; refused: retry steps while still ready there;
+# why: last waiting action or {}; ticking: the supplied retry step flag.
+# counts maps holder IDs to cumulative releases; said maps holder IDs to
+# their last complaint action (or {}). Returned state has no acts field.
+#
+# acts is an ordered list of maps. op selects the action:
+# close/closing: id is the holder to close / announce as closing;
+# release/retry: id is the resource to release / announce as retried;
+# departed: id is the empty holder to mark departed;
+# summary: id is that holder and count its cumulative releases;
+# released: id is the resource and holder is the holder releasing it;
+# waiting_release: id is the resource and holder is the waiting holder;
+# waiting_replacement: id is the group and holder is the waiting holder;
+# blocked: id and holder identify the holder, count its immovable resources;
+# done: no other fields, ends this observation. Announcements are separate
+# actions to preserve their ordering relative to changes. The caller supplies
+# all wording and effects; this library only computes and returns values.
 
 ritual field m, k, otherwise
     if place of k in m > 0
@@ -669,12 +702,12 @@ ritual mediate_restored st, side, at
     give back st
 end
 
-ritual part_count_pods_on ps, node
+ritual part_count_held held, holder
     let count = 0
     let i = 1
-    while i <= length of ps
-        recall count node ps
-        if word 2 of ps[i] == node
+    while i <= length of held
+        recall count holder held
+        if held[i]["holder"] == holder
             count = count + 1
         end
         i = i + 1
@@ -682,26 +715,26 @@ ritual part_count_pods_on ps, node
     give back count
 end
 
-ritual part_first_pod_to_let_go ps, node
+ritual part_first_movable held, holder
     let i = 1
-    while i <= length of ps
-        recall node ps
-        let pod = ps[i]
-        if word 2 of pod == node and word 4 of pod != "none"
-            give back pod
+    while i <= length of held
+        recall holder held
+        let item = held[i]
+        if item["holder"] == holder and item["can_move"]
+            give back item
         end
         i = i + 1
     end
     give back ""
 end
 
-ritual part_waiting_of ps, owner
+ritual part_waiting_of held, owner
     let count = 0
     let i = 1
-    while i <= length of ps
-        recall count owner ps
-        let pod = ps[i]
-        if word 4 of pod == owner and word 3 of pod == "waiting"
+    while i <= length of held
+        recall count owner held
+        let item = held[i]
+        if item["kind"] == owner and not item["ready"]
             count = count + 1
         end
         i = i + 1
@@ -709,13 +742,13 @@ ritual part_waiting_of ps, owner
     give back count
 end
 
-ritual part_still_here ps, name, node
+ritual part_still_here held, name, holder
     let i = 1
-    while i <= length of ps
-        recall name node ps
-        let pod = ps[i]
-        if word 1 of pod == name and word 2 of pod == node
-            if word 3 of pod == "ready"
+    while i <= length of held
+        recall name holder held
+        let item = held[i]
+        if item["id"] == name and item["holder"] == holder
+            if item["ready"]
                 give back 2
             end
             give back 1
@@ -725,129 +758,118 @@ ritual part_still_here ps, name, node
     give back 0
 end
 
-ritual part_calm st, ps
-    st["why"] = ""
+ritual part_calm st, held
+    st["why"] = {}
     if st["let go"] == ""
         give back {"state": st, "calm": 1}
     end
-    perform part_still_here with ps, st["let go"], st["let go from"] into here
+    perform part_still_here with held, st["let go"], st["let go from"] into here
     if here == 2
         st["refused"] = st["refused"] + st["ticking"]
         if st["refused"] >= 6
             st["refused"] = 0
-            put "evict " + st["let go"] into st["acts"]
-            put "log " + st["let go"] + " has not gone yet; asking again" into st["acts"]
+            put {"op": "release", "id": st["let go"]} into st["acts"]
+            put {"op": "retry", "id": st["let go"]} into st["acts"]
         end
-        st["why"] = "waits for " + st["let go"] + " to be let go"
+        st["why"] = {"op": "waiting_release", "id": st["let go"]}
         give back {"state": st, "calm": 0}
     end
     if here == 1
         give back {"state": st, "calm": 0}
     end
-    perform part_waiting_of with ps, st["owner"] into waiting_now
+    perform part_waiting_of with held, st["group"] into waiting_now
     if waiting_now > st["before"]
-        st["why"] = "waits for " + st["owner"] + " to bring a replacement up"
+        st["why"] = {"op": "waiting_replacement", "id": st["group"]}
         give back {"state": st, "calm": 0}
     end
     give back {"state": st, "calm": 1}
 end
 
-ritual part_pods n
-    if n == 1
-        give back "1 pod"
-    end
-    give back n + " pods"
-end
-
-ritual part_farewell st, node, count
-    st["let go " + node] = st["let go " + node] + count
+ritual part_farewell st, holder, count
+    st["counts"][holder] = st["counts"][holder] + count
     give back st
 end
 
-ritual part_remember_node st, name
+ritual part_remember_holder st, name
     if place of name in st["known"] == 0
-        st["known"] = st["known"] + " " + name
-        st["let go " + name] = 0
-        st["said " + name] = ""
+        put name into st["known"]
+        st["counts"][name] = 0
+        st["said"][name] = {}
     end
     give back st
 end
 
 ritual part_complain st, name, what
-    if st["said " + name] != what
-        put "log " + what into st["acts"]
-        st["said " + name] = what
+    what["holder"] = name
+    if st["said"][name] != what
+        put what into st["acts"]
+        st["said"][name] = what
     end
     give back st
 end
 
-ritual part_reconcile state, ns, ps, ticking
-    let defaults = {"known": "", "let go": "", "let go from": "", "refused": 0, "owner": "", "before": 0, "why": ""}
+ritual part_reconcile state, leaving, held, ticking
+    let defaults = {"known": [], "let go": "", "let go from": "", "refused": 0, "group": "", "before": 0, "why": {}, "counts": {}, "said": {}}
     let names = keys of defaults
     let st = state
     let k = 1
     while k <= length of names
         perform field with st, names[k], defaults[names[k]] into value
         st[names[k]] = value
-        recall state st ns ps ticking defaults names
+        recall state st leaving held ticking defaults names
         k = k + 1
     end
     st["ticking"] = ticking
     st["acts"] = []
     let sent = 0
-    perform part_calm with st, ps into result
+    perform part_calm with st, held into result
     st = result["state"]
     let calm = result["calm"]
     let i = 1
-    while i <= length of ns
-        recall sent calm st ns ps
-        let line = ns[i]
-        let name = word 2 of line
-        perform part_remember_node with st, name into st
-        if word 5 of line == "leaving"
-            if word 4 of line == "schedulable"
-                put "cordon " + name into st["acts"]
-                put "log " + name + " is leaving and takes no one new" into st["acts"]
+    while i <= length of leaving
+        recall sent calm st leaving held
+        let subject = leaving[i]
+        let name = subject["id"]
+        perform part_remember_holder with st, name into st
+        if subject["departing"]
+            if subject["accepting"]
+                put {"op": "close", "id": name} into st["acts"]
+                put {"op": "closing", "id": name} into st["acts"]
             end
-            perform part_count_pods_on with ps, name into count
+            perform part_count_held with held, name into count
             if count == 0
-                put "annotate node " + name + " amaenetes.io/left=true" into st["acts"]
-                perform part_pods with st["let go " + name] into many
-                put "log " + name + " has left; it let go of " + many into st["acts"]
+                put {"op": "departed", "id": name} into st["acts"]
+                put {"op": "summary", "id": name, "count": st["counts"][name]} into st["acts"]
             else
-                if sent == 0 and not calm and st["why"] != ""
+                if sent == 0 and not calm and length of st["why"] > 0
                     if st["let go from"] == name
-                        perform part_complain with st, name, name + " " + st["why"] into st
+                        perform part_complain with st, name, st["why"] into st
                     end
                 end
                 if sent == 0 and calm
-                    perform part_first_pod_to_let_go with ps, name into pod
-                    if pod == ""
-                        if count == 1
-                            perform part_complain with st, name, name + " cannot leave: its last pod has nowhere to come back from" into st
-                        else
-                            perform part_complain with st, name, name + " cannot leave: its last " + count + " pods have nowhere to come back from" into st
-                        end
+                    perform part_first_movable with held, name into item
+                    if item == ""
+                        perform part_complain with st, name, {"op": "blocked", "id": name, "count": count} into st
                     else
-                        st["let go"] = word 1 of pod
+                        st["let go"] = item["id"]
                         st["let go from"] = name
                         st["refused"] = 0
-                        st["owner"] = word 4 of pod
-                        perform part_waiting_of with ps, word 4 of pod into waiting_before
+                        st["group"] = item["kind"]
+                        perform part_waiting_of with held, item["kind"] into waiting_before
                         st["before"] = waiting_before
-                        put "evict " + word 1 of pod into st["acts"]
-                        put "log " + name + " lets " + word 1 of pod + " go" into st["acts"]
+                        put {"op": "release", "id": item["id"]} into st["acts"]
+                        put {"op": "released", "id": item["id"], "holder": name} into st["acts"]
                         perform part_farewell with st, name, 1 into st
-                        st["said " + name] = ""
+                        st["said"][name] = {}
                         sent = 1
                     end
                 end
             end
         end
-        recall sent calm st ns ps
+        recall sent calm st leaving held
         i = i + 1
     end
-    put "done" into st["acts"]
+    put {"op": "done"} into st["acts"]
     let acts = st["acts"]
     remove "acts" from st
     give back {"state": st, "acts": acts}

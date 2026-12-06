@@ -50,7 +50,7 @@ soul probe
             perform mediate_restored with q["state"], q["side"], q["at"] into result
         end
         if op == "part"
-            perform part_reconcile with q["state"], q["nodes"], q["pods"], q["ticking"] into result
+            perform part_reconcile with q["state"], q["leaving"], q["held"], q["ticking"] into result
         end
         if op == "order"
             perform gs_order with q["items"], q["keys"] into result
@@ -308,19 +308,57 @@ class Bonds(unittest.TestCase):
         self.assertEqual(r['said'][0]['reason'], 'Parted')
 
     def test_parting_action_order_and_refusal(self):
-        q = dict(op='part', state={}, nodes=['node n ready schedulable leaving'],
-                 pods=['ns/p n ready ns/ReplicaSet/r'], ticking=1)
+        q = dict(op='part', state={}, leaving=[dict(id='n', accepting=1, departing=1)],
+                 held=[dict(id='p', kind='group', can_move=1, holder='n', ready=1)], ticking=1)
         r, = self.ask(q)
-        self.assertEqual(r['acts'], ['cordon n','log n is leaving and takes no one new',
-                                    'evict ns/p','log n lets ns/p go','done'])
-        q['state'] = r['state']; q['nodes'] = ['node n ready cordoned leaving']
+        self.assertEqual(r['acts'], [dict(op='close', id='n'), dict(op='closing', id='n'),
+                                    dict(op='release', id='p'), dict(op='released', id='p', holder='n'),
+                                    dict(op='done')])
+        q['state'] = r['state']; q['leaving'][0]['accepting'] = 0
+        q['ticking'] = 0
+        for _ in range(8):
+            r, = self.ask(q); q['state'] = r['state']
+        self.assertEqual(r['state']['refused'], 0)
+        q['ticking'] = 1
         for _ in range(6):
             r, = self.ask(q); q['state'] = r['state']
-        self.assertEqual(r['acts'], ['evict ns/p','log ns/p has not gone yet; asking again','done'])
-        q['pods'] = []
+        self.assertEqual(r['acts'], [dict(op='release', id='p'), dict(op='retry', id='p'), dict(op='done')])
+        q['held'] = []
         r, = self.ask(q)
-        self.assertEqual(r['acts'], ['annotate node n amaenetes.io/left=true',
-                                    'log n has left; it let go of 1 pod','done'])
+        self.assertEqual(r['acts'], [dict(op='departed', id='n'), dict(op='summary', id='n', count=1),
+                                    dict(op='done')])
+
+    def test_parting_waits_for_replacement_group_readiness(self):
+        q = dict(op='part', state={}, leaving=[dict(id='a', accepting=0, departing=1)],
+                 held=[dict(id=x, kind='g', can_move=1, holder='a', ready=1) for x in ['one','two']],
+                 ticking=1)
+        r, = self.ask(q); q['state'] = r['state']
+        q['held'][0]['ready'] = 0
+        r, = self.ask(q); q['state'] = r['state']
+        self.assertEqual(r['acts'], [dict(op='done')])
+        q['held'][0] = dict(id='replacement', kind='g', can_move=1, holder='elsewhere', ready=0)
+        r, = self.ask(q); q['state'] = r['state']
+        self.assertEqual(r['acts'], [dict(op='waiting_replacement', id='g', holder='a'), dict(op='done')])
+        r, = self.ask(q); q['state'] = r['state']
+        self.assertEqual(r['acts'], [dict(op='done')])
+        q['held'][0]['ready'] = 1
+        r, = self.ask(q)
+        self.assertEqual(r['acts'], [dict(op='release', id='two'),
+                                    dict(op='released', id='two', holder='a'), dict(op='done')])
+
+    def test_parting_immovable_resources_do_not_block_other_holders(self):
+        q = dict(op='part', state={}, ticking=1,
+                 leaving=[dict(id=x, accepting=0, departing=1) for x in ['a','b','c']],
+                 held=[dict(id='fixed', kind='g', can_move=0, holder='a', ready=1),
+                       dict(id='movable', kind='h', can_move=1, holder='b', ready=1)])
+        r, = self.ask(q)
+        self.assertEqual(r['acts'], [dict(op='blocked', id='a', count=1, holder='a'),
+                                    dict(op='release', id='movable'),
+                                    dict(op='released', id='movable', holder='b'),
+                                    dict(op='departed', id='c'), dict(op='summary', id='c', count=0),
+                                    dict(op='done')])
+        self.assertEqual(q['state'], {})
+        self.assertNotIn('acts', r['state'])
 
     def test_helpers_and_long_lived_state(self):
         source = '\n'.join([
@@ -339,13 +377,17 @@ class Bonds(unittest.TestCase):
         self.assertEqual([h['what'] for h in r['state']['history']],
                          [str(i) for i in range(71, 80)] + ['last'])
         q = dict(op='part', state={}, ticking=1,
-                 nodes=['node n' + str(i) + ' ready cordoned staying' for i in range(80)],
-                 pods=[])
+                 leaving=[dict(id=('from' if i == 0 else 'holder ' + str(i)), accepting=0, departing=0) for i in range(80)],
+                 held=[])
         r, = self.ask(q)
-        self.assertEqual(len(r['state']['known'].split()), 80)
-        self.assertEqual(r['acts'], ['done'])
+        self.assertEqual(len(r['state']['known']), 80)
+        self.assertEqual(r['acts'], [dict(op='done')])
 
     def test_library_has_no_effects(self):
         source = Path(ROOT, 'lib/bonds.amae').read_text()
         code = re.sub(r'"(?:\\.|[^"\\])*"|#[^\n]*', '', source)
         self.assertNotRegex(code, r'\b(learn|now|world|file|note|say|cry|fate)\b')
+
+    def test_library_names_are_neutral(self):
+        source = Path(ROOT, 'lib/bonds.amae').read_text()
+        self.assertNotRegex(source.lower(), r'\b(kubernetes|kubectl|pods?|nodes?|manager|evict|cordon|annotate)\b')

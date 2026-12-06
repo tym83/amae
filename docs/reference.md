@@ -1041,7 +1041,7 @@ turn. `lib/kube.amae` learns this library automatically.
 | `trust_from_bytes bytes` | Reads JSON and supplies missing status defaults. Unknown top-level extensions are omitted. |
 | `mediate_observe st, seen, look, settings` | Returns `{state, said, restore}` for one disputed resource field. |
 | `mediate_restored st, side, at` | Records a successful restoration and returns the updated state. |
-| `part_reconcile state, nodes, pods, ticking` | Returns `{state, acts}` for one observation of gentle parting. |
+| `part_reconcile state, leaving, held, ticking` | Returns `{state, acts}` for one observation of gentle parting. |
 
 Matching uses proposer-led deferred acceptance, including displacement from
 full acceptors. Names must be distinct across the two sides. Preferences
@@ -1111,18 +1111,32 @@ the quarrel. Resolution is empty, `open`, `consent`, `yielded`, or `parted`.
 Agreement wins over parting. Without agreement the latecomer yields after
 patience; three subsequent scars cause parting.
 
-Parting starts with `{}`. `nodes` is a list of lines such as
-`"node worker ready schedulable leaving"`; its fields are name,
-`ready|notready`, `schedulable|cordoned`, and `staying|leaving|left`.
-`pods` is a list such as `"shop/web worker ready shop/ReplicaSet/web"`,
-without a `pod` prefix: identity, node, `ready|waiting`, owner or `none`.
-Pass `ticking=1` only for timed observations, zero for watch notifications.
-The returned state tracks known nodes, the last eviction, replacement waiting
-counts, retry ticks and previously reported reasons. `acts` preserves action
-order: cordon and log, at most one new eviction and log, annotations for empty
-leaving nodes and their logs, then `"done"`. A refused eviction is retried
-after six ticks. The library only returns these strings; the caller executes
-them and handles failures.
+Parting starts with `{}`. Its header comment documents every input, state
+and action field. `leaving` is an ordered list of `{id, accepting, departing}`:
+`id` identifies a holder, `accepting` is one while it accepts new resources,
+and `departing` is one while departure is requested. `held` is an ordered list
+of `{id, kind, can_move, holder, ready}`: resource identity, replacement group,
+permission to release, current holder identity, and readiness. Flags are
+numeric zero or one. Include resources on other holders so the library can
+wait for replacements of the same `kind` to become ready. `can_move=0`
+prevents release regardless of the group name. A resource still present but
+not ready is awaited; a still-ready resource is retried after six timed looks.
+Pass `ticking=1` for timed observations and zero for notifications. No clock
+is read and elapsed seconds are not inferred.
+
+Returned `acts` are ordered neutral maps whose `op` is `close`, `closing`,
+`release`, `retry`, `departed`, `summary`, `released`, `waiting_release`,
+`waiting_replacement`, `blocked`, or `done`. Every action except `done` has
+`id`; waiting/released/blocked announcements also carry `holder`, and
+summary/blocked carry `count`. See the library header for the identity's
+meaning in each operation. Announcements remain separate from changes,
+preserving their order. At most one new release is selected per observation;
+a refused earlier release can be retried. `kube/parting.amae` translates its
+existing line protocol into these observations and maps actions back to the
+same commands and messages, retaining all I/O. The core has no vocabulary
+specific to that adapter. State tracks known holders, last release, group
+waiting baseline, retry count and duplicate announcements; carry it unchanged
+between calls. The transient action list is not retained in state.
 
 The pure helpers `field`, `earlier`, `sorted`, `seconds_of`, `stamp_of`, and
 `two_digits` also live here under their existing names. `field` supplies a

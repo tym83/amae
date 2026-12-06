@@ -94,17 +94,72 @@ ritual act what
 end
 
 
-# Whether a pod is still on a node: 2 if it lives and works there, 1 if it
-# is there but on its way out, 0 if it is gone. A pod of a StatefulSet comes
-# back under its own name, so the name alone does not say it never left.
+# Translate cluster protocol lines to neutral relational observations.
+ritual parting_observation nodes, pods
+    let leaving = []
+    let held = []
+    let i = 1
+    while i <= length of nodes
+        let line = nodes[i]
+        put {"id": word 2 of line, "accepting": word 4 of line == "schedulable", "departing": word 5 of line == "leaving"} into leaving
+        recall nodes pods leaving held
+        i = i + 1
+    end
+    i = 1
+    while i <= length of pods
+        let line = pods[i]
+        put {"id": word 1 of line, "kind": word 4 of line, "can_move": word 4 of line != "none", "holder": word 2 of line, "ready": word 3 of line == "ready"} into held
+        recall pods leaving held
+        i = i + 1
+    end
+    give back {"leaving": leaving, "held": held}
+end
 
-# Whether the last pod let go is gone and its owner has caught up.
-# An eviction can be refused, by a disruption budget for one; a pod that is
-# still working where it was after a while is asked again.
-
-
-# A node that is stuck says why once, and again only when the reason changes.
-
+# Preserve the existing command and announcement protocol at the boundary.
+ritual parting_action action
+    let op = action["op"]
+    if op == "done"
+        give back "done"
+    end
+    let id = action["id"]
+    if op == "close"
+        give back "cordon " + id
+    end
+    if op == "closing"
+        give back "log " + id + " is leaving and takes no one new"
+    end
+    if op == "release"
+        give back "evict " + id
+    end
+    if op == "retry"
+        give back "log " + id + " has not gone yet; asking again"
+    end
+    if op == "departed"
+        give back "annotate node " + id + " amaenetes.io/left=true"
+    end
+    if op == "summary"
+        let many = action["count"] + " pods"
+        if action["count"] == 1
+            many = "1 pod"
+        end
+        give back "log " + id + " has left; it let go of " + many
+    end
+    if op == "released"
+        give back "log " + action["holder"] + " lets " + id + " go"
+    end
+    if op == "waiting_release"
+        give back "log " + action["holder"] + " waits for " + id + " to be let go"
+    end
+    if op == "waiting_replacement"
+        give back "log " + action["holder"] + " waits for " + id + " to bring a replacement up"
+    end
+    if op == "blocked"
+        if action["count"] == 1
+            give back "log " + id + " cannot leave: its last pod has nowhere to come back from"
+        end
+        give back "log " + id + " cannot leave: its last " + action["count"] + " pods have nowhere to come back from"
+    end
+end
 
 # One line of what the cluster looks like.
 ritual take_in line
@@ -119,12 +174,14 @@ ritual take_in line
         note "pods" = note "pods" + [part 5 (length of line) of line]
     end
     if word 1 of line == "end"
-        perform part_reconcile with note "part state", note "nodes", note "pods", note "ticking" into result
+        perform parting_observation with note "nodes", note "pods" into observed
+        perform part_reconcile with note "part state", observed["leaving"], observed["held"], note "ticking" into result
         note "part state" = result["state"]
         let acts = result["acts"]
         let i = 1
         while i <= length of acts
-            perform act with acts[i]
+            perform parting_action with acts[i] into command
+            perform act with command
             recall result acts
             i = i + 1
         end
