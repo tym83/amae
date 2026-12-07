@@ -1,0 +1,7 @@
+written by "tests"
+soul s
+ say "before"
+ wait 0.05 seconds
+ say "after"
+ goodbye with 7
+end
