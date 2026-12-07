@@ -391,9 +391,12 @@ as an event with the lost count; the counters themselves never lose ticks.
 
 **Liveness.** Only processor 0's timer interrupt advances the beat word, every
 tenth tick, as in the time kernel, and only if the `heart` soul has sent a
-heartbeat letter within the last ten ticks: after `send` succeeds, the
+heartbeat letter within the last ten ticks: when `heart`'s send step runs and
+the letter either leaves or is retained because the ring is full, the
 runtime stamps the tick into a word only the send path writes, and the
-interrupt handler reads it. A mailbox drain does not count. So a wedged
+interrupt handler reads it. A full ring therefore does not make a live
+kernel silent, which is the rule the operating system adopted for its own
+kernels. A mailbox drain does not count. So a wedged
 world, a blocked `heart` or a `courier` that no longer delivers stops both
 paths within one second, and the neighbours relieve the kernel. `heart` also
 expects a private heartbeat letter from processor 1 every second; when one is
