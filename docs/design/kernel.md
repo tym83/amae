@@ -195,10 +195,11 @@ learn "lib/kernel/layout.amae"                          # offsets generated from
 
 soul heart is
     let mine = region "status page"                     # new: binds a view granted by the table
-    durable ticks = 0                                   # new: never fades
+    durable sent = 0                                    # new: never fades
     when interrupt "timer"                              # new: interrupts are events
-        ticks = ticks +% 1                              # new: wrapping addition
-        if ticks % TICK_HZ == 0
+        let ticks = interrupts "timer"                  # new: the exact vector counter
+        if ticks / TICK_HZ > sent
+            sent = ticks / TICK_HZ
             let beat = acquire u64 STATUS_BEAT of mine  # new: ordered load
             let hb = bytes HEARTBEAT_SIZE               # new: a byte buffer
             put u64 beat at HEARTBEAT_BEAT in hb        # new: little-endian store
@@ -233,6 +234,7 @@ The constructs, in the style of the reference:
 | `bits of d`, `decimal of bits w` | a decimal's IEEE-754 bit pattern and back |
 | `use c function NAME [types] [gives type]` | declares a function of the kernel layer or of a linked C object (6.3) |
 | `when interrupt "NAME"` | a handler run when the named interrupt arrived (6.5) |
+| `interrupts "NAME"` | the exact count of that interrupt on this processor, which never loses a tick even when mailbox entries are lost |
 | `durable x = e` | a variable that never fades (6.6) |
 | `on entry` | the soul that runs first and receives the boot record (6.7) |
 | `cpu` | the processor slot this world runs on, 0 or 1 |
@@ -285,10 +287,13 @@ relief, page-table policy, the interpreter, or any decision.
 `tests/test_kernel_layer.py` compares `nm --defined-only` of the linked
 objects with the literal list in `tests/kernel/symbols.txt` (the names of this
 table, the `pf_*` set and the `amae_c_*` aliases, written out in full),
-limits the layer to 1,500 lines of at most 100 characters and to 48 KiB of
-text by `nm --size`, rejects `.incbin` and data directives in executable
-sections, and checks that `build/kernel/relations.elf` contains no object
-from `runtime/bare/`.
+limits the layer to 1,500 lines of at most 100 characters, counting every
+header its objects include, and to 48 KiB as the sum of `sh_size` of the
+executable sections of its objects (`readelf -S`), rejects `.incbin` and data
+directives in executable sections, checks that `build/kernel/relations.elf`
+contains no object from `runtime/bare/`, and fails if the CRC32C polynomial
+`0x82F63B78` or a CRC table appears in any C object, `runtime/core`
+included.
 
 The image embeds the accepted `.handoff` blob and is checked by
 `tools/check-inv2.sh` of the operating system on the final linked ELF in the
@@ -300,8 +305,12 @@ all, so Amae has no path to the ICR; the kernel layer touches the APIC only
 through the handoff wrappers, and `test_kernel_layer.py` fails on any
 reference to `0xfee00000`–`0xfee00fff` or to MSR numbers outside `.handoff`.
 Negative fixtures run the checker on a jump into `wrmsr` after loading
-`IA32_APIC_BASE`, a register-indirect ICR store and machine code in a
-non-executable section; they must fail, and where the checker cannot see a
+`IA32_APIC_BASE`, a register-indirect ICR store, `xchg`, `or`, `add` and a
+16-bit `mov` at offset 0x300 from a register, and machine code in a
+non-executable section; they must fail. `test_kernel_layer.py` also
+disassembles the layer and `runtime/core` with `objdump` and fails on any
+`wrmsr`, `rdmsr` or call through a handoff entry outside the `kl_ho_*`
+wrappers and the `IA32_EFER` write in `_start`, and where the checker cannot see a
 case, the fixture is recorded as a request to the operating system rather
 than a passing test. To catch false positives early (a C structure with a
 field at offset 0x300), the checker runs on the bare image of PR 1 in CI from
@@ -342,11 +351,26 @@ consumer"`, `"context"` (own snapshot slots), `"image store"` (read-only),
 and `"boot record"`. Port ranges get descriptors the same way. There is no
 region for the local APIC.
 
+The virtio-blk disk reads and writes memory by itself, and there is no IOMMU
+to stop it. Its descriptors therefore get physical addresses only from
+`dma address of b`, which accepts a bytes buffer in the heap region and
+fails for anything else, and the driver writes descriptors only through that
+expression; a test points a descriptor at a page outside the partition and
+expects the error before the device is notified. A driver that bypassed this
+would be a generation written to subvert its neighbours, which section 10
+leaves outside the threat model.
+
 The page tables are built in Amae (`lib/kernel/paging.amae`): it reads the
 partition table, computes the entries for exactly these regions with exactly
-these rights, sets no-execute on every region except the image's text, and
-writes the tables into a page-aligned buffer of the heap region, which the
-identity mapping makes addressable; C only loads `cr3`. A write the language
+these rights and sets no-execute on every region except the image's text. It
+writes them into `region "page tables"`, a range of the partition that
+belongs to no other region and is writable only before the first load.
+`kl_load_cr3` then checks every entry before loading: each leaf frame must
+lie in a granted region with at most that region's rights, the APIC page and
+every page outside the partition's grants must be absent, and the table pages
+themselves must be mapped read-only. A table that fails the check is refused,
+reported on COM3, and the processor stops. After the load `region "page
+tables"` is read-only to Amae, so a later write faults. A write the language
 would refuse therefore also faults in hardware, at page granularity.
 
 `region "NAME"` returns the view; every access checks the offset and length
@@ -366,14 +390,17 @@ steps and wakes the souls waiting in `when interrupt "NAME"`. Names: `"timer"`
 as an event with the lost count; the counters themselves never lose ticks.
 
 **Liveness.** Only processor 0's timer interrupt advances the beat word, every
-tenth tick, as in the time kernel, and only if processor 0's world has
-drained its mailbox within the last ten ticks; the world writes the tick of
-its last drain into a per-processor word that the interrupt handler reads. A
-wedged world (a runtime bug, a soul that never yields, a stuck call)
-therefore stops both paths within one second: no drain, no beat, no letter,
-and the neighbours relieve the kernel. When processor 0 stops, its timer stops
-with it and processor 1 does not touch the beat word. A `WEDGE` line on COM3
-records the first missed second.
+tenth tick, as in the time kernel, and only if the `heart` soul has sent a
+heartbeat letter within the last ten ticks: after `send` succeeds, the
+runtime stamps the tick into a word only the send path writes, and the
+interrupt handler reads it. A mailbox drain does not count. So a wedged
+world, a blocked `heart` or a `courier` that no longer delivers stops both
+paths within one second, and the neighbours relieve the kernel. `heart` also
+expects a private heartbeat letter from processor 1 every second; when one is
+missing for two seconds, `heart` stops sending, so a wedged processor 1 is
+relieved the same way. When processor 0 stops, its timer stops with it and
+processor 1 does not touch the beat word. A `WEDGE` line on COM3 records the
+first missed second.
 
 **Budgets.** A pass is the work between two drains. Every pass is bounded by
 fuel: the interpreter charges one unit per instruction and the size of
@@ -407,11 +434,15 @@ that holds them. Relationships, trust and ordinary variables fade as before;
 the kernel's decisions read durable state and signed lineage, and may consult
 fading impressions only as advice. Fading counts a soul's own steps, so the
 test keeps souls stepping: the golden pair `durable-vs-let` has one soul take
-10,000 steps and then read a whole number held in `let` and in `durable`; the
-`let` copy must have faded and the `durable` copy must be exact. On the
-kernel, `durable-state` runs 10,000 passes with the duty souls stepping and
-compares the partition-table copy, ring counters, lineage and module memory
-byte for byte.
+10,000 steps, assigning a `let` and a `durable` variable at steps 1, 5,000
+and 9,999 with values without trailing zeros, and read both at the end; the
+`let` copy must have faded and the `durable` copy must equal the last
+assignment. On the kernel, `durable-state` runs 10,000 passes with the duty
+souls stepping, compares durable whole numbers with independent counts
+(`sent` in `heart` with the timer vector counter divided by ten, the release
+word with the processor 1 start record) and ring counters with the counts the
+peer kernels report, and compares the partition-table copy, lineage and the
+memory of a module that did not run byte for byte.
 
 ### 6.7 Entry and one world per processor
 
@@ -454,10 +485,15 @@ globals, written in Amae with bytes and machine words:
   and resumes in the next pass. Snapshots are taken only between `amae_step`
   calls, as the spec requires;
 - conformance is not only the fixed set of `shared/wasm`, whose answers are
-  public: `wasm-differential` generates modules at CI time from a seed CI
-  chooses (MVP plus bulk memory, with traps), runs them in `lib/wasm.amae`,
-  wasm3 and WAMR, and requires identical results; a static check rejects
-  hash constants of the `shared/wasm` modules in `lib/`.
+  public: `wasm-differential` (`tests/kernel/wasm-gen/`, a gate file)
+  generates modules at CI time from a random seed drawn by the workflow and
+  printed in the log (MVP plus bulk memory, with traps), runs them in
+  `lib/wasm.amae`, wasm3 and WAMR, and requires identical results. Each run
+  must execute every MVP opcode at least ten times, and at most a fifth of
+  the modules may trap. A batch of the same generated modules runs in the
+  kernel under QEMU as well and is compared with wasm3. A copy of each
+  `shared/wasm` module with one constant changed must give a different
+  answer, so a table of known answers fails.
 
 ### 6.9 Building the kernel
 
@@ -471,7 +507,8 @@ make test-kernel                             # QEMU with the operating system's 
 test kernel. `make test-kernel` checks out the operating system at the commit
 pinned in `tests/limits.json`, builds the time and graph kernels there, and
 boots all three. The pin judges the kernel, so CI refuses a pin that is not
-reachable from the operating system's `master`, and when a pull request
+reachable from the operating system's `master` or is not a descendant of the
+previous pin (a downgrade needs the owner's `pin-downgrade` label), and when a pull request
 changes the pin, CI posts the diff of `shared/wasm/`, `tools/` and `tests/`
 between the old and the new commit on the pull request, so the owner sees a
 weaker judge before approving the gate change. `make test-kernel` also fails
@@ -663,12 +700,14 @@ mechanism: graph-b's generation stays in the lineage and boot slots, and
 | bounds and rights (story 4) | hosted | regions from `AMAE_REGIONS`; out-of-bounds read, write to a read-only region, ICR offset | error with line, region and offset, exit 1 |
 | `use c function` | hosted + bare | a linked object with each signature; arity and kind mismatch; undefined symbol | calls work; mismatch is a compile or link error |
 | seed and DDC | build | `make bootstrap`, `make ddc` | green |
-| entry and tables (goal 1, 2) | kernel | `test-kernel join`: three kernels in QEMU, QMP snapshot of the relations kernel's page tables | rights equal the partition table; BOOT received by both neighbours |
+| entry and tables (goal 1, 2) | kernel | `test-kernel join`: three kernels in QEMU, QMP snapshot of the relations kernel's page tables | physical frames and rights equal the partition table; BOOT received by both neighbours |
 | invariant 2 | kernel | `tools/check-inv2.sh` on the final ELF | passes; a fixture with `wrmsr` to `IA32_APIC_BASE` fails |
 | no APIC path from Amae | kernel | an Amae program asks for `region "apic"` and computes an address in the APIC page through every other region | an error with line and region; QEMU's APIC trace shows no write; `test_kernel_layer.py` finds no APIC address outside `.handoff` |
 | invariant-2 gaps | build | the three negative fixtures of 6.2 | each fails the checker or is recorded as a request to the operating system |
 | region binding | hosted | `let r = region "x"`, store through a second name | the backing file changed |
-| liveness end (goal 4) | kernel | `world-wedge`, `cpu0-fault`, `letter-storm` | both paths stop on a wedge or a dead processor 0 and the kernel is relieved; a letter storm does not stop the beat |
+| liveness end (goal 4) | kernel | `world-wedge`, `heart-wedge`, `cpu1-wedge`, `cpu0-fault`, `letter-storm` | both paths stop on a wedged world, a blocked `heart`, a wedged processor 1 or a dead processor 0, and the kernel is relieved within 5 s plus one second; in a letter storm the peer sees heartbeat letters at most 1.1 s apart |
+| page tables | kernel | `paging.amae` maps the APIC page into the heap; a store into `region "page tables"` after the load; the join snapshot repeated after 10,000 passes | the load is refused; the store faults; frames and rights equal the partition table both times |
+| DMA addresses | kernel | a virtio descriptor pointing outside the partition | error before the device is notified |
 | faults | kernel | `early-fault`, `stack-overflow` | no machine reset; the time kernel keeps logging `HB` |
 | rollback | kernel | `rollback-to-graph-b`, a generation that faults at boot | probation rolls it back; graph-b runs again |
 | interpreter, held-out | hosted | `wasm-differential` with a CI-chosen seed | Amae, wasm3 and WAMR agree |
@@ -726,7 +765,13 @@ construct is new to readers, the tutorial in both languages.
    `bench-wasm` on hosted.
 4. `feat/kernel-platform`: the kernel layer, `--platform=kernel`, entry, two
    worlds, interrupts as events, `make test-kernel` join.
-5. `feat/relations-kernel` in `tym83/self-modifying-os`, whose main content
+5. `feat/relations-kernel` in `tym83/self-modifying-os`. Entry condition: the
+   operating system's repository has its own gate (a `tests/gate-files` list
+   read from the base commit, CODEOWNERS and a gate workflow with the owner's
+   label) covering `tools/check_inv2.py`, `tools/check-inv2.sh`,
+   `shared/handoff/ACCEPTED`, `shared/wasm/` and its tests, so this PR cannot
+   weaken its own judge; a test fails if they are missing on its `master`. The
+   main content
    is the paradigm of 6.10: souls for processors, devices and modules,
    allocation by stable matching with consent, scheduling by trust, wounds
    instead of kill, mediation and parting, on top of rings, heartbeat,
@@ -806,3 +851,15 @@ only after both are on its `master` and pinned.
      rollback through probation, COM3 log lines, storage for lineage, PR 2
      and milestone 1A as entry conditions, docs in every step (6.1–6.10, 11,
      14, 16).
+- 2026-12-07, red-team control pass: two new blockers and seven majors,
+  resolved: page tables written by Amae are checked frame by frame in
+  `kl_load_cr3` and become read-only after the load (6.4); step 5 needs the
+  operating system's own gate on its judging files (14); the beat word is
+  gated on `heart`'s last successful send and on processor 1's private
+  heartbeat, not on a drain (6.5); the heartbeat counts the exact vector
+  counter (`interrupts "timer"`); more checker fixtures and an `objdump` check
+  of MSR and handoff use; virtio DMA addresses only from heap buffers; layer
+  size by section sizes with headers counted and a CRC search in every C
+  object; a gated generator with a coverage floor, a kernel batch and mutated
+  modules; durable tests with assignments and independent counts; no pin
+  downgrade without the owner's label.
