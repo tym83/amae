@@ -5,6 +5,7 @@
 #   make bootstrap  the compiler compiles itself; the generations must recognize each other
 #   make seed       boot/tc.c from the bootstrap (after a change to the compiler)
 #   make ddc        the seed and the living compiler must remember each other the same
+#   make test-wasm  the wasm reference hosts and every golden program in them (tests/wasm/hosts.mk)
 
 CC ?= cc
 CFLAGS ?= -std=c11 -D_POSIX_C_SOURCE=200809L -D_DEFAULT_SOURCE -O2 -Wall -Wextra -Wno-unused-parameter
@@ -144,3 +145,5 @@ test-bare: $(BUILD)/tc-core build/bare/libamae.a runtime/bare/kernel.o
 # Use bin/run-bare when the caller needs the program's exit status.
 run-bare:
 	@bin/run-bare $(PROG) $(ARGS); code=$$?; echo "exit $$code"
+
+include tests/wasm/hosts.mk
