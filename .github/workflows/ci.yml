@@ -30,7 +30,7 @@ jobs:
       - name: Distribution toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential binutils qemu-system-x86 musl-tools python3 python3-yaml gcc-aarch64-linux-gnu qemu-user nodejs git asciinema fonts-dejavu-core
+          sudo apt-get install -y build-essential binutils qemu-system-x86 musl-tools python3 python3-yaml nodejs git asciinema fonts-dejavu-core
       - name: WebAssembly toolchain
         if: matrix.job == 'wasm'
         # clang and wasm-ld build modules; cmake builds WAMR. The engines and
