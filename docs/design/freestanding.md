@@ -913,7 +913,7 @@ CI runs on `ubuntu-24.04` with QEMU from the distribution under TCG, in
 separate jobs for hosted, numbers, bare, wasm and the letter scenarios, and the
 hosted letter scenarios also run on `macos-14` for the pipe wake-up. `make
 test-bare`, `make test-wasm` and `make test-machine` join `make test` as required checks and in
-`verify.command` of `.agent-proof.yaml`, whose `enforcement` becomes `blocking`. `tests/golden/`, `tests/limits.json`,
+`verify.command` of `.agent-proof.yaml`, whose `enforcement` becomes `strict`. `tests/golden/`, `tests/limits.json`,
 `tests/excluded`, and the harnesses that compare (`tests/*.sh`,
 `tests/test_*.py`, `tests/bare/`, `tests/wasm/` with both hosts and their pins,
 `tests/machine/`, `bin/amae-machine`), the export list of `runtime/wasm/`, the
@@ -1239,7 +1239,7 @@ in this revision:
 31. **The golden diff let renames and links through** (red team).
     `--no-renames --diff-filter=MDT` with a CI self-test. Section 12.
 32. **Code-owner review by the only maintainer** (red team). Required checks
-    with `enforce_admins`, `enforcement: blocking`, the remaining gap stated
+    with `enforce_admins`, `enforcement: strict`, the remaining gap stated
     once. Section 12.
 33. **The loss scenario did not test the deadline path** (red team). Its pass
     criterion now does. Section 12.
