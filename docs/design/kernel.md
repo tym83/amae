@@ -415,7 +415,7 @@ soul and the module souls placed on processor 1.
    service run between calls, never after a whole turn.
 4. Consequences: a step that finished within its budget warms trust; a step
    that ran out of fuel without returning, or trapped, is a wound to the
-   processor soul that hosted it, recorded with `trust_wound` and its scar.
+   processor soul that hosted it, recorded by `trust_relate` with a wounding observation and a scar.
    Trust fades per turn (`trust_forgive` heals small wounds over time), so an
    old failure stops counting once the module behaves.
 
@@ -429,7 +429,7 @@ return to the pool through `part_reconcile`.
 
 **Disputes** over a device or a write into a shared region (two modules want
 COM3, two souls want the same context slot) go to `mediator`, which runs
-`mediate_observe` and `mediate_propose` and records the outcome as a bond, so
+`mediate_observe` and records the outcome with `mediate_record`, so
 the next dispute between the same parties starts from history.
 
 **Parting** is the kernel leaving for rebuilding in a round: `part_reconcile`
