@@ -1,4 +1,5 @@
 #include "../platform.h"
+#include "../core.h"
 #include "../lib/state.h"
 #include "../lib/mem.h"
 #include "../lib/num.h"
@@ -29,7 +30,7 @@ static Obj **temps;
 static size_t ntemps, captemps;
 
 void *oom(void *p) {
-    if (!p) { amae_puts(2, "amae: out of memory\n"); pf_exit(1); }
+    if (!p) { amae_puts(2, "amae: out of memory\n"); pf_out_of_memory(); }
     return p;
 }
 
@@ -387,6 +388,7 @@ int t_pc(const Soul *s) { return s->pc; }
 
 static void grieve(World *w, Soul *s);
 static void heard(Soul *s, Value v);
+static int world_line(World *w, Value *line);
 
 static const Unit *unit_of(World *w, Soul *s) { return &w->p->units[s->unit]; }
 
@@ -550,6 +552,21 @@ static void frighten(Soul *s, int who, int64_t steps) {
 
 /* --------------------------------------------------------------- memory */
 
+/* A decimal as a whole number the way x86-64 hosted always converted it:
+ * toward zero, and to the smallest 64-bit integer when it does not fit or is
+ * not a number. C leaves that case undefined and WebAssembly traps on it, so
+ * every conversion of a decimal to an integer in the core goes through here. */
+static int64_t whole_of(double d) {
+    if (!(d >= -9223372036854775808.0 && d < 9223372036854775808.0)) return INT64_MIN;
+    return (int64_t)d;
+}
+
+/* The same for an unsigned result, as x86-64 compilers lower it. */
+static uint64_t unsigned_of(double d) {
+    if (d < 9223372036854775808.0) return (uint64_t)whole_of(d);
+    return (uint64_t)whole_of(d - 9223372036854775808.0) ^ UINT64_C(0x8000000000000000);
+}
+
 /* What a memory keeps after `periods` times fifty steps untouched: a number
  * loses its last digits, a decimal the last digits after its point first, a
  * word its last letters, a list its last items and a map its last keys. */
@@ -571,12 +588,12 @@ static Value fade(Value v, int64_t periods) {
             point[1 + places - periods] = 0;
             return t_dec(amae_strtod(buf, NULL));
         }
-        double whole = v.d < 0 ? -(double)(int64_t)(-v.d) : (double)(int64_t)v.d;
+        double whole = v.d < 0 ? -(double)whole_of(-v.d) : (double)whole_of(v.d);
         int64_t rest = periods - places;
         double lost = 1;
         for (int64_t k = 0; k < rest && k < 300; k++) lost *= 10;
-        return t_dec(whole < 0 ? -((double)(int64_t)(-whole / lost)) * lost
-                               : ((double)(int64_t)(whole / lost)) * lost);
+        return t_dec(whole < 0 ? -((double)whole_of(-whole / lost)) * lost
+                               : ((double)whole_of(whole / lost)) * lost);
     }
     if (v.tag == T_LIST || v.tag == T_MAP) {
         Obj *o = new_obj(v.tag, 1);
@@ -1198,11 +1215,7 @@ Value t_whole(World *w, Value v) {
     if (POISONED(w)) return NEUTRAL;
     if (v.tag == T_INT) return v;
     if (v.tag != T_DEC) { t_fail(w, "only numbers have a whole part, not %s", cs(v)); return NEUTRAL; }
-    double f = amae_floor(v.d);
-    /* Match x86-64's indefinite integer without an undefined C conversion. */
-    if (!(f >= -9223372036854775808.0 && f < 9223372036854775808.0))
-        return t_int(INT64_MIN);
-    return t_int((int64_t)f);
+    return t_int(whole_of(amae_floor(v.d)));
 }
 
 Value t_env(World *w, Value name) {
@@ -1296,7 +1309,7 @@ Value t_fate(World *w, Value n) {
     if (!fate_state) {
         const char *seed = pf_env("AMAE_FATE");
         fate_state = seed ? amae_strtoull(seed, NULL, 10) * 2654435761ULL + 1
-                          : ((uint64_t)clock_now() * 1000003ULL) ^ (pf_entropy() << 21) ^ 0x9E3779B97F4A7C15ULL;
+                          : (unsigned_of(clock_now()) * 1000003ULL) ^ (pf_entropy() << 21) ^ 0x9E3779B97F4A7C15ULL;
     }
     fate_state ^= fate_state << 13;
     fate_state ^= fate_state >> 7;
@@ -1944,7 +1957,7 @@ int t_hear(World *w, Soul *s, const Ins *ins) {
     if (POISONED(w)) return 0;
     if (ins->mode == TO_WORLD) {
         Value line;
-        int got = pf_world_line(w, &line);
+        int got = world_line(w, &line);
         if (got == 0) return 0;     /* the world is slow, not silent */
         store(&s->mem[ins->var], got > 0 ? line : t_int(0), s->step);
         advance(s);
@@ -2194,75 +2207,208 @@ static double waiting_for_world(World *w, Soul **alive, size_t n) {
     return sleepers ? soonest : -2;
 }
 
-/* Returns the pf_exit code; on an error, leaves it in w->error and returns -1. */
-static int live(World *w) {
-    for (;;) {
-        size_t nalive = 0;
-        Soul **alive = scratch(sizeof(Soul *) * (w->nsouls ? w->nsouls : 1));
-        for (size_t i = 0; i < w->nsouls; i++) if (!w->order[i]->done) alive[nalive++] = w->order[i];
-        if (!nalive) return w->ending;
-        Soul **list = oom(pf_alloc(sizeof(Soul *) * nalive));
-        amae_memcpy(list, alive, sizeof(Soul *) * nalive);
-        step_over();
-        w->round++;
-        if (w->patience > 0 && w->round > w->patience) {
-            amae_printf(2, "patience ran out after %lld steps\n", (long long)w->patience);
-            pf_free(list);
-            return 4;
-        }
-        int moved = 0;
-        w->in_transit = 0;
-        for (size_t k = 0; k < nalive; k++) {
-            Soul *s = list[k];
-            s->step++;
-            int pc = s->pc;
-            if (s->style & (S_ANXIOUS | S_MANIA) && s->step % 4 == 0) {
-                /* it spends this step asking whether the other is still there */
-                const Ins *ins = current(w, s);
-                if (ins && ins->mode == TO_NAMED && ins->target &&
-                    (ins->op == OP_MEET || ins->op == OP_HEAR || ins->op == OP_TELL || ins->op == OP_TOGETHER)) {
-                    /* An error in the probe is discarded, as in the lament. */
-                    Poison saved = hold_poison(w);
-                    Value who = target(w, s, ins);
-                    if (!POISONED(w)) {
-                        Soul *b = find(w, who);
-                        if (b && b != s) { Rel *r = rel_if(w, s, b); if (r && r->met) r->pressure++; }
-                    }
-                    restore_poison(w, saved);
-                }
-                w->in_transit = 1;
-                step_over();
-                continue;
-            }
-            int r = attempt(w, s);
-            if (r < 0) { pf_free(list); step_over(); return -1; }
-            if (r) moved = 1;
-            if (s->pc != pc) s->arrived = w->round;
-            for (size_t f = 0; f < s->nfears;) {
-                s->fears[f].left--;
-                moved = 1;
-                if (s->fears[f].left <= 0) s->fears[f] = s->fears[--s->nfears];
-                else f++;
-            }
-            step_over();
-        }
-        if (!moved && w->in_transit) { pf_free(list); continue; }
-        if (!moved) {
-            double wait = waiting_for_world(w, list, nalive);
-            if (wait > -2) {
-                pf_await_world(w, wait);
-                pf_free(list);
-                continue;
-            }
-            int any = 0;
-            for (size_t k = 0; k < nalive; k++) {
-                const Ins *ins = current(w, list[k]);
-                if (ins && ins->op == OP_SILENCE) { list[k]->pc++; list[k]->arrived = w->round; any = 1; }
-            }
-            if (!any) { pf_free(list); lament(w); return 2; }
-        }
-        pf_free(list);
+/* Seconds as nanoseconds without a conversion C leaves undefined. */
+static uint64_t seconds_ns(double seconds) {
+    double ns = seconds * 1e9;
+    if (!(ns > 0)) return 0;
+    if (ns >= 9.2e18) return UINT64_C(9200000000000000000);
+    return (uint64_t)ns;
+}
+
+/* Ask the platform for a timer event at the deadline, unless one it already
+ * owes comes as early (within a millisecond, the slack every wait has). */
+static void arm(World *w, uint64_t deadline) {
+    for (size_t i = 0; i < w->narmed; i++) if (w->armed[i] <= deadline + 1000000) return;
+    if (pf_timer_set(deadline) < 0) return;
+    if (w->narmed == w->caparmed) {
+        w->caparmed = w->caparmed ? w->caparmed * 2 : 4;
+        w->armed = oom(pf_realloc(w->armed, w->caparmed * sizeof *w->armed));
     }
+    w->armed[w->narmed++] = deadline;
+}
+
+static void fired(World *w, uint64_t deadline) {
+    for (size_t i = 0; i < w->narmed; i++)
+        if (w->armed[i] == deadline) { w->armed[i] = w->armed[--w->narmed]; return; }
+}
+
+/* The end of the world: code, or -1 with the error in w->error. */
+static int finish_world(World *w, int code) {
+    pf_end_world(w);
+    if (code < 0) { amae_printf(2, "amae: %s\n", w->error); code = 1; }
+    if (w->show_feelings) feelings(w);
+    w->ended = 1;
+    w->code = code;
+    pf_finish(code);
+    return AMAE_EXIT_BASE + code;
+}
+
+enum { ROUND_ENDED = -1, ROUND_WAITS = 0, ROUND_ON = 1 };
+
+/* One round of every soul. ROUND_WAITS when no soul can move and some wait
+ * outward, for the world or for time (a timer is then armed); ROUND_ENDED
+ * when the world is over (w->code). Silence and deadlock count only inward
+ * waits, as they always have. */
+static int one_round(World *w) {
+    size_t nalive = 0;
+    Soul **alive = scratch(sizeof(Soul *) * (w->nsouls ? w->nsouls : 1));
+    for (size_t i = 0; i < w->nsouls; i++) if (!w->order[i]->done) alive[nalive++] = w->order[i];
+    if (!nalive) { finish_world(w, w->ending); return ROUND_ENDED; }
+    Soul **list = oom(pf_alloc(sizeof(Soul *) * nalive));
+    amae_memcpy(list, alive, sizeof(Soul *) * nalive);
+    step_over();
+    w->round++;
+    if (w->patience > 0 && w->round > w->patience) {
+        amae_printf(2, "patience ran out after %lld steps\n", (long long)w->patience);
+        pf_free(list);
+        finish_world(w, 4);
+        return ROUND_ENDED;
+    }
+    int moved = 0;
+    w->in_transit = 0;
+    for (size_t k = 0; k < nalive; k++) {
+        Soul *s = list[k];
+        s->step++;
+        int pc = s->pc;
+        if (s->style & (S_ANXIOUS | S_MANIA) && s->step % 4 == 0) {
+            /* it spends this step asking whether the other is still there */
+            const Ins *ins = current(w, s);
+            if (ins && ins->mode == TO_NAMED && ins->target &&
+                (ins->op == OP_MEET || ins->op == OP_HEAR || ins->op == OP_TELL || ins->op == OP_TOGETHER)) {
+                /* An error in the probe is discarded, as in the lament. */
+                Poison saved = hold_poison(w);
+                Value who = target(w, s, ins);
+                if (!POISONED(w)) {
+                    Soul *b = find(w, who);
+                    if (b && b != s) { Rel *r = rel_if(w, s, b); if (r && r->met) r->pressure++; }
+                }
+                restore_poison(w, saved);
+            }
+            w->in_transit = 1;
+            step_over();
+            continue;
+        }
+        int r = attempt(w, s);
+        if (r < 0) { pf_free(list); step_over(); finish_world(w, -1); return ROUND_ENDED; }
+        if (r) moved = 1;
+        if (s->pc != pc) s->arrived = w->round;
+        for (size_t f = 0; f < s->nfears;) {
+            s->fears[f].left--;
+            moved = 1;
+            if (s->fears[f].left <= 0) s->fears[f] = s->fears[--s->nfears];
+            else f++;
+        }
+        step_over();
+    }
+    if (!moved && w->in_transit) { pf_free(list); return ROUND_ON; }
+    if (!moved) {
+        double wait = waiting_for_world(w, list, nalive);
+        if (wait > -2) {
+            if (wait >= 0) arm(w, pf_monotonic_ns() + seconds_ns(wait) + 1000000);
+            pf_free(list);
+            return ROUND_WAITS;
+        }
+        int any = 0;
+        for (size_t k = 0; k < nalive; k++) {
+            const Ins *ins = current(w, list[k]);
+            if (ins && ins->op == OP_SILENCE) { list[k]->pc++; list[k]->arrived = w->round; any = 1; }
+        }
+        if (!any) { pf_free(list); lament(w); finish_world(w, 2); return ROUND_ENDED; }
+    }
+    pf_free(list);
+    return ROUND_ON;
+}
+
+/* Rounds until every soul waits for an event, the budget is spent, or the
+ * world ends. */
+static int run_rounds(World *w) {
+    for (uint32_t k = 0; !w->budget || k < w->budget; k++) {
+        int r = one_round(w);
+        if (r == ROUND_ENDED) return AMAE_EXIT_BASE + w->code;
+        if (r == ROUND_WAITS) return AMAE_WAIT;
+    }
+    return AMAE_MORE;
+}
+
+/* ----------------------------------------------------------- the world line */
+
+/* Where the world's lines come from: standard input, and every process the
+ * program listens to. The platform hands over what each source says as
+ * events; a soul takes whole lines, and a last line without its end once the
+ * source has fallen silent. */
+static int take_line(Source *src, Value *line, int partial) {
+    char *nl = src->n ? amae_memchr(src->buf, '\n', src->n) : NULL;
+    size_t len;
+    if (nl) len = (size_t)(nl - src->buf);
+    else if (partial && src->n) len = src->n;
+    else return 0;
+    size_t used = nl ? len + 1 : len;
+    size_t keepn = len;
+    while (keepn > 0 && (src->buf[keepn - 1] == '\r' || src->buf[keepn - 1] == '\n')) keepn--;
+    *line = fresh(src->buf, (int64_t)keepn);
+    amae_memmove(src->buf, src->buf + used, src->n - used);
+    src->n -= used;
+    return 1;
+}
+
+/* 1 and a line, 0 if the world has nothing to say yet, -1 once it has
+ * fallen silent for good. */
+static int world_line(World *w, Value *line) {
+    for (size_t i = 0; i < w->nsrc; i++) if (take_line(&w->src[i], line, 0)) return 1;
+    int open = 0;
+    for (size_t i = 0; i < w->nsrc; i++) {
+        if (w->src[i].closed && take_line(&w->src[i], line, 1)) return 1;
+        if (!w->src[i].closed) open = 1;
+    }
+    return open ? 0 : -1;
+}
+
+static int world_said(World *w, uint64_t source, const char *bytes, size_t n) {
+    if (source >= w->nsrc || w->src[source].closed) return 0;
+    Source *src = &w->src[source];
+    if (src->n + n + 1 > src->cap) {
+        src->cap = (src->n + n + 1) * 2;
+        src->buf = oom(pf_realloc(src->buf, src->cap));
+    }
+    amae_memcpy(src->buf + src->n, bytes, n);
+    src->n += n;
+    return 1;
+}
+
+/* ----------------------------------------------------------------- events */
+
+int amae_world_event(World *w, const AmaeEvent *e) {
+    if (POISONED(w)) return AMAE_FAULT;
+    if (!w || w->ended) return AMAE_OUT_OF_ORDER;
+    switch (e->kind) {
+    case AMAE_EVENT_CONTINUE: case AMAE_EVENT_SPACE: case AMAE_EVENT_PRESENCE:
+        break;      /* letters between instances arrive with PR 3 */
+    case AMAE_EVENT_TIMER:
+        fired(w, e->number);
+        break;
+    case AMAE_EVENT_LETTER: case AMAE_EVENT_ANSWER:
+        w->dropped++;   /* no soul here lives elsewhere, and no request is outstanding */
+        break;
+    case AMAE_EVENT_WORLD:
+        if (!world_said(w, e->number, e->bytes, e->n)) return AMAE_BAD_EVENT;
+        return AMAE_MORE;
+    case AMAE_EVENT_WORLD_END:
+        if (e->number >= w->nsrc) return AMAE_BAD_EVENT;
+        w->src[e->number].closed = 1;
+        return AMAE_MORE;
+    case AMAE_EVENT_TERM:
+        /* asked to go: whatever the souls were doing, the world ends now */
+        pf_end_world(w);
+        w->ended = 1;
+        w->code = (int)(e->number & 255);
+        pf_finish(w->code);
+        return AMAE_EXIT_BASE + w->code;
+    case AMAE_EVENT_START:
+        return AMAE_OUT_OF_ORDER;
+    default:
+        return AMAE_BAD_EVENT;
+    }
+    return run_rounds(w);
 }
 
 /* -------------------------------------------------------------- history */
@@ -2313,7 +2459,12 @@ static void sha256(const unsigned char *data, size_t len, char out[65]) {
     for (int i = 0; i < 8; i++) amae_snprintf(out + 8 * i, 9, "%08x", h[i]);
 }
 
-int amae_main(const Program *p, int argc, char **argv) {
+/* The world is made but no round has run: the platform sends its first
+ * events (on hosted, what the world has said so far, then continue). Returns
+ * AMAE_MORE, or AMAE_EXIT_BASE + code when the program ends before it
+ * begins (--lineage, a usage error). */
+int amae_world_start(World **world, const Program *p, int argc, char **argv, uint32_t budget) {
+    *world = NULL;
     int64_t patience = DEFAULT_PATIENCE;
     int show_feelings = 0;
     int deterministic = p->deterministic || (pf_env("AMAE_DETERMINISTIC") && *pf_env("AMAE_DETERMINISTIC"));
@@ -2323,16 +2474,27 @@ int amae_main(const Program *p, int argc, char **argv) {
         else if (amae_strcmp(argv[i], "--deterministic") == 0) deterministic = 1;
         else if (amae_strcmp(argv[i], "--lineage") == 0) {
             amae_puts(1, p->lineage && *p->lineage ? p->lineage : "made by no compiler that remembers\n");
-            return 0;
+            pf_finish(0);
+            return AMAE_EXIT_BASE;
         }
-        else if (amae_strncmp(argv[i], "--", 2) == 0) { amae_printf(2, "unknown flag %s\n", argv[i]); return 64; }
-        else { amae_printf(2, "usage: %s [--feelings] [--patience=N]\n", argv[0]); return 64; }
+        else if (amae_strncmp(argv[i], "--", 2) == 0) {
+            amae_printf(2, "unknown flag %s\n", argv[i]);
+            pf_finish(64);
+            return AMAE_EXIT_BASE + 64;
+        }
+        else {
+            amae_printf(2, "usage: %s [--feelings] [--patience=N]\n", argc ? argv[0] : "amae");
+            pf_finish(64);
+            return AMAE_EXIT_BASE + 64;
+        }
     }
     World *w = oom(amae_calloc(1, sizeof(World)));
     w->p = p;
     pf_start(w, argc, argv);
     w->patience = patience;
     w->deterministic = deterministic;
+    w->show_feelings = show_feelings;
+    w->budget = budget;
     for (int u = 0; u < p->nunits; u++)
         if (p->units[u].decl == D_SOUL) new_soul(w, p->units[u].name, (int64_t)amae_strlen(p->units[u].name), u);
     char run_key[65];
@@ -2349,9 +2511,6 @@ int amae_main(const Program *p, int argc, char **argv) {
             table_put(&w->names, w->order[i]->name, w->order[i]->nlen, (int)i);
         }
     }
-    int code = live(w);
-    pf_end_world(w);
-    if (code < 0) { amae_printf(2, "amae: %s\n", w->error); code = 1; }
-    if (show_feelings) feelings(w);
-    return code;
+    *world = w;
+    return AMAE_MORE;
 }

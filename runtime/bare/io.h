@@ -7,4 +7,9 @@ static inline uint64_t rdtsc(void) { uint32_t lo, hi; __asm__ volatile("lfence; 
 void bare_serial_init(void);
 void bare_time_init(void);
 void bare_cmdline_init(const char *);
+/* Sleep until an interrupt or the deadline: 1 woken by an IPI, 0 at the deadline. */
+int bare_wait(uint64_t deadline_ns);
+uint64_t bare_next_timer(void);             /* the earliest armed deadline, or UINT64_MAX */
+void bare_timer_fired(uint64_t deadline_ns);
+_Noreturn void bare_exit(int code);
 #endif

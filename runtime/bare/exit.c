@@ -1,7 +1,8 @@
 #include "../platform.h"
 #include "../lib/fmt.h"
 #include "io.h"
-_Noreturn void pf_exit(int code) {
+/* The exit record goes to COM4; the harness reads the code from it. */
+_Noreturn void bare_exit(int code) {
     char record[16];
     int n = amae_snprintf(record, sizeof record, "exit %d\n", code & 255);
     pf_write(4, record, (size_t)n);

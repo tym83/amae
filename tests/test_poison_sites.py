@@ -24,8 +24,9 @@ SOURCES = ['runtime/core/runtime.c', 'runtime/hosted.c']
 HEADERS = ['runtime/amae.h', 'runtime/core.h']
 # Functions that take no world, cannot fail and need no poison check.
 PURE = {'t_int', 't_str', 't_cstr', 't_dec', 't_truthy', 't_not', 't_and', 't_or', 't_pc'}
-# The program entry of hosted creates the world; there is nothing to poison yet.
-ENTRY = {'amae_main'}
+# These create the world (the hosted program entry and the platforms' start);
+# there is nothing to poison yet.
+ENTRY = {'amae_main', 'amae_world_start'}
 # These own the poison: they clear it after handling the error (attempt) or
 # save and restore it around a lookup whose error is discarded (lament, the
 # quiet probe in the round), so their callers never see it.

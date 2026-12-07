@@ -33,7 +33,7 @@ class FreestandingCore(unittest.TestCase):
             for source in (ROOT / 'runtime/core').glob('*.c'):
                 self.assertNotRegex(source.read_text(), re.compile(r'^\s*#\s*(?:if|ifdef|ifndef)\b', re.M))
                 for header in re.findall(r'#include\s*[<"]([^>"]+)', source.read_text()):
-                    self.assertTrue(header in ('stdint.h', 'stddef.h', 'stdarg.h', '../platform.h')
+                    self.assertTrue(header in ('stdint.h', 'stddef.h', 'stdarg.h', '../platform.h', '../core.h')
                                     or header.startswith('../lib/'), header)
 
     def test_complete_bare_image_symbols(self):

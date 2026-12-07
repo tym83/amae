@@ -66,6 +66,8 @@ typedef struct Handler { int unit, depth, start, end, to, slot; } Handler;
 
 typedef struct Letter { int from; int64_t arrives; Value v; int read; } Letter;
 
+/* A source of world lines. The core keeps what it said (buf) and whether it
+ * fell silent; the platform keeps how to read it (fd, pid). */
 typedef struct { int fd; char *buf; size_t n, cap; int closed; int pid; } Source;
 
 typedef struct {
@@ -99,6 +101,12 @@ struct World {
     int hearing;        /* someone waits to hear the world, not only for time to pass */
     int mania;          /* someone here loves like mania */
     int deterministic;  /* no chemistry */
+    int show_feelings;  /* --feelings: tell every relationship at the end */
+    uint32_t budget;    /* rounds per event, 0 for no limit */
+    int ended, code;    /* the world is over, and the code it ended with */
+    uint64_t *armed;    /* timers the platform owes, by deadline */
+    size_t narmed, caparmed;
+    int64_t dropped;    /* events nobody here could take: letters, answers */
 };
 
 typedef struct { World *w; const char *s; int64_t n, i; Value text; } Reader;

@@ -54,7 +54,7 @@ int amae_printf(int stream, const char *fmt, ...) {
     va_list ap; va_start(ap, fmt); int n = amae_vsnprintf(NULL, 0, fmt, ap); va_end(ap);
     if (n < 0) return n;
     char *s = pf_alloc((size_t)n + 1);
-    if (!s) { pf_write(2, "amae: out of memory\n", sizeof "amae: out of memory\n" - 1); pf_exit(1); }
+    if (!s) { pf_write(2, "amae: out of memory\n", sizeof "amae: out of memory\n" - 1); pf_out_of_memory(); }
     va_start(ap, fmt); amae_vsnprintf(s, (size_t)n + 1, fmt, ap); va_end(ap);
     pf_write(stream, s, (size_t)n); pf_free(s); return n;
 }
