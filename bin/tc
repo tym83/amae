@@ -5,6 +5,11 @@
 #   tc program.amae -o path      builds path
 #   tc program.amae -c           only says the C
 #   tc compiler.amae --give-heart  the heart of the compiler, rebuilt
+#   tc --platform=bare program.amae   an object for the bare test kernel
+#   tc --platform=wasm program.amae   a WebAssembly 1.0 module (program.wasm)
+#
+# For wasm: AMAE_WASM_CC (clang), AMAE_WASM_LD (wasm-ld) and AMAE_WASM_OPT
+# (-O2) choose the tools and the optimization level.
 #
 # The compiler itself is build/tc-core, made from the seed by `make`.
 set -e
@@ -12,7 +17,7 @@ home=${AMAE_HOME:-$(cd "$(dirname "$0")/.." && pwd)}
 core=${AMAE_CORE:-$home/build/tc-core}
 cc=${CC:-cc}
 usage() {
-    echo 'amae: usage: tc [--platform=hosted|bare] [-o output | -c] [--give-heart] [--forgive] program.amae'
+    echo 'amae: usage: tc [--platform=hosted|bare|wasm] [-o output | -c] [--give-heart] [--forgive] program.amae'
 }
 source=
 output=
@@ -21,7 +26,7 @@ platform=${AMAE_PLATFORM:-hosted}
 while [ $# -gt 0 ]; do
     case $1 in
         --help) usage; exit 0 ;;
-        --platform=hosted|--platform=bare) platform=${1#--platform=}; shift ;;
+        --platform=hosted|--platform=bare|--platform=wasm) platform=${1#--platform=}; shift ;;
         -o) [ $# -ge 2 ] || { usage >&2; exit 64; }; output=$2; shift 2 ;;
         -c) only_c=1; shift ;;
         --give-heart) AMAE_GIVE_HEART=1; export AMAE_GIVE_HEART; shift ;;
@@ -31,12 +36,13 @@ while [ $# -gt 0 ]; do
     esac
 done
 [ -n "$source" ] || { usage >&2; exit 64; }
-case $platform in hosted|bare) ;; *) usage >&2; exit 64 ;; esac
+case $platform in hosted|bare|wasm) ;; *) usage >&2; exit 64 ;; esac
 AMAE_PLATFORM=$platform
 export AMAE_PLATFORM
 if [ -z "$output" ]; then
     output=$(basename "$source" .amae)
     [ "$platform" != bare ] || output=$output.o
+    [ "$platform" != wasm ] || output=$output.wasm
 fi
 if [ ! -x "$core" ]; then
     echo "tc: no compiler at $core; run make in $home" >&2
@@ -55,6 +61,29 @@ if [ "$platform" = bare ]; then
     "$cc" -std=c11 -O2 -ffreestanding -fno-builtin -fno-stack-protector \
         -mno-red-zone -fno-pic -fno-pie -Iruntime -I"$home/runtime" \
         -c "$work/program.c" -o "$output"
+    exit 0
+fi
+if [ "$platform" = wasm ]; then
+    # WebAssembly 1.0 plus bulk memory and mutable globals, nothing else:
+    # without -mcpu=mvp clang turns on sign extension, saturating conversions
+    # and reference types, which a strict MVP interpreter rejects.
+    wcc=${AMAE_WASM_CC:-clang}
+    wld=${AMAE_WASM_LD:-wasm-ld}
+    wflags="--target=wasm32-unknown-unknown -mcpu=mvp -mbulk-memory -mmutable-globals -ffreestanding -nostdlib -fno-builtin -fno-stack-protector ${AMAE_WASM_OPT:--O2}"
+    rt=$home/runtime
+    objects=
+    for src in "$work/program.c" "$rt/core/runtime.c" "$rt/lib/mem.c" "$rt/lib/num.c" "$rt/lib/fmt.c" \
+               "$rt/lib/builtins.c" "$rt/wasm/wasm.c" "$rt/wasm/events.c" "$rt/wasm/alloc.c"; do
+        obj=$work/$(basename "$(dirname "$src")")-$(basename "$src" .c).o
+        "$wcc" -std=c11 $wflags -w -I"$rt" -c "$src" -o "$obj"
+        objects="$objects $obj"
+    done
+    "$wcc" --target=wasm32-unknown-unknown -mcpu=mvp -c "$rt/wasm/entry.s" -o "$work/entry.o"
+    # --stack-first puts the C stack at the bottom of memory, so an overflow
+    # traps below address 0 instead of running into data.
+    "$wld" --no-entry --stack-first -z stack-size=262144 \
+        --export=amae_init --export=amae_alloc --export=amae_step \
+        $objects "$work/entry.o" -o "$output"
     exit 0
 fi
 "$cc" -std=c11 -D_POSIX_C_SOURCE=200809L -D_DEFAULT_SOURCE -O2 -w -I"$home/runtime" \
