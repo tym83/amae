@@ -14,6 +14,10 @@
 ;;   trap      execute unreachable without the out-of-memory line
 ;;   fakeoom   print the out-of-memory line, then more, then trap
 ;;   quit N    exit with code N at once
+;;   order     request lineage records 9 and 7, arm timers one and two
+;;             nanoseconds before the start, send a letter that may be
+;;             refused, and return 1; then print each event's kind and key
+;;             and return 1 until the continue event, which ends with 0
 (module
   (import "amae" "letter_send" (func $letter_send (param i32 i32 i32 i32) (result i32)))
   (import "amae" "timer_set" (func $timer_set (param i64) (result i32)))
@@ -35,6 +39,7 @@
   (global $EVENT i32 (i32.const 0x10100))
   (global $OUT i32 (i32.const 0x17000))
   (global $OUTLEN i32 (i32.const 0x10018))
+  (global $T0 i32 (i32.const 0x10020))
 
   (data (i32.const 0x18000) "amae: out of memory\0a")       ;; 20 bytes
   (data (i32.const 0x18020) "hello")
@@ -198,6 +203,17 @@
         (call $c (i32.const 10)) (call $flush (i32.const 1))
         (return (i32.const 0))))
     (if (i32.eq (local.get $mode) (i32.const 0x73)) (then (return (call $send))))      ;; 's'
+    (if (i32.eq (local.get $mode) (i32.const 0x6f))                                    ;; 'o'
+      (then
+        (i64.store (global.get $T0) (local.get $time))
+        (drop (call $lineage_read (i32.const 9) (i32.const 0)))
+        (drop (call $lineage_read (i32.const 7) (i32.const 0)))
+        (drop (call $timer_set (i64.sub (local.get $time) (i64.const 1))))
+        (drop (call $timer_set (i64.sub (local.get $time) (i64.const 2))))
+        (call $field (i64.const 0x746e6573)   ;; "sent"
+          (i64.extend_i32_u (call $letter_send (i32.const 2) (i32.const 1) (i32.const 0x18020) (i32.const 5))))
+        (call $c (i32.const 10)) (call $flush (i32.const 1))
+        (return (i32.const 1))))
     (if (i32.eq (local.get $mode) (i32.const 0x6d)) (then (return (i32.const 1))))     ;; 'm'
     (if (i32.eq (local.get $mode) (i32.const 0x67)) (then (return (call $grow))))      ;; 'g'
     (if (i32.eq (local.get $mode) (i32.const 0x6c))                                    ;; 'l'
@@ -219,6 +235,18 @@
     (local.set $kind (i32.load (local.get $p)))
     (if (i32.eq (local.get $kind) (i32.const 1)) (then (return (call $start (local.get $p) (local.get $len)))))
     (local.set $mode (i32.load (global.get $MODE)))
+    (if (i32.eq (local.get $mode) (i32.const 0x6f))   ;; order: kind and key of every event
+      (then
+        (call $field (i64.const 0x7665) (i64.extend_i32_u (local.get $kind)))   ;; "ev"
+        (if (i32.eq (local.get $kind) (i32.const 4))
+          (then (call $field (i64.const 0x7464)   ;; "dt": how long before the start the deadline lay
+                  (i64.sub (i64.load (global.get $T0)) (i64.load (i32.add (local.get $p) (i32.const 16))))))
+          (else (if (i32.ne (local.get $kind) (i32.const 7))
+            (then (call $field (i64.const 0x6469) (i64.extend_i32_u (i32.load (i32.add (local.get $p) (i32.const 16)))))))))   ;; "id"
+        (if (i32.eq (local.get $kind) (i32.const 6))
+          (then (call $field (i64.const 0x6574617473) (i64.extend_i32_u (i32.load (i32.add (local.get $p) (i32.const 20)))))))   ;; "state"
+        (call $c (i32.const 10)) (call $flush (i32.const 1))
+        (return (select (i32.const 256) (i32.const 1) (i32.eq (local.get $kind) (i32.const 7))))))
     (if (i32.eq (local.get $kind) (i32.const 7))   ;; continue
       (then
         (if (i32.eq (local.get $mode) (i32.const 0x67)) (then (return (call $grow))))

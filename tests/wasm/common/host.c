@@ -11,10 +11,17 @@
  *                host --stack-size N --func EXPORT MODULE.wasm [INT...]
  *                host --script MODULE.wasm   (commands on stdin, for .wast)
  *
+ * Events go to the module one per amae_step in the normative order of
+ * spec.md section 6: the start first and alone; then answers, letters,
+ * space, presence, due timers, and continue last; within one kind the
+ * oldest first (answers and letters in arrival order, presence by instance
+ * ID, timers by the earliest deadline).
+ *
  * Exit codes of the host itself: 64 usage, 70 a fault of the module (a trap
  * other than out of memory, an error code from amae_step, an interface
- * mismatch), 71 a failure of the host (files). A start that the contract
- * refuses (memory limit below the module's initial pages) exits 1. */
+ * mismatch), 71 a failure of the host (files). A start that fails exits 1:
+ * the host refuses a memory limit below the module's initial pages, and the
+ * module answers a start of an interface version it does not know with 4. */
 #define _GNU_SOURCE
 #include <errno.h>
 #include <stdarg.h>
@@ -38,6 +45,11 @@
 #define STACK_BYTES 262144u
 #define DEFAULT_ABSENCE_NS UINT64_C(2000000000)
 #define JOURNAL_MAGIC "AMAEJRN1"
+/* spec.md section 6 names 4 from self-modifying-os 8f3ed95 on; the copied
+ * selfos.h predates it. */
+#ifndef SO_AMAE_UNSUPPORTED_VERSION
+#define SO_AMAE_UNSUPPORTED_VERSION 0x4ULL
+#endif
 
 const char *const host_import_names[7] = {
     "letter_send", "timer_set", "lineage_read", "lineage_write", "slot_stop", "slot_start", "console"};
@@ -274,7 +286,8 @@ static struct {
     uint64_t absence_ns, seed, wall_ns;
     int seed_given, wall_given, jitter;
     uint32_t letter_full;
-    const char *journal_out, *journal_in, *snapshot_out, *snapshot_in, *letters_out, *engine_id;
+    uint32_t hears;             /* the peers this host hears now; presence_mask holds what the module was told */
+    const char *journal_out, *journal_in, *snapshot_out, *snapshot_in, *letters_out, *steps_out, *engine_id;
     const char *module_path;
 } config = {.limit_pages = TRANSPORT_PAGES, .budget = (uint32_t)SO_AMAE_DEFAULT_BUDGET,
             .interface_version = (uint32_t)SO_AMAE_INTERFACE_VERSION, .absence_ns = DEFAULT_ABSENCE_NS};
@@ -283,7 +296,7 @@ static int program_mode;
 static int oom_armed;           /* the last import was console(2, "...amae: out of memory\n") */
 static struct { uint32_t peer, refused; } refusals[64];
 static unsigned nrefusals;
-static FILE *journal_out, *journal_in, *letters_out;
+static FILE *journal_out, *journal_in, *letters_out, *steps_out;
 static uint32_t steps;
 static uint64_t module_id, run_id;
 
@@ -453,6 +466,13 @@ static void settle(const uint8_t *event, uint32_t length)
     } else if (h.kind == SO_EVENT_LETTER && s->in_count) {
         s->in_count--;
         memmove(s->incoming, s->incoming + 1, s->in_count * sizeof s->incoming[0]);
+    } else if (h.kind == SO_EVENT_PRESENCE && length >= 24) {
+        struct so_event_presence presence;
+        memcpy(&presence, event + 16, sizeof presence);
+        if (presence.instance < 32) {
+            if (presence.state) s->presence_mask |= 1u << presence.instance;
+            else s->presence_mask &= ~(1u << presence.instance);
+        }
     }
     s->now = h.time_ns;
 }
@@ -500,6 +520,15 @@ static uint32_t deliver(const uint8_t *event, uint32_t length)
     uint64_t args[2] = {ptr, length};
     uint32_t result = call_i32("amae_step", 2, args);
     steps++;
+    if (steps_out) {
+        fprintf(steps_out, "%u %u\n", h.kind, result);
+        fflush(steps_out);
+    }
+    if (h.kind == SO_EVENT_START && result == SO_AMAE_UNSUPPORTED_VERSION) {
+        uint32_t version = 0;
+        if (length >= 20) memcpy(&version, event + 16, 4);
+        fail(1, "amae: the module does not speak interface version %u; the start failed", version);
+    }
     if (result >= 2 && result < SO_AMAE_EXIT_BASE)
         fail(EXIT_FAULT, "amae-host: amae_step returned error %u%s", result,
              result == SO_AMAE_STACK_DRIFT ? " (stack drift)" : "");
@@ -523,9 +552,10 @@ static void drain_letters(void)
     debt.out_count = 0;
 }
 
-/* The next event from the host's own queues, or 0 when none can come.
- * Answers, letters and space come before due timers, so that a module
- * that re-arms a short timer cannot starve its letters. */
+/* The next event from the host's own queues, or 0 when none can come, in
+ * the normative order of spec.md section 6: answers, letters, space,
+ * presence, due timers, continue. Due timers come after the other kinds, so
+ * that a module that re-arms a short timer cannot starve its letters. */
 static int next_event(struct event *e)
 {
     struct so_module_debt *s = &debt;
@@ -552,6 +582,15 @@ static int next_event(struct event *e)
     if (s->blocked && s->out_count < QUEUE) {
         header(e, SO_EVENT_SPACE, now);
         put(e, &s->blocked_peer, 4);
+        return 1;
+    }
+    uint32_t changed = s->presence_mask ^ config.hears;
+    if (changed) {
+        uint32_t peer = 0;
+        while (!(changed & (1u << peer))) peer++;
+        struct so_event_presence presence = {peer, (config.hears >> peer) & 1};
+        header(e, SO_EVENT_PRESENCE, now);
+        put(e, &presence, sizeof presence);
         return 1;
     }
     unsigned earliest = QUEUE;
@@ -684,8 +723,9 @@ static void usage(void)
     fail(EXIT_USAGE,
          "usage: %s [--runs=N] [--budget=N] [--memory-pages=N] [--engine-memory-pages=N]\n"
          "          [--absence-ns=N] [--seed=N] [--wall-ns=N] [--env NAME=VALUE]... [--interface-version=N]\n"
-         "          [--letter-full=N] [--letter=PEER:HEX]... [--letters-out=FILE] [--jitter]\n"
-         "          [--journal-out=FILE | --journal-in=FILE] [--snapshot-out=FILE] [--snapshot-in=FILE]\n"
+         "          [--letter-full=N] [--letter=PEER:HEX]... [--letters-out=FILE] [--presence=PEER:0|1]...\n"
+         "          [--jitter] [--journal-out=FILE | --journal-in=FILE] [--snapshot-out=FILE] [--snapshot-in=FILE]\n"
+         "          [--steps-out=FILE]\n"
          "          MODULE.wasm [ARG...]\n"
          "       %s --version | --stack-size N --func EXPORT MODULE.wasm [INT...] | --script MODULE.wasm",
          engine_name(), engine_name());
@@ -715,6 +755,28 @@ static void add_letter(const char *spec)
     debt.in_count++;
 }
 
+/* PEER:1 makes the peer heard; PEER:0 makes a peer the module was told is
+ * back absent. Each difference from what the module was told becomes one
+ * presence event. A snapshot carries what the module was told; what the
+ * host hears comes from these options in every process. */
+static void add_presence(const char *spec)
+{
+    const char *colon = strchr(spec, ':');
+    if (!colon || (strcmp(colon + 1, "0") && strcmp(colon + 1, "1"))) usage();
+    char peer[32];
+    size_t pn = (size_t)(colon - spec);
+    if (pn >= sizeof peer) usage();
+    memcpy(peer, spec, pn);
+    peer[pn] = 0;
+    uint32_t id = u32_option("presence peer", peer);
+    if (id >= 32) fail(EXIT_USAGE, "amae-host: presence peers are 0 to 31");
+    if (colon[1] == '1') config.hears |= 1u << id;
+    else {
+        config.hears &= ~(1u << id);
+        debt.presence_mask |= 1u << id;
+    }
+}
+
 static int program(int argc, char **argv)
 {
     static char *envv[256];
@@ -742,6 +804,8 @@ static int program(int argc, char **argv)
         else if (IS("--letter-full")) config.letter_full = u32_option(a, value);
         else if (IS("--letter")) add_letter(value);
         else if (IS("--letters-out")) config.letters_out = value;
+        else if (IS("--presence")) add_presence(value);
+        else if (IS("--steps-out")) config.steps_out = value;
         else if (IS("--journal-out")) config.journal_out = value;
         else if (IS("--journal-in")) config.journal_in = value;
         else if (IS("--snapshot-out")) config.snapshot_out = value;
@@ -765,6 +829,8 @@ static int program(int argc, char **argv)
     if (info.problem[0]) fail(EXIT_FAULT, "amae-host: the module does not offer the Amae interface: %s", info.problem);
     if (config.letters_out && !(letters_out = fopen(config.letters_out, "a")))
         fail(EXIT_HOST, "amae-host: cannot open %s", config.letters_out);
+    if (config.steps_out && !(steps_out = fopen(config.steps_out, "a")))
+        fail(EXIT_HOST, "amae-host: cannot open %s", config.steps_out);
 
     struct event e = {0};
     uint32_t result;

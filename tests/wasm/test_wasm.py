@@ -4,19 +4,25 @@
 1. Pins and limits: both hosts report the pinned engine revisions and the
    limits of tests/limits.json.
 2. The hosts against the contract, with tests/wasm/modules/probe.wat: the
-   event encoder byte for byte (spec.md section 6), every exit path, the
-   out-of-memory convention, the refused start, stack drift, the
-   letter_send-returns-0 mode, snapshots (spec.md section 7) alternating
-   between the engines after every call, and journal replay.
+   event encoder byte for byte (spec.md section 6), the normative event
+   order, every exit path, the out-of-memory convention, the refused start,
+   stack drift, the letter_send-returns-0 mode, snapshots (spec.md section
+   7) alternating between the engines after every call, and journal replay.
 3. The official WebAssembly tests bulk, memory_copy, memory_fill,
    memory_grow and call, and the operating system's engine set, in both hosts.
 4. Every eligible golden program in both hosts with run counts 0 and 1, once
    more with a snapshot after every call in alternating engines, and once
    recorded with jittered time and replayed in both hosts with different
    engine memory limits; a changed seed must change the output of a program
-   that draws by chance.
+   that draws by chance. Every eligible golden program once more built at
+   -O0, where a normal run must not report stack drift either.
+5. Compiled modules against the contract: every return code of amae_step
+   (0 wait, 1 more, 2 bad event, 3 stack drift, 4 unsupported interface
+   version, 5 out of order, 6 fault, 256 + exit code) in both hosts, the
+   stack-drift fixture at -O0 and -O2, the start without argv[0], and the
+   programs of tests/wasm/golden/ (out of memory at the start limit).
 
-Part 4 runs when the tree under test has a wasm platform and is required
+Parts 4 and 5 run when the tree under test has a wasm platform and is required
 once the harness has one (see programs.py).
 """
 import hashlib
@@ -74,13 +80,54 @@ def string(data):
 
 
 def start_event(time_ns, args, runs, budget, limit, absence, seed, wall, env, version=1):
-    """An independent encoder of spec.md section 6, start event."""
+    """An independent encoder of spec.md section 6, start event. `args` are
+    the program's arguments without argv[0]: the module supplies "amae"
+    itself (runtime/wasm/events.c)."""
     body = struct.pack('<II', version, len(args)) + b''.join(string(a) for a in args)
     body += struct.pack('<IIIQQQI', runs, budget, limit, absence, seed, wall, len(env))
     for pair in env:
         name, value = pair.split('=', 1)
         body += string(name) + string(value)
     return struct.pack('<IIQ', 1, 0, time_ns) + body
+
+
+# spec.md section 6: the start first and alone; then answers, letters,
+# space, presence, due timers, and continue last.
+RANK = {5: 0, 2: 1, 3: 2, 6: 3, 4: 4, 7: 5}
+
+
+def normative_order(pending):
+    """An independent model of the order of spec.md section 6. `pending` is
+    a list of (kind, body, key) in the order the events arose; the result is
+    the (kind, body) list in which a host must deliver them. Within one kind
+    the oldest goes first: answers and letters in arrival order, presence
+    by instance ID (key), due timers by the earliest deadline (key)."""
+    def position(item):
+        arrival, (kind, _, key) = item
+        return RANK[kind], key if kind in (4, 6) else arrival
+    return [(kind, body) for _, (kind, body, _) in sorted(enumerate(pending), key=position)]
+
+
+def letter_body(peer, payload):
+    return struct.pack('<III', peer, 1, len(payload)) + payload + b'\0' * (-len(payload) % 4)
+
+
+def start_args(event):
+    """The argument strings of a start event."""
+    argc, = struct.unpack_from('<I', event, 20)
+    at, args = 24, []
+    for _ in range(argc):
+        n, = struct.unpack_from('<I', event, at)
+        args.append(event[at + 4:at + 4 + n].decode())
+        at += 4 + n + (-n % 4)
+    return args
+
+
+def steps(path):
+    """The (event kind, amae_step result) pairs a host wrote with --steps-out."""
+    if not Path(path).exists():
+        return []
+    return [tuple(map(int, line.split())) for line in Path(path).read_text().splitlines()]
 
 
 def journal(path):
@@ -252,8 +299,8 @@ def probe_tests(work):
         check(f'{engine}: a trap after more output than the out-of-memory line is a fault',
               got[2] == FAULT and got[1].startswith(b'amae: out of memory\n'), got)
         got = host(engine, ['--interface-version=2', probe, 'echo'])
-        check(f'{engine}: a start event with an unknown interface version is refused by the module',
-              got[2] == FAULT and b'error 4' in got[1], got)
+        check(f'{engine}: a start the module answers with 4 (unknown interface version) is a failed start',
+              got == (b'', b'amae: the module does not speak interface version 2; the start failed\n', 1), got)
         got = host(engine, [f'--engine-memory-pages={initial}', f'--memory-pages={initial + 1}', probe, 'quit'])
         check(f'{engine}: an engine limit below the start limit is a usage error', got[2] == 64, got)
         letters = work / f'letters-{engine}'
@@ -328,6 +375,50 @@ def probe_tests(work):
               got[2] == 0 and got[0] != recorded[0], got)
 
 
+def order_tests(work):
+    """The normative order of spec.md section 6, pinned with the probe: two
+    machine requests (9, then 7), two letters queued before the start (from
+    4, then 3), a refused letter (a space event for 2), three presence
+    changes (5 and 2 heard, 6 gone), two due timers armed in the wrong order
+    and a pending continue all wait at once."""
+    work = Path(work)
+    probe = programs.assemble(programs.WASM_DIR / 'modules/probe.wat', work / 'probe-order.wasm')
+    options = ['--letter-full=1', '--letter=4:6f6e65', '--letter=3:74776f',
+               '--presence=5:1', '--presence=2:1', '--presence=6:0']
+    expected = (b'sent=0 \n'
+                b'ev=5 id=9 \nev=5 id=7 \n'
+                b'ev=2 id=4 \nev=2 id=3 \n'
+                b'ev=3 id=2 \n'
+                b'ev=6 id=2 state=1 \nev=6 id=5 state=1 \nev=6 id=6 state=0 \n'
+                b'ev=4 dt=2 \nev=4 dt=1 \n'
+                b'ev=7 \n', b'', 0)
+    for engine in ENGINES:
+        record = work / f'order-{engine}.journal'
+        got = host(engine, [*options, f'--journal-out={record}', probe, 'order'])
+        check(f'{engine}: the module receives answer, letter, space, presence, timer, continue in that order',
+              got == expected, got)
+        _, events = journal(record)
+        time0, = struct.unpack_from('<Q', events[0], 8)
+        pending = [
+            (2, letter_body(4, b'one'), 0), (2, letter_body(3, b'two'), 0),
+            (6, struct.pack('<II', 5, 1), 5), (6, struct.pack('<II', 2, 1), 2), (6, struct.pack('<II', 6, 0), 6),
+            (5, struct.pack('<IIi', 9, 4, -38), 0), (5, struct.pack('<IIi', 7, 4, -38), 0),
+            (4, struct.pack('<Q', time0 - 1), time0 - 1), (4, struct.pack('<Q', time0 - 2), time0 - 2),
+            (3, struct.pack('<I', 2), 0), (7, b'', 0)]
+        delivered = [(struct.unpack_from('<I', e)[0], e[16:]) for e in events[1:]]
+        times = [struct.unpack_from('<Q', e, 8)[0] for e in events]
+        check(f'{engine}: the start comes first and alone, the rest as the model of spec.md 6 orders it',
+              struct.unpack_from('<I', events[0])[0] == 1 and delivered == normative_order(pending) and
+              all(struct.unpack_from('<I', e, 4)[0] == 0 for e in events) and times == sorted(times),
+              (delivered, normative_order(pending)))
+    for first in ENGINES:
+        d = work / f'order-chain-{first}'
+        d.mkdir()
+        out, err, code, snaps = alternate(first, probe, options, ['order'], d)
+        check(f'the normative order survives a snapshot after every call, from {first}',
+              (out, err, code) == expected and len(snaps) == 12, (out, err, code, len(snaps)))
+
+
 # ---------------------------------------------------------------- 3. engines
 
 def engine_suites(work):
@@ -356,6 +447,102 @@ def engine_suites(work):
               f'{passes} checks, snapshots to and from {peer})', r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:])
 
 
+# ---------------------------------------------------------------- 5. compiled modules
+
+def compiled_contract(work):
+    work = Path(work)
+    source = programs.WASM_DIR / 'programs/wait.amae'
+    ok_out = (b'before\nafter\n', b'', 7)
+    modules = {}
+    for opt in ('-O0', '-O2'):
+        for variant in (None, 'leak'):
+            module, compiled = programs.compile_program(source, work / f'wait{opt}-{variant}', opt, variant)
+            check(f'wait.amae compiles for wasm at {opt}' + (f' with the {variant} fixture' if variant else ''),
+                  module is not None, compiled and compiled.stderr[-500:])
+            modules[opt, variant] = module
+    module, compiled = programs.compile_program(source, work / 'wait-fault', '-O2', 'fault')
+    check('wait.amae compiles for wasm with the fault fixture', module is not None, compiled and compiled.stderr[-500:])
+    modules['-O2', 'fault'] = module
+    if not all(modules.values()):
+        return
+    wait = modules['-O2', None]
+
+    def run(engine, name, args, module=wait):
+        trace = work / f'{name}-{engine}.steps'
+        trace.unlink(missing_ok=True)
+        got = host(engine, [f'--steps-out={trace}', *args, module])
+        return got, steps(trace)
+
+    for engine in ENGINES:
+        # 0, then 256 + 7: the soul waits for its timer, then ends with 7.
+        got, trace = run(engine, 'wait', [])
+        check(f'{engine}: amae_step returns 0 while the soul waits and 256 + 7 when it ends with 7',
+              got == ok_out and trace[0] == (1, 0) and trace[-1] == (4, 256 + 7) and
+              all(r in (0, 256 + 7) for _, r in trace), (got, trace))
+        # 1: a round budget of one leaves work for continue events.
+        got, trace = run(engine, 'more', ['--budget=1'])
+        check(f'{engine}: amae_step returns 1 when the round budget is spent, and continue events follow',
+              got == ok_out and trace[0] == (1, 1) and any(k == 7 for k, _ in trace) and
+              trace[-1][1] == 256 + 7 and all(r in (0, 1, 256 + 7) for _, r in trace), (got, trace))
+        # 4: a start of an interface version the module does not know.
+        got, trace = run(engine, 'version', ['--interface-version=2'])
+        check(f'{engine}: amae_step returns 4 to a start of interface version 2, and the start fails',
+              got == (b'', b'amae: the module does not speak interface version 2; the start failed\n', 1) and
+              trace == [(1, 4)], (got, trace))
+
+    # 2 and 5 from journals: a recorded start, then an event the module must refuse.
+    record = work / 'wait.journal'
+    host('wasm3', ['--seed=1', '--wall-ns=1', f'--journal-out={record}', wait])
+    full, events = journal(record)
+    start, t = events[0], struct.unpack_from('<Q', events[0], 8)[0]
+    bad = {
+        'flags': (struct.pack('<IIQ', 7, 1, t), 7, 2),
+        'unknown kind': (struct.pack('<IIQ', 9, 0, t), 9, 2),
+        'trailing bytes': (struct.pack('<IIQ', 7, 0, t) + b'\0' * 4, 7, 2),
+        'second start': (start, 1, 5),
+    }
+    for engine in ENGINES:
+        for what, (event, kind, code) in bad.items():
+            path = work / f'bad-{what.replace(" ", "-")}.journal'
+            write_journal(path, full, [start, event])
+            got, trace = run(engine, f'bad-{what.replace(" ", "-")}', [f'--journal-in={path}'])
+            check(f'{engine}: amae_step returns {code} to {what} after the start, a fault of the module',
+                  got[2] == FAULT and f'error {code}'.encode() in got[1] and trace == [(1, 0), (kind, code)],
+                  (got, trace))
+        # 6: the world poisoned outside any soul's attempt.
+        got, trace = run(engine, 'fault', [], modules['-O2', 'fault'])
+        check(f'{engine}: amae_step returns 6 when the world is poisoned outside an attempt',
+              got[2] == FAULT and b'error 6' in got[1] and trace == [(1, 0), (4, 6)], (got, trace))
+        # 3: design 6.3a, the stack-drift fixtures at -O0 and -O2.
+        for opt in ('-O0', '-O2'):
+            got, trace = run(engine, f'normal{opt}', [], modules[opt, None])
+            check(f'{engine}: built at {opt}, a normal run never reports drift',
+                  got == ok_out and all(r != 3 for _, r in trace), (got, trace))
+            got, trace = run(engine, f'leak{opt}', [], modules[opt, 'leak'])
+            check(f'{engine}: built at {opt}, a call that leaks stack returns 3 (stack drift)',
+                  got[2] == FAULT and b'error 3 (stack drift)' in got[1] and trace == [(1, 0), (4, 3)],
+                  (got, trace))
+        # The start event carries the arguments without argv[0].
+        record = work / f'args-{engine}.journal'
+        host(engine, [f'--journal-out={record}', wait, 'one', 'two words'])
+        check(f'{engine}: the start event carries the arguments without argv[0]',
+              start_args(journal(record)[1][0]) == ['one', 'two words'])
+
+    # Golden-style programs of tests/wasm/golden/: out0, err0, code0, and
+    # extra-pages, the memory limit above the module's initial pages.
+    for case in sorted((programs.WASM_DIR / 'golden').iterdir()):
+        module, compiled = programs.compile_program(case / 'prog.amae', work / f'golden-{case.name}')
+        if not check(f'{case.name} compiles for wasm', module is not None, compiled and compiled.stderr[-500:]):
+            continue
+        initial = wasmbin.Module(module.read_bytes()).memories[0][0]
+        limit = initial + int((case / 'extra-pages').read_text())
+        recorded = tuple((case / f'{part}0').read_bytes() for part in ('out', 'err', 'code'))
+        for engine in ENGINES:
+            got = host(engine, [f'--memory-pages={limit}', module])
+            check(f'{case.name}: {engine} with a limit of {limit} pages ({initial} initial) equals the recording',
+                  (got[0], got[1], str(got[2]).encode()) == recorded, (got[0][-300:], got[1][-300:], got[2]))
+
+
 # ---------------------------------------------------------------- 4. golden
 
 def golden(work):
@@ -368,7 +555,8 @@ def golden(work):
         # For debugging; a filtered run never passes as a whole.
         cases = [c for c in cases if c.name in only.split(',')]
         check(f'AMAE_WASM_ONLY selects {len(cases)} programs; a full run needs it unset', False)
-    tally = {'runs': 0, 'alternating': 0, 'replays': 0, 'compile_errors': 0, 'snapshots': 0}
+    tally = {'runs': 0, 'alternating': 0, 'replays': 0, 'compile_errors': 0, 'snapshots': 0, 'o0_runs': 0}
+    wrong_args = []
     limit = LIMITS['wasm_memory_limit_pages']
     for case in cases:
         name = case.name
@@ -406,6 +594,8 @@ def golden(work):
         record = d / 'journal'
         got = host('wasm3', [*options, '--runs=0', '--jitter', f'--journal-out={record}', module, *args])
         check(f'{name}: the journal recording run equals the recording', same(got, 0), got[1][-300:])
+        if start_args(journal(record)[1][0]) != args:
+            wrong_args.append(name)
         for engine, extra in (('wasm3', 0), ('wamr', LIMITS['wasm_replay_engine_extra_pages'])):
             replayed = host(engine, [f'--journal-in={record}', f'--engine-memory-pages={limit + extra}', module])
             tally['replays'] += 1
@@ -413,6 +603,25 @@ def golden(work):
                   replayed == got, replayed[1][-300:])
     check(f'alternating runs crossed engines mid-run: {tally["snapshots"]} snapshots for {tally["alternating"]} programs',
           tally['snapshots'] >= 2 * tally['alternating'])
+    check('every start event carries the program\'s arguments without argv[0]', not wrong_args, wrong_args)
+    # Design 6.3a: built at -O0 as well, a normal run never reports stack
+    # drift (the host would end with error 3) and gives the recorded output.
+    for case in cases:
+        module, compiled = programs.golden_module(case, '-O0')
+        if module is None:
+            continue
+        args, env = programs.program_args(case)
+        options = [f'--memory-pages={limit}', '--runs=0']
+        for pair in env:
+            options += ['--env', pair]
+        recorded = tuple((case / f'{part}0').read_bytes() for part in ('out', 'err', 'code'))
+        for engine in ENGINES:
+            trace = work / f'{case.name}-O0-{engine}.steps'
+            got = host(engine, [*options, f'--steps-out={trace}', module, *args])
+            tally['o0_runs'] += 1
+            check(f'{case.name}: built at -O0, {engine} reports no drift and equals the recording',
+                  (got[0], got[1], str(got[2]).encode()) == recorded and
+                  all(r != 3 for _, r in steps(trace)), (got[1][-300:], got[2]))
     # A program that draws by chance: the seed in the journal decides its output.
     source = programs.WASM_DIR / 'programs/chance.amae'
     module, compiled = programs.compile_program(source, work / 'chance')
@@ -441,11 +650,14 @@ def main():
         pins_and_limits()
         (tmp / 'probe').mkdir()
         probe_tests(tmp / 'probe')
+        order_tests(tmp / 'probe')
         (tmp / 'engines').mkdir()
         engine_suites(tmp / 'engines')
         if programs.platform_present() or programs.platform_required():
             (tmp / 'golden').mkdir()
             golden(tmp / 'golden')
+            (tmp / 'compiled').mkdir()
+            compiled_contract(tmp / 'compiled')
         else:
             print('SKIP golden programs: neither the tree under test nor the harness has runtime/wasm/', flush=True)
     print(f'wasm: {counts.get("passed", 0)} checks passed, {len(failures)} failed; '
@@ -453,7 +665,7 @@ def main():
           f'OS set checks wasm3 {counts.get("os-wasm3")}, wamr {counts.get("os-wamr")}; '
           f'golden runs {counts.get("runs", 0)}, alternating {counts.get("alternating", 0)} '
           f'({counts.get("snapshots", 0)} snapshots), replays {counts.get("replays", 0)}, '
-          f'compile errors {counts.get("compile_errors", 0)}', flush=True)
+          f'compile errors {counts.get("compile_errors", 0)}, -O0 runs {counts.get("o0_runs", 0)}', flush=True)
     return int(bool(failures))
 
 
