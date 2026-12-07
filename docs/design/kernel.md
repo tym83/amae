@@ -1,6 +1,6 @@
 ---
 title: Write an operating-system kernel in Amae
-status: draft
+status: accepted
 tier: 2
 authors: [tym83]
 reviewers:
