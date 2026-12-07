@@ -50,18 +50,19 @@ class FreestandingCore(unittest.TestCase):
             subprocess.run([str(ROOT / 'bin/tc'), '--platform=bare',
                             str(ROOT / 'examples/hello.amae'), '-o', str(obj)], cwd=ROOT, check=True)
             inputs = [ROOT / 'build/bare/libamae.a', ROOT / 'runtime/bare/kernel.o', obj]
-            defined, undefined = set(), set()
+            undefined = set()
             for path in inputs:
-                for option, symbols in [('--defined-only', defined), ('-u', undefined)]:
-                    output = subprocess.check_output(['nm', '-g', option, str(path)], text=True)
-                    for line in output.splitlines():
-                        fields = line.split()
-                        if len(fields) >= 2 and not line.endswith(':'):
-                            symbols.add(fields[-1])
-            self.assertFalse(undefined - defined, f'unresolved image symbols: {sorted(undefined - defined)}')
-            self.assertTrue({'memcpy', 'memset', 'memmove', 'memcmp'} <= defined)
+                output = subprocess.check_output(['nm', '-g', '-u', str(path)], text=True)
+                for line in output.splitlines():
+                    fields = line.split()
+                    if len(fields) >= 2 and not line.endswith(':'):
+                        undefined.add(fields[-1])
             image = Path(tmp) / 'program.elf'
             subprocess.run(['cc', '-nostdlib', '-static', '-no-pie', *map(str, inputs[1:]),
                             str(inputs[0]), '-T', str(ROOT / 'runtime/bare/kernel.ld'),
                             '-o', str(image)], check=True)
+            output = subprocess.check_output(['nm', '-g', '--defined-only', str(image)], text=True)
+            defined = {line.split()[-1] for line in output.splitlines() if len(line.split()) == 3}
+            self.assertFalse(undefined - defined, f'unresolved image symbols: {sorted(undefined - defined)}')
+            self.assertTrue({'memcpy', 'memset', 'memmove', 'memcmp'} <= defined)
             self.assertEqual(subprocess.check_output(['nm', '-u', str(image)]), b'')
