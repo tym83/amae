@@ -423,9 +423,11 @@ soul and the module souls placed on processor 1.
 its trust falls, it loses the matching to better-behaved modules and gets
 fewer slices, and when no processor will consent to it any more it stops
 running without a signal. If its neighbours waited on it, they see absence
-through `presence` events as the spec requires. Its memory stays allocated as
-long as a page soul still holds the bond; when that bond fades, the pages
-return to the pool through `part_reconcile`.
+through `presence` events as the spec requires. Its memory stays allocated while a page soul still holds the bond. A faded
+bond does not free the pages by itself: module memory is durable, and the
+pages return to the pool only by an explicit decision of `part_reconcile`,
+taken after a snapshot of the module has been written to the kernel's context
+slot, so that the module can be restored on another kernel.
 
 **Disputes** over a device or a write into a shared region (two modules want
 COM3, two souls want the same context slot) go to `mediator`, which runs
