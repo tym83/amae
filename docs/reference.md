@@ -95,6 +95,13 @@ Common words such as `word`, `words`, `first`, `back` and `kind` are among
 them; a program that wants a variable with such a meaning has to call it
 something else.
 
+### Contextual words
+
+`elsewhere` and `machine` are not reserved names. The design assigns
+`elsewhere` after `soul NAME is` to stage 2, and `machine` after `ask` to
+stage 3; neither construct is implemented in stage 1. Existing declarations
+such as `soul machine` remain valid.
+
 ## Values
 
 | Value | Written | Notes |
@@ -825,6 +832,62 @@ alice -> bob: romantic love; trust 3, intimacy 4, passion 3, commitment 0, scars
 
 A program that does not compile ends the compiler with exit code 1 and the
 reason: `amae: line 4: expected 'of'`.
+
+## Bare platform
+
+`bin/tc --platform=bare program.amae -o program.o` produces an x86-64
+freestanding object exposing `const Program *amae_program(void)`, without
+`main`. `AMAE_PLATFORM=bare` has the same effect. Options work on either side
+of the source, `--help` lists them, and an unknown option exits 64 with an
+`amae: usage:` line. The compiler remains hosted.
+
+Use `make bare PROG=program.amae` to link a Multiboot image, and
+`make run-bare PROG=program.amae ARGS="--feelings amae.runs=1"` to boot it.
+Prerequisites and manual commands are in the [README](../README.md#bare-platform).
+`make run-bare` prints `exit N`. Use `bin/run-bare program.amae [ARGS...]`
+to build, boot, stream COM1/COM2, and return the COM4 exit code (0–255).
+
+These six constructs require an operating system and are rejected on bare:
+
+| Construct | Diagnostic name |
+|---|---|
+| `hear world into x` | `hear world` |
+| `ask world command into x` | `ask world` |
+| `listen to world command` | `listen to world` |
+| `read file path into x` | `read file` |
+| `write value to file path` | `write ... to file` |
+| `append value to file path` | `append ... to file` |
+
+Every occurrence is reported with its line and this next step:
+
+```
+amae: line 5: hear world needs an operating system, and the bare platform has none;
+build it without --platform=bare, or pass values on the kernel command line and read them with world "NAME"
+```
+
+`world "NAME"` reads a `NAME=value` pair on the boot command line, returning
+`""` if absent. Quote values containing spaces. `AMAE_CLOCK` overrides `now`,
+`AMAE_FATE` fixes chance, and `AMAE_DETERMINISTIC` disables chemistry, as on
+hosted. `--feelings`, `--patience=N`, `--deterministic`, and `--lineage` are
+program arguments. `amae.runs=N` supplies `runs`, without modifying a file;
+when absent the value is zero. `learn` reads files at compile time on the host.
+
+The test kernel has a 256 KiB stack with an unmapped page beneath it, a
+first-fit/coalescing heap from 16 MiB to the end of RAM (capped at 256 MiB),
+a 16 KiB command-line buffer, and at most 255 arguments and 255 environment
+pairs. Exhaustion prints `amae: out of memory` and exits 1. COM1/COM2 carry
+stdout/stderr, COM3 is for machine logs, COM4 records `exit N` for codes
+0–255. QEMU runs with `-no-reboot` and a 30-second test timeout; no COM4 record
+means failure. Numeric tests compare ten million random doubles plus
+boundaries to libc. Limits live in `tests/limits.json`.
+
+`make test-bare` reads the same golden output/error/code files as hosted and
+requests runs 0 and 1. The exclusion list contains only the six constructs
+above. Intentional compiler-error fixtures compile on the host with
+`--platform=bare`; their stdout, stderr and exit code must match `out0`, `err0`
+and `code0`. They count as eligible passing cases, separately from boots.
+The suite currently has 120 eligible cases: 99 boot twice and 21 match
+compiler-error recordings; 19 cases require an operating system.
 
 ## The compiler
 

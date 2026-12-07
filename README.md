@@ -62,6 +62,76 @@ Every run is recorded in `~/.amae/history.json` (or the file named by
 `AMAE_HISTORY`) before it starts, so the same program never runs for the
 first time twice.
 
+## Bare platform
+
+Stage 1 can compile programs for an x86-64 Multiboot 1 kernel, without libc.
+The compiler itself runs on the hosted platform. On x86-64 Linux install
+`build-essential`, `binutils`, `qemu-system-x86`, and `python3`; CI installs
+these Ubuntu packages directly, so no separate build image is required.
+`musl-tools` supplies the alternate hosted C library used by CI. For the
+AArch64 unwinding test, CI also installs `gcc-aarch64-linux-gnu` and `qemu-user`.
+
+```
+make
+bin/tc examples/hello.amae --platform=bare -o hello.o
+make bare PROG=examples/hello.amae
+make run-bare PROG=examples/hello.amae ARGS="--feelings amae.runs=1"
+make test-bare
+```
+
+Options may precede or follow the source; `bin/tc --help` lists them.
+`AMAE_PLATFORM=bare` also selects bare. The output is an object defining
+`const Program *amae_program(void)`, with no `main`. `make bare` links
+`build/bare/hello.mb`; QEMU TCG boots it with a guarded 256 KiB stack.
+COM1 carries stdout, COM2 stderr, COM3 machine logs, and COM4 an `exit N`
+record. The runner rejects a missing exit record, a reboot, or a timeout.
+
+`make run-bare` prints `exit N`. When the exit status matters, use
+`bin/run-bare`: it builds, streams stdout/stderr, and returns the COM4 code (0–255):
+
+```
+bin/run-bare examples/hello.amae --feelings amae.runs=1
+```
+
+The manual link and boot steps are:
+
+```
+make build/bare/libamae.a runtime/bare/kernel.o
+bin/tc prog.amae --platform=bare -o prog.o
+cc -ffreestanding -nostdlib -mno-red-zone -fno-pic -no-pie -static \
+   runtime/bare/kernel.o prog.o build/bare/libamae.a \
+   -T runtime/bare/kernel.ld -o prog.elf
+objcopy -O elf32-i386 prog.elf prog.mb
+qemu-system-x86_64 -accel tcg -m 256M -kernel prog.mb -append "--feelings" \
+   -display none -monitor none -no-reboot \
+   -serial stdio -serial file:/dev/stderr -serial null -serial file:exit.txt \
+   -device isa-debug-exit,iobase=0xf4,iosize=0x04
+```
+
+The raw QEMU process status belongs to the debug-exit device; read the actual
+program status (0–255) from `exit.txt` or use the runner.
+
+Bare rejects `hear world`, `ask world`, `listen to world`, `read file`,
+`write … to file`, and `append … to file`. It reports each occurrence:
+
+```
+amae: line 5: hear world needs an operating system, and the bare platform has none;
+build it without --platform=bare, or pass values on the kernel command line and read them with world "NAME"
+```
+
+`world "NAME"` remains available: pass `NAME=value` in `ARGS`. Quotes preserve
+spaces in values. `AMAE_CLOCK`, `AMAE_DETERMINISTIC`, and `AMAE_FATE` retain their
+hosted meaning. `amae.runs=N` supplies the previous run count; omitted, it is
+zero. `learn` still runs during compilation on the host. See the reference for
+[bare limits](docs/reference.md#bare-platform).
+
+CI installs build-essential, binutils, qemu-system-x86, musl-tools, python3,
+python3-yaml, gcc-aarch64-linux-gnu, qemu-user, nodejs, git, asciinema and
+fonts-dejavu-core from Ubuntu packages.
+It uses base-branch harnesses and a separate source checkout without golden
+recordings. Gate changes need the owner’s `gate-approved` label, reset on
+every push. See [CI rollout and self-tests](tests/ci/README.md).
+
 ## The language
 
 A program is a list of souls, each written as `soul <name>` … `end`, of

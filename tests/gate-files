@@ -1,0 +1,21 @@
+# Paths and shell-style globs, relative to the repository root.
+.agent-proof.yaml
+.agent-proof/
+.github/
+AGENTS.md
+CLAUDE.md
+Makefile
+*.mk
+tests/gate-files
+tests/golden/
+tests/limits.json
+tests/excluded
+tests/*.sh
+tests/test_*.py
+tests/bare/
+tests/num/
+tests/ci/
+tests/wasm/
+tests/machine/
+bin/amae-machine
+runtime/wasm/exports

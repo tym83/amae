@@ -4,7 +4,7 @@ FROM alpine:3.20 AS build
 RUN apk add --no-cache build-base
 WORKDIR /src
 COPY . .
-RUN make && mkdir -p /out \
+RUN make && make test && mkdir -p /out \
  && bin/tc amaenetes.amae -o /out/amaenetes \
  && bin/tc kube/parting.amae -o /out/parting \
  && bin/tc kube/counsel.amae -o /out/counsel \

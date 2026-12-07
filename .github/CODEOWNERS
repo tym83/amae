@@ -11,3 +11,18 @@ Makefile @tym83
 /.golangci.yml @tym83
 **/testutil/ @tym83
 **/testing/ @tym83
+
+# Freestanding evidence and the harnesses that judge it.
+/tests/golden/ @tym83
+/tests/limits.json @tym83
+/tests/excluded @tym83
+/tests/*.sh @tym83
+/tests/test_*.py @tym83
+/tests/bare/ @tym83
+/tests/num/ @tym83
+/tests/gate-files @tym83
+/tests/ci/ @tym83
+/tests/wasm/ @tym83
+/tests/machine/ @tym83
+/bin/amae-machine @tym83
+/runtime/wasm/exports @tym83

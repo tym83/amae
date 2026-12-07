@@ -3,6 +3,8 @@
 # a fresh history, and compare everything it says with what was recorded.
 core=$1
 here=$(cd "$(dirname "$0")/.." && pwd)
+golden=${AMAE_GOLDEN_ROOT:-$here/tests/golden}
+here=${AMAE_TEST_ROOT:-$here}
 cc=${CC:-cc}
 flags="-std=c11 -D_POSIX_C_SOURCE=200809L -D_DEFAULT_SOURCE -O1 -w -I$here/runtime"
 work=$(mktemp -d)
@@ -10,7 +12,7 @@ trap 'rm -rf "$work"' EXIT
 "$cc" $flags -c "$here/runtime/amae.c" -o "$work/runtime.o" || exit 1
 pass=0
 fail=0
-for case in "$here"/tests/golden/*/; do
+for case in "$golden"/*/; do
     name=$(basename "$case")
     out="$work/$name"
     mkdir -p "$out"
@@ -24,7 +26,11 @@ for case in "$here"/tests/golden/*/; do
             echo "FAIL $name: the C did not build"; head -5 "$out/cc.err"; fail=$((fail + 1)); continue
         fi
         for k in 0 1; do
-            (cd "$out" && AMAE_HISTORY="$out/history.json" "$out/prog" --feelings $patience < "$input" > "$out/out$k" 2> "$out/err$k")
+            (cd "$out" && {
+                if [ -f "$case/environment" ]; then
+                    while IFS= read -r assignment; do export "$assignment"; done < "$case/environment"
+                fi
+                AMAE_HISTORY="$out/history.json" "$out/prog" --feelings $patience < "$input" > "$out/out$k" 2> "$out/err$k"; })
             printf "%s" $? > "$out/code$k"
         done
     else

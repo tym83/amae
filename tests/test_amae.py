@@ -19,7 +19,7 @@ import tempfile
 import time
 import unittest
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.environ.get("AMAE_TEST_ROOT", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 import minsky  # noqa: E402
@@ -3404,3 +3404,27 @@ end
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HostedSignals(unittest.TestCase):
+    def test_sigterm_reaps_listener(self):
+        source = '\n'.join([
+            'written by "signal test"', 'soul watcher',
+            ' listen to world "echo $$; exec sleep 120"',
+            ' hear world into child', ' say child',
+            ' hear world into finished', 'end', ''])
+        program, failed = compile_source(source)
+        self.assertIsNone(failed)
+        with tempfile.TemporaryDirectory() as tmp:
+            proc = subprocess.Popen([program], stdin=subprocess.DEVNULL,
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                    text=True, env=dict(os.environ, AMAE_HISTORY=tmp + '/history'))
+            self.addCleanup(lambda: proc.poll() is None and proc.kill())
+            import select
+            self.assertTrue(select.select([proc.stdout], [], [], 10)[0], 'listener did not start')
+            child = int(proc.stdout.readline())
+            proc.terminate()
+            stdout, stderr = proc.communicate(timeout=10)
+            self.assertEqual(proc.returncode, 0, stderr)
+            with self.assertRaises(ProcessLookupError):
+                os.kill(child, 0)

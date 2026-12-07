@@ -21,6 +21,8 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 import minsky  # noqa: E402
 
 INLINE = {
+    "whole-large-decimal": 'written by "tests"\nsoul s\n say whole of number of "1e20"\nend\n',
+    "world-name": 'written by "tests"\nsoul s\n say world "NAME"\nend\n',
     "rule-ritual-arity": "written by \"tests\"\nritual r a\nend\nsoul s\n perform r with 1, 2\nend\n",
     "rule-tell-a-stranger": "written by \"tests\"\nsoul a\n tell b 1\nend\nsoul b\n hear a into x\nend\n",
     "rule-confide-needs-heart": "written by \"tests\"\nsoul a\n meet b\n knowingly confide b 1\nend\nsoul b\n meet a\n hear a into x\nend\n",
@@ -119,10 +121,12 @@ INPUTS = {
     "classics-sort": "5\n3\n10\n1\n42\n7\n7\n0\n",
 }
 
+ENVIRONMENT = {"world-name": {"NAME": "value with spaces"}}
+
 PATIENCE = {"rule-patience": 1000}
 
 
-def run(prog, given, history, patience=None, cwd=None):
+def run(prog, given, history, patience=None, cwd=None, environment=None):
     """Compile the program and run it; a program that does not compile says
     what the compiler said, every time."""
     binary = prog[:-len(".amae")]
@@ -144,13 +148,17 @@ def run(prog, given, history, patience=None, cwd=None):
     if patience:
         args.append(f"--patience={patience}")
     res = subprocess.run(args, input=given, capture_output=True, text=True, cwd=cwd,
-                         env=dict(os.environ, AMAE_HISTORY=history))
+                         env=dict(os.environ, AMAE_HISTORY=history, **(environment or {})))
     return res.stdout, res.stderr, str(res.returncode)
 
 
 def add(name, source, given="", patience=None):
     d = os.path.join(GOLDEN, name)
     os.makedirs(d)
+    environment = ENVIRONMENT.get(name, {})
+    if environment:
+        with open(os.path.join(d, "environment"), "w") as f:
+            f.write("".join(f"{key}={value}\n" for key, value in environment.items()))
     prog = os.path.join(d, "prog.amae")
     with open(prog, "w") as f:
         f.write(source)
@@ -164,7 +172,7 @@ def add(name, source, given="", patience=None):
         history = os.path.join(t, "history.json")
         shutil.copy(prog, os.path.join(t, "prog.amae"))
         for k in range(2):
-            out, err, code = run(os.path.join(t, "prog.amae"), given, history, patience, cwd=t)
+            out, err, code = run(os.path.join(t, "prog.amae"), given, history, patience, cwd=t, environment=environment)
             for part, text in (("out", out), ("err", err), ("code", code)):
                 with open(os.path.join(d, f"{part}{k}"), "w") as f:
                     f.write(text)

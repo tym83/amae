@@ -1,0 +1,6 @@
+written by "bare timer tests"
+soul ana
+    let began = now
+    wait 0.02 seconds
+    say now >= began + 0.019
+end
