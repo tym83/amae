@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Base-branch build recipes and comparators, applied to an isolated PR tree.
 
-The caller supplies two distinct checkouts. No test target from the PR is
-executed. A missing base harness is a rollout error, never a reason to use
-one from the PR. Gate approval and branch protection are separate checks.
+The entry script selects the base harness, or a separate PR snapshot only
+when the base has no harness yet. Existing comparison inputs are checked
+before installing trusted fixtures, so preparation cannot erase a cheat.
 """
 import argparse
 import json
@@ -22,9 +22,29 @@ def run(argv, root, env):
     subprocess.run(list(map(str, argv)), cwd=root, env=env, check=True)
 
 
+def compare_inputs(root):
+    """Reject altered existing comparators/recordings before copying fixtures.
+
+    Missing harness files are supplied by BASE, never selected from the PR.
+    Additions enter the trusted suite after merge. Changes to existing check
+    definitions must be staged in the reviewed harness before being used.
+    """
+    paths = [BASE / 'Makefile', *sorted((BASE / 'tests').rglob('*'))]
+    for trusted in paths:
+        if not trusted.is_file() or '__pycache__' in trusted.parts:
+            continue
+        relative = trusted.relative_to(BASE)
+        candidate = root / relative
+        if not candidate.exists() and not candidate.is_symlink():
+            continue
+        if candidate.is_symlink() or not candidate.is_file() or candidate.read_bytes() != trusted.read_bytes():
+            raise RuntimeError(f'comparison input changed: {relative}')
+
+
 def prepare(root):
     if root == BASE or BASE in root.parents or root in BASE.parents:
         raise RuntimeError('base and subject must be distinct, non-nested checkouts')
+    compare_inputs(root)
     shutil.rmtree(root / 'tests/golden', ignore_errors=True)
     shutil.rmtree(root / 'build', ignore_errors=True)
     (root / 'runtime/bare/kernel.o').unlink(missing_ok=True)
@@ -68,7 +88,6 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('subject', type=Path)
     parser.add_argument('--job', choices=('hosted', 'musl', 'bare', 'numbers'), required=True)
-    parser.add_argument('--probe-only', action='store_true', help='self-test: execute the normal first acceptance probe')
     args = parser.parse_args()
     root = args.subject.resolve()
     prepare(root)
@@ -93,11 +112,10 @@ def main():
         targets += ['build/bare/libamae.a', 'runtime/bare/kernel.o']
     run(make + targets, root, env)
     probe(root, env, args.job == 'bare')
-    if args.probe_only:
-        return
     if args.job == 'bare':
         run([sys.executable, BASE / 'tests/bare/golden.py'], root, env)
         run([sys.executable, '-m', 'unittest', 'discover', '-s', BASE / 'tests', '-p', 'test_bare*.py', '-v'], root, env)
+        run([sys.executable, '-m', 'unittest', 'discover', '-s', BASE / 'tests', '-p', 'test_reject.py', '-v'], root, env)
         return
     run(['sh', BASE / 'tests/golden.sh', root / 'build/tc-core'], root, env)
     if args.job == 'hosted':
