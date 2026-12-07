@@ -19,8 +19,9 @@ enum {
     AMAE_MORE = 1,          /* the budget ran out, or the event was only taken in: send continue */
     AMAE_BAD_EVENT = 2,     /* an event that is malformed or of an unknown kind */
     AMAE_STACK_DRIFT = 3,   /* wasm: the stack pointer moved across a call (runtime/wasm/entry.s) */
-    AMAE_OUT_OF_ORDER = 4,  /* an event before the start or after the end, or a second start */
-    AMAE_BAD_VERSION = 5,   /* a start event of an interface version this module does not speak */
+    AMAE_BAD_VERSION = 4,   /* a start event of an interface version this module does not speak;
+                               the host treats the start as failed */
+    AMAE_OUT_OF_ORDER = 5,  /* an event before the start or after the end, or a second start */
     AMAE_FAULT = 6,         /* the world was poisoned outside a soul's attempt: a fault of the runtime */
     AMAE_EXIT_BASE = 256    /* + the program's exit code, 0 to 255 */
 };
