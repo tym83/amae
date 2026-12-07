@@ -72,31 +72,31 @@ clean:
 .PHONY: kube
 kube: $(BUILD)/amaenetes $(BUILD)/parting $(BUILD)/counsel $(BUILD)/mediator $(BUILD)/cronjob $(BUILD)/external-dns $(BUILD)/acme $(BUILD)/postgres $(BUILD)/helm-controller
 
-$(BUILD)/counsel: kube/counsel.amae lib/kube.amae lib/bonds.amae $(BUILD)/tc-core
+$(BUILD)/counsel: kube/counsel.amae lib/kube.amae $(BUILD)/tc-core
 	AMAE_MEMORY=$(abspath $(BUILD))/compiler-memory.json AMAE_HISTORY=$(HISTORY) bin/tc $< -o $@
 
-$(BUILD)/mediator: kube/mediator.amae lib/kube.amae lib/bonds.amae $(BUILD)/tc-core
+$(BUILD)/mediator: kube/mediator.amae lib/kube.amae $(BUILD)/tc-core
 	AMAE_MEMORY=$(abspath $(BUILD))/compiler-memory.json AMAE_HISTORY=$(HISTORY) bin/tc $< -o $@
 
-$(BUILD)/cronjob: operators/cronjob.amae lib/kube.amae lib/bonds.amae $(BUILD)/tc-core
+$(BUILD)/cronjob: operators/cronjob.amae lib/kube.amae $(BUILD)/tc-core
 	AMAE_MEMORY=$(abspath $(BUILD))/compiler-memory.json AMAE_HISTORY=$(HISTORY) bin/tc $< -o $@
 
-$(BUILD)/external-dns: operators/external-dns.amae lib/kube.amae lib/bonds.amae $(BUILD)/tc-core
+$(BUILD)/external-dns: operators/external-dns.amae lib/kube.amae $(BUILD)/tc-core
 	AMAE_MEMORY=$(abspath $(BUILD))/compiler-memory.json AMAE_HISTORY=$(HISTORY) bin/tc $< -o $@
 
-$(BUILD)/acme: operators/acme.amae lib/kube.amae lib/bonds.amae $(BUILD)/tc-core
+$(BUILD)/acme: operators/acme.amae lib/kube.amae $(BUILD)/tc-core
 	AMAE_MEMORY=$(abspath $(BUILD))/compiler-memory.json AMAE_HISTORY=$(HISTORY) bin/tc $< -o $@
 
-$(BUILD)/postgres: operators/postgres.amae lib/kube.amae lib/bonds.amae $(BUILD)/tc-core
+$(BUILD)/postgres: operators/postgres.amae lib/kube.amae $(BUILD)/tc-core
 	AMAE_MEMORY=$(abspath $(BUILD))/compiler-memory.json AMAE_HISTORY=$(HISTORY) bin/tc $< -o $@
 
-$(BUILD)/helm-controller: operators/helm.amae lib/kube.amae lib/bonds.amae $(BUILD)/tc-core
+$(BUILD)/helm-controller: operators/helm.amae lib/kube.amae $(BUILD)/tc-core
 	AMAE_MEMORY=$(abspath $(BUILD))/compiler-memory.json AMAE_HISTORY=$(HISTORY) bin/tc $< -o $@
 
-$(BUILD)/amaenetes: amaenetes.amae lib/kube.amae lib/bonds.amae $(BUILD)/tc-core
+$(BUILD)/amaenetes: amaenetes.amae lib/kube.amae $(BUILD)/tc-core
 	AMAE_MEMORY=$(abspath $(BUILD))/compiler-memory.json AMAE_HISTORY=$(HISTORY) bin/tc $< -o $@
 
-$(BUILD)/parting: kube/parting.amae lib/kube.amae lib/bonds.amae $(BUILD)/tc-core
+$(BUILD)/parting: kube/parting.amae lib/kube.amae $(BUILD)/tc-core
 	AMAE_MEMORY=$(abspath $(BUILD))/compiler-memory.json AMAE_HISTORY=$(HISTORY) bin/tc $< -o $@
 
 # The same core and library sources build without any operating-system ABI.
