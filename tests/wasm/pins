@@ -1,0 +1,21 @@
+# Pinned sources of the reference hosts and their tests; KEY=VALUE, read by
+# tests/wasm/build.sh and tests/wasm/test_wasm.py. Same pins as the operating
+# system's shared/wasm/README.md (tym83/self-modifying-os at 77ae7a6).
+WASM3_REPO=https://github.com/wasm3/wasm3.git
+WASM3_COMMIT=28ecb9af6d2040e474a70f7cb7f43666740141fb
+WAMR_REPO=https://github.com/bytecodealliance/wasm-micro-runtime.git
+# Tag WAMR-2.2.0
+WAMR_COMMIT=217ba3b10c41036f0e9727aa93c2a164dba35e5c
+WABT_VERSION=1.0.36
+WABT_URL=https://github.com/WebAssembly/wabt/releases/download/1.0.36/wabt-1.0.36-ubuntu-20.04.tar.gz
+WABT_SHA256=4aa0929db06c2376cc76f6d9e920dbde2ea6f1fd55bbaed6cd65167e9e39ecd3
+# The official test suite, tag wg-2.0 of WebAssembly/spec; files are vendored
+# under tests/wasm/spec/ and checked against these hashes.
+SPEC_COMMIT=fffc6e12fa454e475455a7b58d3b5dc343980c10
+SPEC_SHA256_bulk=ab18cda421479c911bcd504deff2911ce9d44f5be9d95e3e0308fff0a6bc492a
+SPEC_SHA256_call=faa694f3141b25cb1cf25104298a535ddea8058396825f532b69d0912074d905
+SPEC_SHA256_memory_copy=059813c4cd9e79cf3a287409842b9212f6f48b4a6a5f597f22c81631e7b55d08
+SPEC_SHA256_memory_fill=b8a7dccdf72878d11497a5d13ca3c628552b690f5386ef56b0a46c5dd711ad1f
+SPEC_SHA256_memory_grow=6663ac88646054cd362b71919d11904809feb34170ae216e9440dc81e7dc2364
+# The operating system's engine set, vendored unchanged under tests/wasm/os/.
+OS_COMMIT=77ae7a6219c97d256746e4bd0b031b868132cd06
