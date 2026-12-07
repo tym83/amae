@@ -117,16 +117,32 @@ Goals, each checked by the test plan (section 12):
    modules of the operating system's `shared/wasm/` inside the kernel, runs
    Amae modules through the event interface of spec section 6, and moves
    snapshots to and from wasm3 and WAMR per spec section 7.
-6. Kernel state (partition table copy, ring counters, lineage, module memory,
+6. The relations kernel can take every role the time and graph kernels take
+   after the operating system's milestone 1A: it serves the module imports
+   `lineage_read`, `lineage_write`, `slot_stop` and `slot_start` for real
+   (lineage on disk, atomic write of a decision, boot slots, in the formats
+   of `shared/spec.md` on the operating system's branch `feat/m1a`, which
+   are the source), and it can be the target, the author and the witness of
+   a round, the relief of a silent neighbour, and the leader when the role
+   matching assigns it (goal 11).
+7. Kernel state (partition table copy, ring counters, lineage, module memory,
    interpreter stacks) never fades; a test runs N turns without events and
    compares that state byte for byte.
-7. Two processors run two worlds without shared mutable language structures;
+8. Two processors run two worlds without shared mutable language structures;
    they talk by copied letters.
-8. Everything above is reachable from Amae source; the kernel layer in C stays
+9. Everything above is reachable from Amae source; the kernel layer in C stays
    under 1,500 lines, and section 6.2 lists every function it may export.
-9. Hosted, bare and wasm programs that do not use the new features behave
+10. Hosted, bare and wasm programs that do not use the new features behave
    byte for byte as before; the seed learns every new construct first, and
    `make ddc` stays green.
+11. The relations kernel's image is reproducible: two builds of the same
+    source in different directories give byte-identical `relations.elf`, so a
+    witness in a round can compare hashes (deterministic compiler and seed
+    output, `SOURCE_DATE_EPOCH`, path mapping with `-ffile-prefix-map`, no
+    build timestamps).
+12. The kernel realises the operating system's paradigm (6.10): allocation by
+    stable matching with consent, scheduling by trust, wounds instead of kill,
+    mediation of disputes, parting through `part_reconcile`.
 
 Non-goals:
 
@@ -230,7 +246,9 @@ lists here everything it may export:
 | `kl_com3_write`, `kl_com3_read` | the one serial port the partition owns |
 | `kl_handoff(entry, args...)` | the eight typed SysV calls into the handoff code |
 | `kl_crc32c(crc, region, off, len)` | optional SSE4.2 acceleration; the Amae version in `lib/kernel/crc.amae` is the reference and both run in tests |
-| `kl_fp_*` | IEEE-754 f32/f64 operations the interpreter needs and Amae decimals do not give exactly: f32 rounding, `min`/`max` with signed zeros, `nearest`, truncation with trap flags |
+| `kl_fp_f32_round`, `kl_fp_f32_add`, `kl_fp_f32_sub`, `kl_fp_f32_mul`, `kl_fp_f32_div`, `kl_fp_f32_sqrt` | f32 arithmetic with single rounding, which Amae decimals (double) cannot give |
+| `kl_fp_nearest`, `kl_fp_min`, `kl_fp_max` | round-half-even to integral, and `min`/`max` with signed zeros and NaN propagation per WebAssembly |
+| `kl_fp_trunc_i32`, `kl_fp_trunc_u32`, `kl_fp_trunc_i64`, `kl_fp_trunc_u64` | truncation to integers with an out-of-range flag for the trap |
 
 It does not contain ring logic, the heartbeat schedule, silence detection,
 relief, the interpreter, or any decision. `tests/test_kernel_layer.py` counts
@@ -335,9 +353,11 @@ globals, written in Amae with bytes and machine words:
 - the value stack, call frames and linear memory are bytes buffers with fixed
   limits (1,024 frames, 64 KiB of operands, memory limit from the start
   event); exhaustion is a trap;
-- f32 and f64 arithmetic uses `kl_fp_*` through `use c function` where Amae
-  decimals do not give the exact IEEE result; integer instructions use machine
-  words;
+- f64 `add`, `sub`, `mul`, `div` and `sqrt` use Amae decimals, which are IEEE
+  doubles, so the relations kernel does not compute them with the same
+  compiler as the time kernel; only the operations of 6.2 named `kl_fp_*`
+  come from C, and `test_kernel_layer.py` checks that exact list; integer
+  instructions use machine words;
 - the host side implements spec sections 6 and 7: events, imports, snapshots
   in the kernel's context slots, transfer to and from wasm3 and WAMR;
 - execution is metered by instruction fuel; when fuel runs out the interpreter
@@ -357,6 +377,86 @@ make test-kernel                             # QEMU with the operating system's 
 test kernel. `make test-kernel` checks out the operating system at the commit
 pinned in `tests/limits.json`, builds the time and graph kernels there, and
 boots all three.
+
+### 6.10 How the relations kernel is built
+
+The capabilities above serve one purpose: a kernel in which everything it
+does is a relationship. The operating system's design (`docs/design.ru.md`
+6.0) fixes the paradigm; this section states how the kernel realises it with
+the bonds library (`lib/bonds.amae`) and which tests show it in the main loop
+rather than in a comment. The kernel itself lives in `tym83/self-modifying-os`
+(step 5 of the rollout); Amae provides the language, the library and this
+contract.
+
+**Souls.** Every module instance, every device and every processor is a soul.
+A processor soul (`cpu 0`, `cpu 1`) offers time slices; a device soul (the
+COM3 port, the APIC timer, each ring endpoint) offers its service; a module
+soul wants time, memory pages and the devices its imports use. The kernel's
+own duties are souls too: `heart` (the heartbeat), `courier` (the rings),
+`watcher` (silence and relief), `keeper` (lineage and boot slots) and
+`mediator`. They live in the world of processor 0, except a processor's own
+soul and the module souls placed on processor 1.
+
+**One turn.**
+
+1. Events: the round loop drains the interrupt mailbox and the rings and hands
+   each event to the soul it concerns (a letter to the module that is its
+   recipient, a timer tick to `heart`, a space notice to `courier`).
+2. Matching: modules propose to processor time slices and to memory pages;
+   processors and the page pool rank modules by `trust_relate` from their
+   history (steps finished within budget, letters answered, wounds healed).
+   `gs_match` produces a stable matching, and an allocation happens only with
+   the consent of both sides: a module that does not accept a slice is not
+   forced, and a processor that has withdrawn consent from a module does not
+   run it. The matching is recomputed each turn from the bonds, so the
+   scheduler has no separate priority table.
+3. Steps: each matched module gets `amae_step` calls on its processor until
+   its fuel for the turn is spent or it waits. The heartbeat letter and ring
+   service run between calls, never after a whole turn.
+4. Consequences: a step that finished within its budget warms trust; a step
+   that ran out of fuel without returning, or trapped, is a wound to the
+   processor soul that hosted it, recorded with `trust_wound` and its scar.
+   Trust fades per turn (`trust_forgive` heals small wounds over time), so an
+   old failure stops counting once the module behaves.
+
+**A hung module** is not killed. It is wounded each turn it does not return;
+its trust falls, it loses the matching to better-behaved modules and gets
+fewer slices, and when no processor will consent to it any more it stops
+running without a signal. If its neighbours waited on it, they see absence
+through `presence` events as the spec requires. Its memory stays allocated as
+long as a page soul still holds the bond; when that bond fades, the pages
+return to the pool through `part_reconcile`.
+
+**Disputes** over a device or a write into a shared region (two modules want
+COM3, two souls want the same context slot) go to `mediator`, which runs
+`mediate_observe` and `mediate_propose` and records the outcome as a bond, so
+the next dispute between the same parties starts from history.
+
+**Parting** is the kernel leaving for rebuilding in a round: `part_reconcile`
+takes the leaving souls and the resources they hold (`{id, accepting,
+departing}` and `{id, kind, can_move, holder, ready}`, as agreed with the
+operating system) and decides what moves to the accepting kernel and what is
+released, before the handoff code stops the partition.
+
+**What fades.** Allocations, trust, matching and disputes live in
+relationships and fade when nothing renews them, which is how the kernel
+forgets idle state. The machine part does not fade: the partition-table copy,
+ring counters and epochs, lineage, module memory and the interpreter's stacks
+are `durable` or bytes (6.6). The kernel never decides from a faded value
+alone: allocation decisions re-read the durable owner table, and a bond that
+faded below the threshold means "released", not "unknown".
+
+**Tests that show the paradigm** (in `make test-kernel`, on the real kernel):
+
+| Behaviour | Test | Pass |
+|---|---|---|
+| allocation is a stable matching | three modules with known histories, one processor's slices | the slices go to the `gs_match` result; the kernel's log shows no blocking pair; changing one trust value changes the allocation |
+| consent | a module that refuses slices; a processor that withdrew consent | neither is forced; the slice goes to the next stable partner |
+| a hang is a wound | a module looping with fuel exhausted every turn | it receives a wound each turn, its trust falls, its share of slices falls to zero within N turns, no kill; its partner gets `presence` absent |
+| forgiveness | the same module starts returning | its trust recovers over turns and it is matched again |
+| mediation | two modules write the same shared slot | `mediator` decides, the loser waits, the bond is recorded and used in the next dispute |
+| parting | the kernel is rebuilt in a round | `part_reconcile` output is what the handoff and the accepting kernel apply; nothing held is lost |
+| fading | 10,000 idle turns | relationships fade, durable state is byte-identical, no allocation decision used a faded value |
 
 ## 7. Alternatives considered
 
@@ -385,7 +485,12 @@ boots all three.
    20,000 Wasm instructions per second of the `shared/wasm` mix; on hardware
    (KVM in the pod) at least 500,000. The start event's round budget for the
    relations kernel is chosen from this measurement so that one `amae_step`
-   takes at most 1.25 s (a quarter of the 5 s absence period). Test:
+   takes at most 1.25 s (a quarter of the 5 s absence period). The
+   operating system's shell needs a reply within 16 ms per event from the
+   leader; `bench-wasm` measures the latency of one shell event through the
+   interpreter on TCG and on hardware. If it fits, the relations kernel may be
+   matched to the leader role; if not, it does not take that role, and the
+   role matching of the operating system decides, not a separate rule. Test:
    `bench-wasm`, recorded in `tests/limits.json`.
 3. **No fading of kernel state.** Byte-identical comparison after 10,000 idle
    turns. Test: `kernel durable-state`.
@@ -436,6 +541,10 @@ third partition goes back to graph-b, which remains buildable.
 | seed and DDC | build | `make bootstrap`, `make ddc` | green |
 | entry and tables (goal 1, 2) | kernel | `test-kernel join`: three kernels in QEMU, QMP snapshot of the relations kernel's page tables | rights equal the partition table; BOOT received by both neighbours |
 | invariant 2 | kernel | `tools/check-inv2.sh` on the final ELF | passes; a fixture with `wrmsr` to `IA32_APIC_BASE` fails |
+| ICR masked at run time | kernel | an Amae program computes offset 0x300 and 0x310 and writes through `region "apic"` | an error with line, region and offset before any access; QEMU's APIC trace shows no ICR write; the static checker alone would not see this address |
+| reproducible image (goal 11) | build | build `relations.elf` twice in two directories with different paths | byte-identical SHA-256 |
+| roles of milestone 1 (goal 6) | kernel | the operating system's round tests with the relations kernel as target, author, witness, relief and leader; lineage and slot imports served for real | same results as for time and graph |
+| paradigm (goal 12) | kernel | the tests of 6.10 | as listed there |
 | rings (goal 3) | kernel | the operating system's ring tests with the relations kernel as sender and receiver, including corruption, reset and full ring | identical counters to time↔graph |
 | heartbeat and relief (goal 4) | kernel | `heartbeat-under-load`; stop the graph kernel; stop the relations kernel | letters every second; relief after 5 s with third confirmation; neighbours relieve the relations kernel |
 | interpreter (goal 5) | hosted + kernel | all 35 `shared/wasm` modules in hosted Amae and in the kernel; every golden Amae module through the event interface; snapshot moves Amae↔wasm3 and Amae↔WAMR | expected results; rejections at load |
@@ -471,9 +580,12 @@ third partition goes back to graph-b, which remains buildable.
    modules, snapshot moves with wasm3 and WAMR, `bench-wasm` on hosted.
 4. `feat/kernel-platform`: the kernel layer, `--platform=kernel`, entry, two
    worlds, interrupts as events, `make test-kernel` join.
-5. `feat/relations-kernel`: rings, heartbeat, relief and the interpreter in
-   the kernel; the relations kernel replaces graph-b in the operating system's
-   rounds (a PR in `tym83/self-modifying-os`).
+5. `feat/relations-kernel` in `tym83/self-modifying-os`, whose main content
+   is the paradigm of 6.10: souls for processors, devices and modules,
+   allocation by stable matching with consent, scheduling by trust, wounds
+   instead of kill, mediation and parting, on top of rings, heartbeat,
+   relief, the roles of milestone 1 and the interpreter. The relations kernel
+   replaces graph-b in the rounds.
 
 Each PR merges after green CI; reverting one removes its features only.
 
@@ -515,3 +627,10 @@ fallback are recorded in section 17 and will be normative in its
   is not RUNNING. It fixes the other six in its milestone 1A with regression
   tests, and runs a second graph kernel in the third partition until the
   relations kernel arrives.
+- 2026-12-07, review by the operating system's session: accepted 6.2–6.5,
+  6.7–6.9 and this log. Six changes made: the paradigm of the kernel (new
+  6.10, goal 12, rollout step 5); the roles of milestone 1 with lineage and
+  slots served for real (goal 6); a reproducible image (goal 11); a run-time
+  ICR test, because the static checker cannot see a computed address; f64
+  arithmetic from Amae decimals and an exact `kl_fp_*` list; the 16 ms shell
+  budget deciding through role matching whether the kernel may lead.
