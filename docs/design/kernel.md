@@ -152,10 +152,15 @@ Non-goals:
 - A general systems-programming dialect: no raw pointers, no pointer
   arithmetic, no unchecked casts. Memory is reached through regions only.
 - Device drivers beyond what the partition grants: COM3, the local APIC
-  timer through the handoff code, the PM timer, and the block storage that
-  holds the lineage in the operating system's milestone 1A (its format and
-  device come from `shared/spec.md` on `feat/m1a`). The storage driver is
-  written in Amae over granted regions or ports (6.4).
+  timer through the handoff code, the PM timer, and the disk that holds the
+  lineage and boot slots in the operating system's milestone 1A: a separate
+  virtio-blk device (virtio 1.0, modern PCI transport) with a raw layout in
+  `shared/spec.md`, no file system. The driver is written in Amae
+  (`lib/kernel/virtio-blk.amae`): PCI configuration through the granted port
+  range, the device's capability structures and queues through granted
+  regions, buffers in the identity-mapped heap region. Which kernel owns the
+  disk is decided by the operating system in its spec; the driver works in
+  either case.
 - A fast WebAssembly engine. The interpreter must meet the time budget of
   section 8, not compete with wasm3.
 - Changes to the spec's formats made by this design. Where the kernels and the
