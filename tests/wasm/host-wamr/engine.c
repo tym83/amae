@@ -50,6 +50,10 @@ int engine_open(const uint8_t *bytes, uint32_t length, uint32_t memory_pages,
 {
     if (!initialised) {
         if (!wasm_runtime_init()) { snprintf(error, error_size, "cannot initialise WAMR"); return -1; }
+        /* WAMR logs to stdout, which carries what souls say. Its warning
+         * when the limit exceeds a module's declared maximum is harmless:
+         * the smaller of the two applies. */
+        wasm_runtime_set_log_level(WASM_LOG_LEVEL_ERROR);
         if (link_amae && !wasm_runtime_register_natives("amae", imports, sizeof imports / sizeof imports[0])) {
             snprintf(error, error_size, "cannot register the amae imports");
             return -1;

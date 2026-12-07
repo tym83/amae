@@ -523,7 +523,9 @@ static void drain_letters(void)
     debt.out_count = 0;
 }
 
-/* The next event from the host's own queues, or 0 when none can come. */
+/* The next event from the host's own queues, or 0 when none can come.
+ * Answers, letters and space come before due timers, so that a module
+ * that re-arms a short timer cannot starve its letters. */
 static int next_event(struct event *e)
 {
     struct so_module_debt *s = &debt;
@@ -535,14 +537,6 @@ static int next_event(struct event *e)
         int32_t status = -(int32_t)SO_AMAE_ENOSYS;
         put(e, &answer, sizeof answer);
         put(e, &status, 4);
-        return 1;
-    }
-    unsigned earliest = QUEUE;
-    for (unsigned i = 0; i < s->timer_count; i++)
-        if (earliest == QUEUE || s->timers[i] < s->timers[earliest]) earliest = i;
-    if (earliest != QUEUE && s->timers[earliest] <= now) {
-        header(e, SO_EVENT_TIMER, now);
-        put(e, &s->timers[earliest], 8);
         return 1;
     }
     if (s->in_count) {
@@ -558,6 +552,14 @@ static int next_event(struct event *e)
     if (s->blocked && s->out_count < QUEUE) {
         header(e, SO_EVENT_SPACE, now);
         put(e, &s->blocked_peer, 4);
+        return 1;
+    }
+    unsigned earliest = QUEUE;
+    for (unsigned i = 0; i < s->timer_count; i++)
+        if (earliest == QUEUE || s->timers[i] < s->timers[earliest]) earliest = i;
+    if (earliest != QUEUE && s->timers[earliest] <= now) {
+        header(e, SO_EVENT_TIMER, now);
+        put(e, &s->timers[earliest], 8);
         return 1;
     }
     if (s->more) {
@@ -951,6 +953,8 @@ int main(int argc, char **argv)
     config.engine_id = engine_name();
     if (argc == 2 && !strcmp(argv[1], "--version")) {
         printf("amae-host-%s %s\n", engine_name(), engine_revision());
+        printf("engine stack %u bytes, default memory limit %u pages, interface %u\n",
+               STACK_BYTES, TRANSPORT_PAGES, (unsigned)SO_AMAE_INTERFACE_VERSION);
         return 0;
     }
     if (argc > 1 && (!strcmp(argv[1], "--func") || !strcmp(argv[1], "--stack-size"))) return func_mode(argc, argv);

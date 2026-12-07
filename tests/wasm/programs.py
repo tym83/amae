@@ -127,9 +127,9 @@ def golden_module(case):
 def program_args(case):
     """Arguments and environment as tests/golden.sh gives them on hosted.
 
-    The start event's arguments begin with the program's name, argv[0], as
-    on hosted and in the bare platform's boot command line."""
-    args = ['prog', '--feelings']
+    The start event carries the arguments after the program's name; the
+    runtime supplies argv[0] itself."""
+    args = ['--feelings']
     if (case / 'patience').exists():
         args.append('--patience=' + (case / 'patience').read_text().strip())
     env = []
