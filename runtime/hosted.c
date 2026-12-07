@@ -1,7 +1,6 @@
 #include "platform.h"
 #include "lib/state.h"
 #include <errno.h>
-#include <setjmp.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -86,12 +85,14 @@ static char *temp_path(const char *what) {
 }
 
 int t_ask(World *w, Soul *s, int slot, Value command, int telling, Value input) {
+    if (w->poisoned) return 0;
     needs_word(w, "ask", command);
+    if (w->poisoned) return 0;
     char *in = NULL, *err = temp_path("err");
-    if (!err) t_fail(w, "the world has no room to answer: %s", strerror(errno));
+    if (!err) { t_fail(w, "the world has no room to answer: %s", strerror(errno)); return 0; }
     if (telling) {
         in = temp_path("in");
-        if (!in) t_fail(w, "the world has no room to listen: %s", strerror(errno));
+        if (!in) { unlink(err); free(err); t_fail(w, "the world has no room to listen: %s", strerror(errno)); return 0; }
         FILE *f = fopen(in, "w");
         Value t = show(input);
         if (f) { fwrite(t.s, 1, (size_t)t.n, f); fclose(f); }
@@ -102,7 +103,7 @@ int t_ask(World *w, Soul *s, int slot, Value command, int telling, Value input) 
     snprintf(full, n, "{ %s\n} <%s 2>%s", cmd, in ? in : "/dev/null", err);
     fflush(stdout);
     FILE *p = popen(full, "r");
-    if (!p) { unlink(err); free(err); if (in) { unlink(in); free(in); } t_fail(w, "the world cannot be asked: %s", strerror(errno)); }
+    if (!p) { unlink(err); free(err); if (in) { unlink(in); free(in); } t_fail(w, "the world cannot be asked: %s", strerror(errno)); return 0; }
     Text out = {0};
     char buf[65536];
     size_t got;
@@ -119,6 +120,7 @@ int t_ask(World *w, Soul *s, int slot, Value command, int telling, Value input) 
         while (k && (said[k - 1] == '\n' || said[k - 1] == '\r')) said[--k] = 0;
         int code = WIFEXITED(status) ? WEXITSTATUS(status) : -1;
         t_fail(w, "the world said no to %s (%d): %s", cmd, code, said);
+        return 0;
     }
     unlink(err); free(err);
     Value v = text_value(&out);
@@ -129,12 +131,14 @@ int t_ask(World *w, Soul *s, int slot, Value command, int telling, Value input) 
 }
 
 int t_listen(World *w, Soul *s, Value command) {
+    if (w->poisoned) return 0;
     needs_word(w, "listen", command);
+    if (w->poisoned) return 0;
     int fds[2];
-    if (pipe(fds) < 0) t_fail(w, "the world cannot be listened to: %s", strerror(errno));
+    if (pipe(fds) < 0) { t_fail(w, "the world cannot be listened to: %s", strerror(errno)); return 0; }
     fflush(stdout);
     pid_t pid = fork();
-    if (pid < 0) t_fail(w, "the world cannot be listened to: %s", strerror(errno));
+    if (pid < 0) { close(fds[0]); close(fds[1]); t_fail(w, "the world cannot be listened to: %s", strerror(errno)); return 0; }
     if (pid == 0) {
         setpgid(0, 0);      /* the command and everything it starts, ended together */
         close(fds[0]);
@@ -154,9 +158,11 @@ int t_listen(World *w, Soul *s, Value command) {
 }
 
 int t_read(World *w, Soul *s, int slot, Value file) {
+    if (w->poisoned) return 0;
     needs_word(w, "read", file);
+    if (w->poisoned) return 0;
     FILE *f = fopen(cs(file), "rb");
-    if (!f) t_fail(w, "there is no reading %s: %s", cs(file), strerror(errno));
+    if (!f) { t_fail(w, "there is no reading %s: %s", cs(file), strerror(errno)); return 0; }
     Text t = {0};
     char buf[65536];
     size_t got;
@@ -168,9 +174,11 @@ int t_read(World *w, Soul *s, int slot, Value file) {
 }
 
 int t_write(World *w, Soul *s, Value v, Value file, int append) {
+    if (w->poisoned) return 0;
     needs_word(w, append ? "append" : "write", file);
+    if (w->poisoned) return 0;
     FILE *f = fopen(cs(file), append ? "ab" : "wb");
-    if (!f) t_fail(w, "there is no writing %s: %s", cs(file), strerror(errno));
+    if (!f) { t_fail(w, "there is no writing %s: %s", cs(file), strerror(errno)); return 0; }
     Value t = show(v);
     fwrite(t.s, 1, (size_t)t.n, f);
     fclose(f);

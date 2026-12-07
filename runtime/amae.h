@@ -94,7 +94,7 @@ int amae_main(const Program *program, int argc, char **argv);
 
 /* What compiled code calls. */
 int t_pc(const Soul *s);
-_Noreturn void t_fail(World *w, const char *fmt, ...);
+void t_fail(World *w, const char *fmt, ...);   /* poisons the world and returns */
 Value t_int(int64_t i);
 Value t_str(const char *s, int64_t n);
 Value t_cstr(const char *s);

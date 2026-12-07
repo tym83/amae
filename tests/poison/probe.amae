@@ -1,0 +1,21 @@
+written by "poison tests"
+soul ana is anxious
+    meet bob
+    hear bob into x
+    say x
+end
+soul bob
+    meet ana
+    let i = 0
+    while i < 12
+        i = i + 1
+    end
+    tell ana "late"
+end
+soul cleo
+    let j = 0
+    while j < 20
+        j = j + 1
+    end
+    say j
+end

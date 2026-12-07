@@ -12,7 +12,7 @@ class FreestandingCore(unittest.TestCase):
     def test_symbols(self):
         with tempfile.TemporaryDirectory() as tmp:
             objects = []
-            for source in sorted((ROOT / 'runtime/core').glob('*.c')) + sorted((ROOT / 'runtime/lib').glob('*.c')) + [ROOT / 'runtime/lib/jmp.S']:
+            for source in sorted((ROOT / 'runtime/core').glob('*.c')) + sorted((ROOT / 'runtime/lib').glob('*.c')):
                 obj = Path(tmp) / (source.stem + '.o')
                 subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-O2',
                                 '-ffreestanding', '-fno-builtin', '-fno-stack-protector',
@@ -35,12 +35,6 @@ class FreestandingCore(unittest.TestCase):
                 for header in re.findall(r'#include\s*[<"]([^>"]+)', source.read_text()):
                     self.assertTrue(header in ('stdint.h', 'stddef.h', 'stdarg.h', '../platform.h')
                                     or header.startswith('../lib/'), header)
-
-    def test_unity_assembly_matches(self):
-        import sys
-        sys.path.insert(0, str(ROOT / 'tools'))
-        import gen_jmp
-        self.assertEqual((ROOT / 'runtime/lib/jmp-inline.h').read_text(), gen_jmp.render())
 
     def test_complete_bare_image_symbols(self):
         subprocess.run(['nice', 'make', '-j4', 'all', 'build/bare/libamae.a',

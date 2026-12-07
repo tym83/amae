@@ -33,6 +33,13 @@ void *oom(void *p) {
     return p;
 }
 
+/* Errors poison the world instead of unwinding the stack (ADR-5): t_fail
+ * keeps the first error and returns, every entry point does nothing once the
+ * world is poisoned, and the soul's attempt handles the error after its step
+ * function returns. NEUTRAL is what a poisoned call gives back. */
+#define POISONED(w) ((w) && (w)->poisoned)
+static const Value NEUTRAL = {0};
+
 void *scratch(size_t n) {
     n = (n + 15) & ~(size_t)15;
     if (!arena || arena->used + n > arena->size) {
@@ -388,13 +395,14 @@ static const Ins *current(World *w, Soul *s) {
     return s->pc < u->nins ? &u->ins[s->pc] : NULL;
 }
 
-_Noreturn void t_fail(World *w, const char *fmt, ...) {
+void t_fail(World *w, const char *fmt, ...) {
+    if (POISONED(w) || !w) return;
     va_list ap; va_start(ap, fmt);
     int n = amae_vsnprintf(NULL, 0, fmt, ap); va_end(ap);
     pf_free(w->error);
     w->error = oom(pf_alloc((size_t)n + 1));
     va_start(ap, fmt); amae_vsnprintf(w->error, (size_t)n + 1, fmt, ap); va_end(ap);
-    amae_longjmp(*w->trap, 1);
+    w->poisoned = 1;
 }
 
 static Slot *new_mem(const Unit *u) {
@@ -596,8 +604,9 @@ void store(Slot *slot, Value v, int64_t now) {
 }
 
 Value t_var(World *w, Soul *s, int slot) {
+    if (POISONED(w)) return NEUTRAL;
     Slot *m = &s->mem[slot];
-    if (!m->set) t_fail(w, "%s does not remember any %s", s->name, unit_of(w, s)->slots[slot]);
+    if (!m->set) { t_fail(w, "%s does not remember any %s", s->name, unit_of(w, s)->slots[slot]); return NEUTRAL; }
     int64_t periods = (s->step - m->touched) / FADE;
     if (periods) {
         Value faded = fade(m->v, periods);
@@ -615,6 +624,7 @@ Value t_var(World *w, Soul *s, int slot) {
             Value tail = t_str(s->last_heard.s + offset(s->last_heard, have - missing),
                                s->last_heard.n - offset(s->last_heard, have - missing));
             faded = t_bin(w, B_ADD, faded, tail);
+            if (POISONED(w)) return NEUTRAL;
         }
         store(m, faded, s->step);
     } else {
@@ -635,9 +645,10 @@ int t_truthy(Value v) {
 }
 
 Value t_neg(World *w, Value v) {
+    if (POISONED(w)) return NEUTRAL;
     if (v.tag == T_DEC) return t_dec(-v.d);
-    if (v.tag != T_INT) t_fail(w, "only numbers can be negated");
-    if (v.i == INT64_MIN) t_fail(w, "the number grew too large to hold");
+    if (v.tag != T_INT) { t_fail(w, "only numbers can be negated"); return NEUTRAL; }
+    if (v.i == INT64_MIN) { t_fail(w, "the number grew too large to hold"); return NEUTRAL; }
     return t_int(-v.i);
 }
 
@@ -665,6 +676,7 @@ static Value concat(Value a, Value b) {
 }
 
 Value t_bin(World *w, int op, Value a, Value b) {
+    if (POISONED(w)) return NEUTRAL;
     if (op == B_ADD && (a.tag == T_STR || b.tag == T_STR)) {
         Value x = show(a), y = show(b);
         char *p = scratch((size_t)(x.n + y.n) + 1);
@@ -677,11 +689,15 @@ Value t_bin(World *w, int op, Value a, Value b) {
     if (op == B_NE) return t_int(!same(a, b));
     if (op == B_ADD && a.tag == T_LIST && b.tag == T_LIST) return concat(a, b);
     int both_numbers = numeric(a) && numeric(b);
-    if (a.tag != b.tag && !both_numbers)
+    if (a.tag != b.tag && !both_numbers) {
         t_fail(w, "cannot compare or combine '%s' and '%s'", cs(a), cs(b));
+        return NEUTRAL;
+    }
     if (op >= B_LT) {
-        if (a.tag == T_LIST || a.tag == T_MAP)
+        if (a.tag == T_LIST || a.tag == T_MAP) {
             t_fail(w, "cannot compare or combine '%s' and '%s'", cs(a), cs(b));
+            return NEUTRAL;
+        }
         int c = compare(a, b);
         switch (op) {
         case B_LT: return t_int(c < 0);
@@ -691,7 +707,7 @@ Value t_bin(World *w, int op, Value a, Value b) {
         }
     }
     static const char *ops[] = {"+", "-", "*", "/", "%"};
-    if (!both_numbers) t_fail(w, "'%s' works only on numbers", ops[op]);
+    if (!both_numbers) { t_fail(w, "'%s' works only on numbers", ops[op]); return NEUTRAL; }
     if (a.tag == T_DEC || b.tag == T_DEC) {
         double x = as_double(a), y = as_double(b);
         switch (op) {
@@ -699,7 +715,7 @@ Value t_bin(World *w, int op, Value a, Value b) {
         case B_SUB: return t_dec(x - y);
         case B_MUL: return t_dec(x * y);
         }
-        if (y == 0) t_fail(w, "a number cannot be divided by nothing");
+        if (y == 0) { t_fail(w, "a number cannot be divided by nothing"); return NEUTRAL; }
         if (op == B_DIV) return t_dec(x / y);
         double m = amae_fmod(x, y);
         if (m != 0 && ((m < 0) != (y < 0))) m += y;
@@ -708,18 +724,18 @@ Value t_bin(World *w, int op, Value a, Value b) {
     int64_t r;
     switch (op) {
     case B_ADD:
-        if (__builtin_add_overflow(a.i, b.i, &r)) t_fail(w, "the number grew too large to hold");
+        if (__builtin_add_overflow(a.i, b.i, &r)) { t_fail(w, "the number grew too large to hold"); return NEUTRAL; }
         return t_int(r);
     case B_SUB:
-        if (__builtin_sub_overflow(a.i, b.i, &r)) t_fail(w, "the number grew too large to hold");
+        if (__builtin_sub_overflow(a.i, b.i, &r)) { t_fail(w, "the number grew too large to hold"); return NEUTRAL; }
         return t_int(r);
     case B_MUL:
-        if (__builtin_mul_overflow(a.i, b.i, &r)) t_fail(w, "the number grew too large to hold");
+        if (__builtin_mul_overflow(a.i, b.i, &r)) { t_fail(w, "the number grew too large to hold"); return NEUTRAL; }
         return t_int(r);
     }
-    if (b.i == 0) t_fail(w, "a number cannot be divided by nothing");
+    if (b.i == 0) { t_fail(w, "a number cannot be divided by nothing"); return NEUTRAL; }
     if (a.i == INT64_MIN && b.i == -1) {
-        if (op == B_DIV) t_fail(w, "the number grew too large to hold");
+        if (op == B_DIV) { t_fail(w, "the number grew too large to hold"); return NEUTRAL; }
         return t_int(0);
     }
     int64_t q = a.i / b.i, m = a.i % b.i;
@@ -727,32 +743,41 @@ Value t_bin(World *w, int op, Value a, Value b) {
     return t_int(op == B_DIV ? q : m);
 }
 
-Value t_me(World *w, Soul *s) { (void)w; return name_of(s); }
-Value t_runs(World *w) { return t_int(w->runs); }
+Value t_me(World *w, Soul *s) { if (POISONED(w)) return NEUTRAL; return name_of(s); }
+Value t_runs(World *w) { if (POISONED(w)) return NEUTRAL; return t_int(w->runs); }
 
+/* NULL, with the world poisoned, when there is no such soul to turn to. */
 static Soul *resolve(World *w, Soul *s, Value who) {
-    if (who.tag != T_STR) t_fail(w, "%s looks for a soul named %s, but names are words", s->name, cs(who));
+    if (POISONED(w)) return NULL;
+    if (who.tag != T_STR) { t_fail(w, "%s looks for a soul named %s, but names are words", s->name, cs(who)); return NULL; }
     Soul *b = find(w, who);
-    if (!b) t_fail(w, "%s looks for %s, but there is no such soul", s->name, cs(who));
-    if (b == s) t_fail(w, "%s cannot do this with themself", s->name);
+    if (!b) { t_fail(w, "%s looks for %s, but there is no such soul", s->name, cs(who)); return NULL; }
+    if (b == s) { t_fail(w, "%s cannot do this with themself", s->name); return NULL; }
     return b;
 }
 
 static Value target(World *w, Soul *s, const Ins *ins) {
+    if (POISONED(w)) return NEUTRAL;
     Value who = ins->target(w, s);
-    if (who.tag != T_STR) t_fail(w, "%s looks for a soul named %s, but names are words", s->name, cs(who));
+    if (POISONED(w)) return NEUTRAL;
+    if (who.tag != T_STR) { t_fail(w, "%s looks for a soul named %s, but names are words", s->name, cs(who)); return NEUTRAL; }
     return who;
 }
 
+/* NULL, with the world poisoned, when the two have never met or one left. */
 static Rel *known(World *w, Soul *s, Soul *b) {
+    if (POISONED(w)) return NULL;
     Rel *r = rel(w, s, b);
-    if (!r->met) t_fail(w, "%s has never met %s", s->name, b->name);
-    if (r->left) t_fail(w, "%s left %s; there is nothing more to do", s->name, b->name);
+    if (!r->met) { t_fail(w, "%s has never met %s", s->name, b->name); return NULL; }
+    if (r->left) { t_fail(w, "%s left %s; there is nothing more to do", s->name, b->name); return NULL; }
     return r;
 }
 
 Value t_rel(World *w, Soul *s, int what, Value who) {
-    Rel *r = rel(w, s, resolve(w, s, who));
+    if (POISONED(w)) return NEUTRAL;
+    Soul *b = resolve(w, s, who);
+    if (POISONED(w)) return NEUTRAL;
+    Rel *r = rel(w, s, b);
     switch (what) {
     case R_TRUST: return t_int(r->trust);
     case R_INTIMACY: return t_int(r->intimacy);
@@ -762,31 +787,44 @@ Value t_rel(World *w, Soul *s, int what, Value who) {
 }
 
 Value t_afraid(World *w, Soul *s, Value who) {
+    if (POISONED(w)) return NEUTRAL;
     Soul *b = resolve(w, s, who);
+    if (POISONED(w)) return NEUTRAL;
     int64_t *f = fear_of(s, b->id);
     return t_int(f && *f > 0);
 }
 
 Value t_bond(World *w, Soul *s, Value who) {
-    return t_cstr(bond_name(rel(w, s, resolve(w, s, who))));
+    if (POISONED(w)) return NEUTRAL;
+    Soul *b = resolve(w, s, who);
+    if (POISONED(w)) return NEUTRAL;
+    return t_cstr(bond_name(rel(w, s, b)));
 }
 
 Value t_scars(World *w, Soul *s, Value who) {
-    return t_int((int64_t)rel(w, s, resolve(w, s, who))->scars.n);
+    if (POISONED(w)) return NEUTRAL;
+    Soul *b = resolve(w, s, who);
+    if (POISONED(w)) return NEUTRAL;
+    return t_int((int64_t)rel(w, s, b)->scars.n);
 }
 
 Value t_scar(World *w, Soul *s, Value idx, Value who) {
+    if (POISONED(w)) return NEUTRAL;
     Soul *b = resolve(w, s, who);
+    if (POISONED(w)) return NEUTRAL;
     List *scars = &rel(w, s, b)->scars;
-    if (idx.tag != T_INT || idx.i < 1 || idx.i > (int64_t)scars->n)
+    if (idx.tag != T_INT || idx.i < 1 || idx.i > (int64_t)scars->n) {
         t_fail(w, "%s has no scar number %s from %s", s->name, cs(idx), b->name);
+        return NEUTRAL;
+    }
     return scars->v[idx.i - 1];
 }
 
 Value t_note_get(World *w, Soul *s, Value key) {
+    if (POISONED(w)) return NEUTRAL;
     Value k = show(key);
     int i = table_get(&s->notes, k.s, k.n);
-    if (i < 0) t_fail(w, "%s never wrote down %s", s->name, cs(k));
+    if (i < 0) { t_fail(w, "%s never wrote down %s", s->name, cs(k)); return NEUTRAL; }
     return s->notev[i];
 }
 
@@ -817,18 +855,23 @@ static int64_t count_words(Value text) {
 }
 
 void needs_word(World *w, const char *what, Value text) {
-    if (text.tag != T_STR) t_fail(w, "'%s' needs a word, not %s", what, cs(text));
+    if (POISONED(w)) return;
+    if (text.tag != T_STR) { t_fail(w, "'%s' needs a word, not %s", what, cs(text)); return; }
 }
 
 Value t_word(World *w, Value idx, Value text) {
+    if (POISONED(w)) return NEUTRAL;
     needs_word(w, "word", text);
+    if (POISONED(w)) return NEUTRAL;
     int64_t b, n;
     if (idx.tag == T_INT && idx.i >= 1 && nth_word(text, idx.i, &b, &n)) return t_str(text.s + b, n);
     return t_str("", 0);
 }
 
 Value t_words(World *w, Value text) {
+    if (POISONED(w)) return NEUTRAL;
     needs_word(w, "words", text);
+    if (POISONED(w)) return NEUTRAL;
     return t_int(count_words(text));
 }
 
@@ -838,12 +881,14 @@ static int key_at(Obj *o, Value key) {
 }
 
 Value t_place(World *w, Value x, Value text) {
+    if (POISONED(w)) return NEUTRAL;
     if (text.tag == T_LIST) {
         for (size_t i = 0; i < text.o->n; i++) if (same(text.o->v[i], x)) return t_int((int64_t)i + 1);
         return t_int(0);
     }
     if (text.tag == T_MAP) return t_int(key_at(text.o, x) + 1);
     needs_word(w, "place", text);
+    if (POISONED(w)) return NEUTRAL;
     Value want = show(x);
     int64_t b, n;
     for (int64_t k = 1; nth_word(text, k, &b, &n); k++)
@@ -852,14 +897,16 @@ Value t_place(World *w, Value x, Value text) {
 }
 
 Value t_number(World *w, Value text) {
+    if (POISONED(w)) return NEUTRAL;
     needs_word(w, "number", text);
+    if (POISONED(w)) return NEUTRAL;
     int64_t i = 0, j = text.n;
     while (i < j && space(text.s[i])) i++;
     while (j > i && space(text.s[j - 1])) j--;
     int neg = 0;
     int64_t k = i;
     if (k < j && (text.s[k] == '+' || text.s[k] == '-')) { neg = text.s[k] == '-'; k++; }
-    if (k >= j) t_fail(w, "'%s' is not a number", cs(text));
+    if (k >= j) { t_fail(w, "'%s' is not a number", cs(text)); return NEUTRAL; }
     int64_t dot = -1;
     for (int64_t q = k; q < j; q++) if (text.s[q] == '.' || text.s[q] == 'e' || text.s[q] == 'E') dot = q;
     if (dot >= 0) {
@@ -869,7 +916,7 @@ Value t_number(World *w, Value text) {
         buf[len] = 0;
         char *end;
         double d = amae_strtod(buf, &end);
-        if (*end || !(text.s[k] >= '0' && text.s[k] <= '9')) t_fail(w, "'%s' is not a number", cs(text));
+        if (*end || !(text.s[k] >= '0' && text.s[k] <= '9')) { t_fail(w, "'%s' is not a number", cs(text)); return NEUTRAL; }
         return t_dec(d);
     }
     int64_t r = 0;
@@ -880,23 +927,29 @@ Value t_number(World *w, Value text) {
             prev_digit = 0;
             continue;
         }
-        if (c < '0' || c > '9') t_fail(w, "'%s' is not a number", cs(text));
-        if (__builtin_mul_overflow(r, 10, &r) || __builtin_add_overflow(r, c - '0', &r))
+        if (c < '0' || c > '9') { t_fail(w, "'%s' is not a number", cs(text)); return NEUTRAL; }
+        if (__builtin_mul_overflow(r, 10, &r) || __builtin_add_overflow(r, c - '0', &r)) {
             t_fail(w, "the number grew too large to hold");
+            return NEUTRAL;
+        }
         prev_digit = 1;
     }
     return t_int(neg ? -r : r);
 }
 
 Value t_length(World *w, Value text) {
+    if (POISONED(w)) return NEUTRAL;
     if (text.tag == T_LIST || text.tag == T_MAP) return t_int((int64_t)text.o->n);
-    if (text.tag != T_STR) t_fail(w, "only words, lists and maps have a length");
+    if (text.tag != T_STR) { t_fail(w, "only words, lists and maps have a length"); return NEUTRAL; }
     return t_int(chars(text));
 }
 
 Value t_part(World *w, Value a, Value b, Value text) {
-    if (a.tag != T_INT || b.tag != T_INT || text.tag != T_STR)
+    if (POISONED(w)) return NEUTRAL;
+    if (a.tag != T_INT || b.tag != T_INT || text.tag != T_STR) {
         t_fail(w, "part takes two numbers and a word");
+        return NEUTRAL;
+    }
     int64_t from = (a.i > 1 ? a.i : 1) - 1, to = b.i > 0 ? b.i : 0;
     int64_t len = chars(text);
     if (to > len) to = len;
@@ -908,7 +961,7 @@ Value t_part(World *w, Value a, Value b, Value text) {
 /* ------------------------------------------------------- lists and maps */
 
 Value t_list_new(World *w) {
-    (void)w;
+    if (POISONED(w)) return NEUTRAL;
     Value v = {0};
     v.tag = T_LIST;
     v.o = new_obj(T_LIST, 1);
@@ -916,13 +969,13 @@ Value t_list_new(World *w) {
 }
 
 void t_list_push(World *w, Value list, Value v) {
-    (void)w;
+    if (POISONED(w)) return;
     grow(list.o);
     list.o->v[list.o->n++] = keep(v);
 }
 
 Value t_map_new(World *w) {
-    (void)w;
+    if (POISONED(w)) return NEUTRAL;
     Value v = {0};
     v.tag = T_MAP;
     v.o = new_obj(T_MAP, 1);
@@ -930,7 +983,7 @@ Value t_map_new(World *w) {
 }
 
 void t_map_put(World *w, Value map, Value key, Value v) {
-    (void)w;
+    if (POISONED(w)) return;
     Obj *o = map.o;
     Value k = show(key);
     int i = table_get(&o->index, k.s, k.n);
@@ -945,39 +998,50 @@ void t_map_put(World *w, Value map, Value key, Value v) {
     o->n++;
 }
 
+/* NULL, with the world poisoned, when there is no such item. */
 static Value *item(World *w, Value x, Value i) {
+    if (POISONED(w)) return NULL;
     if (x.tag == T_LIST) {
-        if (i.tag != T_INT || i.i < 1 || i.i > (int64_t)x.o->n)
+        if (i.tag != T_INT || i.i < 1 || i.i > (int64_t)x.o->n) {
             t_fail(w, "there is no item %s in a list of %zu", cs(i), x.o->n);
+            return NULL;
+        }
         return &x.o->v[i.i - 1];
     }
     if (x.tag == T_MAP) {
         int k = key_at(x.o, i);
-        if (k < 0) t_fail(w, "there is nothing under %s", cs(i));
+        if (k < 0) { t_fail(w, "there is nothing under %s", cs(i)); return NULL; }
         return &x.o->v[k];
     }
     t_fail(w, "only lists and maps have items, not %s", cs(x));
+    return NULL;
 }
 
 Value t_index(World *w, Value x, Value i) {
+    if (POISONED(w)) return NEUTRAL;
     if (x.tag == T_STR) {
-        if (i.tag != T_INT || i.i < 1 || i.i > chars(x))
+        if (i.tag != T_INT || i.i < 1 || i.i > chars(x)) {
             t_fail(w, "there is no letter %s in a word of %lld", cs(i), (long long)chars(x));
+            return NEUTRAL;
+        }
         int64_t a = offset(x, i.i - 1), b = offset(x, i.i);
         return t_str(x.s + a, b - a);
     }
-    return *item(w, x, i);
+    Value *it = item(w, x, i);
+    if (POISONED(w)) return NEUTRAL;
+    return *it;
 }
 
 Value t_keys(World *w, Value m) {
-    if (m.tag != T_MAP) t_fail(w, "only maps have keys, not %s", cs(m));
+    if (POISONED(w)) return NEUTRAL;
+    if (m.tag != T_MAP) { t_fail(w, "only maps have keys, not %s", cs(m)); return NEUTRAL; }
     Value l = t_list_new(w);
     for (size_t i = 0; i < m.o->n; i++) t_list_push(w, l, t_str(m.o->keys[i], m.o->klen[i]));
     return l;
 }
 
 Value t_json(World *w, Value v) {
-    (void)w;
+    if (POISONED(w)) return NEUTRAL;
     Text t = {0};
     json_text(&t, v, 1);
     return text_value(&t);
@@ -985,13 +1049,18 @@ Value t_json(World *w, Value v) {
 
 
 
-_Noreturn static void not_json(Reader *r) {
+/* Poisons the world; the reader's callers return at once. */
+static void not_json(Reader *r) {
     t_fail(r->w, "this is not json: %s", cs(r->text));
+    return;
 }
 
 static void skip_space(Reader *r) { while (r->i < r->n && space(r->s[r->i])) r->i++; }
 
 static Value read_json(Reader *r, int depth);
+
+/* A string the reader gives up on is let go. */
+static Value dropped(Text *t) { pf_free(t->p); return NEUTRAL; }
 
 static Value read_json_string(Reader *r) {
     Text t = {0};
@@ -999,7 +1068,7 @@ static Value read_json_string(Reader *r) {
     while (r->i < r->n && r->s[r->i] != '"') {
         char c = r->s[r->i++];
         if (c != '\\') { text_add(&t, &c, 1); continue; }
-        if (r->i >= r->n) not_json(r);
+        if (r->i >= r->n) { not_json(r); return dropped(&t); }
         char e = r->s[r->i++];
         switch (e) {
         case 'n': text_c(&t, "\n"); break;
@@ -1008,7 +1077,7 @@ static Value read_json_string(Reader *r) {
         case 'b': text_c(&t, "\b"); break;
         case 'f': text_c(&t, "\f"); break;
         case 'u': {
-            if (r->i + 4 > r->n) not_json(r);
+            if (r->i + 4 > r->n) { not_json(r); return dropped(&t); }
             char hex[5] = {0};
             amae_memcpy(hex, r->s + r->i, 4);
             r->i += 4;
@@ -1036,15 +1105,16 @@ static Value read_json_string(Reader *r) {
         default: text_add(&t, &e, 1);
         }
     }
-    if (r->i >= r->n) not_json(r);
+    if (r->i >= r->n) { not_json(r); return dropped(&t); }
     r->i++;
     return text_value(&t);
 }
 
 static Value read_json(Reader *r, int depth) {
-    if (depth > 1000) not_json(r);
+    if (POISONED(r->w)) return NEUTRAL;
+    if (depth > 1000) { not_json(r); return NEUTRAL; }
     skip_space(r);
-    if (r->i >= r->n) not_json(r);
+    if (r->i >= r->n) { not_json(r); return NEUTRAL; }
     char c = r->s[r->i];
     if (c == '{') {
         Value m = t_map_new(r->w);
@@ -1053,17 +1123,20 @@ static Value read_json(Reader *r, int depth) {
         if (r->i < r->n && r->s[r->i] == '}') { r->i++; return m; }
         for (;;) {
             skip_space(r);
-            if (r->i >= r->n || r->s[r->i] != '"') not_json(r);
+            if (r->i >= r->n || r->s[r->i] != '"') { not_json(r); return NEUTRAL; }
             Value k = read_json_string(r);
+            if (POISONED(r->w)) return NEUTRAL;
             skip_space(r);
-            if (r->i >= r->n || r->s[r->i] != ':') not_json(r);
+            if (r->i >= r->n || r->s[r->i] != ':') { not_json(r); return NEUTRAL; }
             r->i++;
             Value v = read_json(r, depth + 1);
+            if (POISONED(r->w)) return NEUTRAL;
             t_map_put(r->w, m, k, v);
             skip_space(r);
             if (r->i < r->n && r->s[r->i] == ',') { r->i++; continue; }
             if (r->i < r->n && r->s[r->i] == '}') { r->i++; return m; }
             not_json(r);
+            return NEUTRAL;
         }
     }
     if (c == '[') {
@@ -1072,11 +1145,14 @@ static Value read_json(Reader *r, int depth) {
         skip_space(r);
         if (r->i < r->n && r->s[r->i] == ']') { r->i++; return l; }
         for (;;) {
-            t_list_push(r->w, l, read_json(r, depth + 1));
+            Value v = read_json(r, depth + 1);
+            if (POISONED(r->w)) return NEUTRAL;
+            t_list_push(r->w, l, v);
             skip_space(r);
             if (r->i < r->n && r->s[r->i] == ',') { r->i++; continue; }
             if (r->i < r->n && r->s[r->i] == ']') { r->i++; return l; }
             not_json(r);
+            return NEUTRAL;
         }
     }
     if (c == '"') return read_json_string(r);
@@ -1090,7 +1166,7 @@ static Value read_json(Reader *r, int depth) {
         if (amae_strchr(".eE", r->s[r->i])) decimal = 1;
         r->i++;
     }
-    if (r->i == b) not_json(r);
+    if (r->i == b) { not_json(r); return NEUTRAL; }
     char buf[64];
     int64_t len = r->i - b < 63 ? r->i - b : 63;
     amae_memcpy(buf, r->s + b, (size_t)len);
@@ -1102,22 +1178,26 @@ static Value read_json(Reader *r, int depth) {
         if (!*end && amae_num_range == 0) return t_int(v);
     }
     double d = amae_strtod(buf, &end);
-    if (*end) not_json(r);
+    if (*end) { not_json(r); return NEUTRAL; }
     return t_dec(d);
 }
 
 Value t_meaning(World *w, Value text) {
+    if (POISONED(w)) return NEUTRAL;
     needs_word(w, "meaning", text);
+    if (POISONED(w)) return NEUTRAL;
     Reader r = {w, text.s, text.n, 0, text};
     Value v = read_json(&r, 0);
+    if (POISONED(w)) return NEUTRAL;
     skip_space(&r);
-    if (r.i != r.n) not_json(&r);
+    if (r.i != r.n) { not_json(&r); return NEUTRAL; }
     return v;
 }
 
 Value t_whole(World *w, Value v) {
+    if (POISONED(w)) return NEUTRAL;
     if (v.tag == T_INT) return v;
-    if (v.tag != T_DEC) t_fail(w, "only numbers have a whole part, not %s", cs(v));
+    if (v.tag != T_DEC) { t_fail(w, "only numbers have a whole part, not %s", cs(v)); return NEUTRAL; }
     double f = amae_floor(v.d);
     /* Match x86-64's indefinite integer without an undefined C conversion. */
     if (!(f >= -9223372036854775808.0 && f < 9223372036854775808.0))
@@ -1126,7 +1206,9 @@ Value t_whole(World *w, Value v) {
 }
 
 Value t_env(World *w, Value name) {
+    if (POISONED(w)) return NEUTRAL;
     needs_word(w, "world", name);
+    if (POISONED(w)) return NEUTRAL;
     char *n = (char *)cs(name);
     const char *v = pf_env(n);
     return v ? fresh(v, (int64_t)amae_strlen(v)) : t_str("", 0);
@@ -1138,10 +1220,12 @@ static double clock_now(void) {
     return pf_wall_seconds();
 }
 
-Value t_now(World *w) { (void)w; return t_dec(amae_floor(clock_now() * 1000) / 1000); }
+Value t_now(World *w) { if (POISONED(w)) return NEUTRAL; return t_dec(amae_floor(clock_now() * 1000) / 1000); }
 
 Value t_feeling(World *w, Soul *s, int what, Value who) {
+    if (POISONED(w)) return NEUTRAL;
     Soul *b = resolve(w, s, who);
+    if (POISONED(w)) return NEUTRAL;
     Rel *r = rel(w, s, b);
     switch (what) {
     case F_DISTANCE: return t_int(r->distance);
@@ -1174,10 +1258,11 @@ Value t_feeling(World *w, Soul *s, int what, Value who) {
 
 static void sha256(const unsigned char *data, size_t len, char out[65]);
 
-Value t_lineage(World *w) { return t_cstr(w->p->lineage ? w->p->lineage : ""); }
-Value t_source(World *w) { return t_cstr(w->p->source); }
+Value t_lineage(World *w) { if (POISONED(w)) return NEUTRAL; return t_cstr(w->p->lineage ? w->p->lineage : ""); }
+Value t_source(World *w) { if (POISONED(w)) return NEUTRAL; return t_cstr(w->p->source); }
 
 Value t_hash(World *w, Value text) {
+    if (POISONED(w)) return NEUTRAL;
     Value t = show(text);
     char *out = scratch(65);
     sha256((const unsigned char *)t.s, (size_t)t.n, out);
@@ -1186,7 +1271,9 @@ Value t_hash(World *w, Value text) {
 }
 
 Value t_lines(World *w, Value text) {
+    if (POISONED(w)) return NEUTRAL;
     needs_word(w, "lines", text);
+    if (POISONED(w)) return NEUTRAL;
     Value l = t_list_new(w);
     int64_t start = 0;
     for (int64_t i = 0; i <= text.n; i++) {
@@ -1204,7 +1291,8 @@ Value t_lines(World *w, Value text) {
 static uint64_t fate_state;
 
 Value t_fate(World *w, Value n) {
-    if (n.tag != T_INT || n.i < 1) t_fail(w, "fate needs a number of choices, not %s", cs(n));
+    if (POISONED(w)) return NEUTRAL;
+    if (n.tag != T_INT || n.i < 1) { t_fail(w, "fate needs a number of choices, not %s", cs(n)); return NEUTRAL; }
     if (!fate_state) {
         const char *seed = pf_env("AMAE_FATE");
         fate_state = seed ? amae_strtoull(seed, NULL, 10) * 2654435761ULL + 1
@@ -1221,14 +1309,14 @@ Value t_fate(World *w, Value n) {
 void advance(Soul *s) { s->pc++; }
 
 int t_let(World *w, Soul *s, int slot, Value v) {
-    (void)w;
+    if (POISONED(w)) return 0;
     store(&s->mem[slot], v, s->step);
     advance(s);
     return 1;
 }
 
 int t_say(World *w, Soul *s, Value v) {
-    (void)w;
+    if (POISONED(w)) return 0;
     Value t = show(v);
     pf_write(1, t.s, (size_t)t.n);
     pf_write(1, "\n", 1);
@@ -1237,7 +1325,7 @@ int t_say(World *w, Soul *s, Value v) {
 }
 
 int t_cry(World *w, Soul *s, Value v) {
-    (void)w;
+    if (POISONED(w)) return 0;
     Value t = show(v);
     pf_write(2, t.s, (size_t)t.n);
     pf_write(2, "\n", 1);
@@ -1246,8 +1334,11 @@ int t_cry(World *w, Soul *s, Value v) {
 }
 
 int t_goodbye_with(World *w, Soul *s, Value code) {
-    if (code.tag != T_INT || code.i < 0 || code.i > 255)
+    if (POISONED(w)) return 0;
+    if (code.tag != T_INT || code.i < 0 || code.i > 255) {
         t_fail(w, "a program can only end with a number from 0 to 255, not %s", cs(code));
+        return 0;
+    }
     w->ending = (int)code.i;
     grieve(w, s);
     s->done = 1;
@@ -1255,7 +1346,7 @@ int t_goodbye_with(World *w, Soul *s, Value code) {
 }
 
 int t_note(World *w, Soul *s, Value key, Value v) {
-    (void)w;
+    if (POISONED(w)) return 0;
     Value k = show(key);
     int i = table_get(&s->notes, k.s, k.n);
     if (i < 0) {
@@ -1274,33 +1365,40 @@ int t_note(World *w, Soul *s, Value key, Value v) {
 }
 
 int t_jz(World *w, Soul *s, Value cond, int to) {
-    (void)w;
+    if (POISONED(w)) return 0;
     if (t_truthy(cond)) advance(s); else s->pc = to;
     return 1;
 }
 
-int t_jmp(World *w, Soul *s, int to) { (void)w; s->pc = to; return 1; }
+int t_jmp(World *w, Soul *s, int to) { if (POISONED(w)) return 0; s->pc = to; return 1; }
 
 int t_first(World *w, Soul *s, int to) {
+    if (POISONED(w)) return 0;
     if (w->runs) s->pc = to; else advance(s);
     return 1;
 }
 
-int t_wait(World *w, Soul *s) { (void)w; advance(s); return 1; }
-int t_goodbye(World *w, Soul *s) { grieve(w, s); s->done = 1; return 1; }
-int t_silence(World *w, Soul *s) { (void)w; (void)s; return 0; }
+int t_wait(World *w, Soul *s) { if (POISONED(w)) return 0; advance(s); return 1; }
+int t_goodbye(World *w, Soul *s) { if (POISONED(w)) return 0; grieve(w, s); s->done = 1; return 1; }
+int t_silence(World *w, Soul *s) { if (POISONED(w)) return 0; (void)s; return 0; }
 
 int t_recall(World *w, Soul *s, const Ins *ins) {
-    for (int i = 0; i < ins->nvars; i++) (void)t_var(w, s, ins->vars[i]);
+    if (POISONED(w)) return 0;
+    for (int i = 0; i < ins->nvars; i++) {
+        (void)t_var(w, s, ins->vars[i]);
+        if (POISONED(w)) return 0;
+    }
     advance(s);
     return 1;
 }
 
 int t_bring(World *w, Soul *s, const Ins *ins) {
-    if (ins->unit < 0) t_fail(w, "there is no kind of soul called %s", ins->name);
+    if (POISONED(w)) return 0;
+    if (ins->unit < 0) { t_fail(w, "there is no kind of soul called %s", ins->name); return 0; }
     Value name = ins->a(w, s);
-    if (name.tag != T_STR || name.n == 0) t_fail(w, "a soul needs a name, not %s", cs(name));
-    if (find(w, name)) t_fail(w, "there is already a soul called %s", cs(name));
+    if (POISONED(w)) return 0;
+    if (name.tag != T_STR || name.n == 0) { t_fail(w, "a soul needs a name, not %s", cs(name)); return 0; }
+    if (find(w, name)) { t_fail(w, "there is already a soul called %s", cs(name)); return 0; }
     Soul *child = new_soul(w, name.s, name.n, ins->unit);
     child->arrived = w->round;
     advance(s);
@@ -1308,13 +1406,19 @@ int t_bring(World *w, Soul *s, const Ins *ins) {
 }
 
 int t_perform(World *w, Soul *s, const Ins *ins) {
-    if (ins->unit < 0) t_fail(w, "%s knows no ritual called %s", s->name, ins->name);
+    if (POISONED(w)) return 0;
+    if (ins->unit < 0) { t_fail(w, "%s knows no ritual called %s", s->name, ins->name); return 0; }
     const Unit *r = &w->p->units[ins->unit];
-    if (ins->nargs != r->nparams)
+    if (ins->nargs != r->nparams) {
         t_fail(w, "the ritual %s takes %d things, not %d", ins->name, r->nparams, ins->nargs);
+        return 0;
+    }
     Value *values = scratch(sizeof(Value) * (size_t)(ins->nargs ? ins->nargs : 1));
-    for (int i = 0; i < ins->nargs; i++) values[i] = ins->args[i](w, s);
-    if (s->nframes > DEEPEST) t_fail(w, "%s is lost in rituals inside rituals", s->name);
+    for (int i = 0; i < ins->nargs; i++) {
+        values[i] = ins->args[i](w, s);
+        if (POISONED(w)) return 0;
+    }
+    if (s->nframes > DEEPEST) { t_fail(w, "%s is lost in rituals inside rituals", s->name); return 0; }
     if (s->nframes == s->capframes) {
         s->capframes = s->capframes ? s->capframes * 2 : 8;
         s->frames = oom(pf_realloc(s->frames, s->capframes * sizeof(Frame)));
@@ -1346,7 +1450,8 @@ static void finish_ritual(World *w, Soul *s, Value value) {
 }
 
 int t_giveback(World *w, Soul *s, Value v) {
-    if (!s->nframes) t_fail(w, "%s has nothing to give back outside a ritual", s->name);
+    if (POISONED(w)) return 0;
+    if (!s->nframes) { t_fail(w, "%s has nothing to give back outside a ritual", s->name); return 0; }
     finish_ritual(w, s, v);
     return 1;
 }
@@ -1356,6 +1461,7 @@ static int wants_to_meet(World *w, Soul *b, Soul *a, int strangers) {
     if (!bi || bi->op != OP_MEET) return 0;
     if (bi->mode == TO_ANYONE) return strangers;
     Value who = target(w, b, bi);
+    if (POISONED(w)) return 0;
     return same(who, name_of(a));
 }
 
@@ -1403,22 +1509,32 @@ static int try_meet(World *w, Soul *a, Soul *b) {
 }
 
 int t_meet(World *w, Soul *s, const Ins *ins) {
+    if (POISONED(w)) return 0;
     if (ins->mode == TO_ANYONE) {
         for (size_t i = 0; i < w->nsouls; i++) {
             Soul *b = w->order[i];
-            if (b != s && !b->done && wants_to_meet(w, b, s, 0) && try_meet(w, s, b)) return 1;
+            if (b == s || b->done) continue;
+            int wants = wants_to_meet(w, b, s, 0);
+            if (POISONED(w)) return 0;
+            if (wants && try_meet(w, s, b)) return 1;
         }
         return 0;
     }
-    Soul *b = resolve(w, s, target(w, s, ins));
-    if (rel(w, s, b)->left) t_fail(w, "%s left %s; there is nothing more to do", s->name, b->name);
-    return wants_to_meet(w, b, s, 1) && try_meet(w, s, b);
+    Value who = target(w, s, ins);
+    if (POISONED(w)) return 0;
+    Soul *b = resolve(w, s, who);
+    if (POISONED(w)) return 0;
+    if (rel(w, s, b)->left) { t_fail(w, "%s left %s; there is nothing more to do", s->name, b->name); return 0; }
+    int wants = wants_to_meet(w, b, s, 1);
+    if (POISONED(w)) return 0;
+    return wants && try_meet(w, s, b);
 }
 
 /* ---------------------------------------------------------------- world */
 
 int t_sleep(World *w, Soul *s, Value seconds) {
-    if (!numeric(seconds)) t_fail(w, "a soul can wait a number of seconds, not %s", cs(seconds));
+    if (POISONED(w)) return 0;
+    if (!numeric(seconds)) { t_fail(w, "a soul can wait a number of seconds, not %s", cs(seconds)); return 0; }
     if (!s->sleeping) { s->sleeping = 1; s->wake = clock_now() + as_double(seconds); }
     if (clock_now() < s->wake) return 0;
     s->sleeping = 0;
@@ -1427,9 +1543,15 @@ int t_sleep(World *w, Soul *s, Value seconds) {
 }
 
 int t_send(World *w, Soul *s, const Ins *ins) {
-    Soul *b = resolve(w, s, target(w, s, ins));
+    if (POISONED(w)) return 0;
+    Value who = target(w, s, ins);
+    if (POISONED(w)) return 0;
+    Soul *b = resolve(w, s, who);
+    if (POISONED(w)) return 0;
     Rel *r = known(w, s, b);
+    if (POISONED(w)) return 0;
     Value v = ins->a(w, s);
+    if (POISONED(w)) return 0;
     if (b->nletters == b->capletters) {
         b->capletters = b->capletters ? b->capletters * 2 : 8;
         b->letters = oom(pf_realloc(b->letters, b->capletters * sizeof(Letter)));
@@ -1445,10 +1567,15 @@ int t_send(World *w, Soul *s, const Ins *ins) {
 }
 
 int t_receive(World *w, Soul *s, const Ins *ins) {
+    if (POISONED(w)) return 0;
     Soul *from = NULL;
     if (ins->mode == TO_NAMED) {
-        from = resolve(w, s, target(w, s, ins));
+        Value who = target(w, s, ins);
+        if (POISONED(w)) return 0;
+        from = resolve(w, s, who);
+        if (POISONED(w)) return 0;
         known(w, s, from);
+        if (POISONED(w)) return 0;
     }
     for (size_t i = 0; i < s->nletters; i++) {
         Letter *l = &s->letters[i];
@@ -1481,12 +1608,19 @@ static void grieve(World *w, Soul *s) {
 }
 
 int t_apologize(World *w, Soul *s, const Ins *ins, Value scar) {
-    Soul *b = resolve(w, s, target(w, s, ins));
+    if (POISONED(w)) return 0;
+    Value who = target(w, s, ins);
+    if (POISONED(w)) return 0;
+    Soul *b = resolve(w, s, who);
+    if (POISONED(w)) return 0;
     Rel *mine = known(w, s, b);
+    if (POISONED(w)) return 0;
     Rel *them = rel(w, b, s);
     Value wound = printf_value("wounded by %s", s->name);
-    if (scar.tag != T_INT || scar.i < 1 || scar.i > (int64_t)them->scars.n || !same(them->scars.v[scar.i - 1], wound))
+    if (scar.tag != T_INT || scar.i < 1 || scar.i > (int64_t)them->scars.n || !same(them->scars.v[scar.i - 1], wound)) {
         t_fail(w, "%s's scar %s is not a wound %s gave", b->name, cs(scar), s->name);
+        return 0;
+    }
     them->resentment = 0;
     mine->shame = 0;
     them->trust++;
@@ -1525,12 +1659,20 @@ static void begin_together(Soul *s, Soul *p, const Ins *ins) {
 }
 
 int t_together(World *w, Soul *s, const Ins *ins) {
-    Soul *b = resolve(w, s, target(w, s, ins));
-    Rel *mine = known(w, s, b), *theirs = rel(w, b, s);
+    if (POISONED(w)) return 0;
+    Value who = target(w, s, ins);
+    if (POISONED(w)) return 0;
+    Soul *b = resolve(w, s, who);
+    if (POISONED(w)) return 0;
+    Rel *mine = known(w, s, b);
+    if (POISONED(w)) return 0;
+    Rel *theirs = rel(w, b, s);
     if (!mine->consent || !theirs->consent || theirs->left) return 0;
     const Ins *bi = current(w, b);
     if (!bi || bi->op != OP_TOGETHER || b->partner >= 0) return 0;
-    if (!same(target(w, b, bi), name_of(s))) return 0;
+    Value wanted = target(w, b, bi);
+    if (POISONED(w)) return 0;
+    if (!same(wanted, name_of(s))) return 0;
     begin_together(s, b, ins);
     begin_together(b, s, bi);
     in_touch(mine, s);
@@ -1539,6 +1681,7 @@ int t_together(World *w, Soul *s, const Ins *ins) {
 }
 
 int t_together_end(World *w, Soul *s, const Ins *ins) {
+    if (POISONED(w)) return 0;
     Soul *p = w->order[s->partner];
     s->tg_arrived = 1;
     const Ins *pi = current(w, p);
@@ -1571,7 +1714,7 @@ static int still_together(World *w, Soul *s) {
 }
 
 int t_guard(World *w, Soul *s, Value key) {
-    (void)w;
+    if (POISONED(w)) return 0;
     Value k = show(key);
     table_put(&s->guarded, k.s, k.n, 1);
     advance(s);
@@ -1579,23 +1722,31 @@ int t_guard(World *w, Soul *s, Value key) {
 }
 
 Value t_note_of(World *w, Soul *s, Value key, Value who) {
+    if (POISONED(w)) return NEUTRAL;
     Soul *b = resolve(w, s, who);
-    Rel *mine = known(w, s, b), *theirs = rel(w, b, s);
+    if (POISONED(w)) return NEUTRAL;
+    Rel *mine = known(w, s, b);
+    if (POISONED(w)) return NEUTRAL;
+    Rel *theirs = rel(w, b, s);
     Value k = show(key);
     if (table_get(&b->guarded, k.s, k.n) >= 0) {
-        if (!theirs->gift) t_fail(w, "%s keeps %s behind a boundary %s may not cross", b->name, cs(k), s->name);
+        if (!theirs->gift) {
+            t_fail(w, "%s keeps %s behind a boundary %s may not cross", b->name, cs(k), s->name);
+            return NEUTRAL;
+        }
         mine->crossings++;
         theirs->crossings++;
     } else if (theirs->trust < 1) {
         t_fail(w, "%s does not trust %s with %s", b->name, s->name, cs(k));
+        return NEUTRAL;
     }
     int i = table_get(&b->notes, k.s, k.n);
-    if (i < 0) t_fail(w, "%s never wrote down %s", b->name, cs(k));
+    if (i < 0) { t_fail(w, "%s never wrote down %s", b->name, cs(k)); return NEUTRAL; }
     return b->notev[i];
 }
 
 int t_endure(World *w, Soul *s, const Ins *ins) {
-    (void)w;
+    if (POISONED(w)) return 0;
     if (s->nhandlers == s->caphandlers) {
         s->caphandlers = s->caphandlers ? s->caphandlers * 2 : 4;
         s->handlers = oom(pf_realloc(s->handlers, s->caphandlers * sizeof(Handler)));
@@ -1612,7 +1763,7 @@ int t_endure(World *w, Soul *s, const Ins *ins) {
 }
 
 int t_endured(World *w, Soul *s, int to) {
-    (void)w;
+    if (POISONED(w)) return 0;
     if (s->nhandlers) {
         Handler *h = &s->handlers[s->nhandlers - 1];
         if (h->unit == s->unit && h->depth == (int)s->nframes) s->nhandlers--;
@@ -1623,55 +1774,72 @@ int t_endured(World *w, Soul *s, int to) {
 
 /* -------------------------------------------------- lists and maps, deeds */
 
+/* NULL, with the world poisoned, when the path leads nowhere. */
 static Value *place_in(World *w, Soul *s, int slot, int n, const Value *path) {
     (void)t_var(w, s, slot);
+    if (POISONED(w)) return NULL;
     Value *v = &s->mem[slot].v;
-    for (int i = 0; i < n; i++) v = item(w, *v, path[i]);
+    for (int i = 0; i < n; i++) {
+        v = item(w, *v, path[i]);
+        if (POISONED(w)) return NULL;
+    }
     return v;
 }
 
 int t_set(World *w, Soul *s, int slot, int n, const Value *path, Value v) {
+    if (POISONED(w)) return 0;
     Value *box = place_in(w, s, slot, n - 1, path);
+    if (POISONED(w)) return 0;
     Value i = path[n - 1];
     if (box->tag == T_MAP) {
         t_map_put(w, *box, i, v);
     } else if (box->tag == T_LIST) {
-        if (i.tag != T_INT || i.i < 1 || i.i > (int64_t)box->o->n)
+        if (i.tag != T_INT || i.i < 1 || i.i > (int64_t)box->o->n) {
             t_fail(w, "there is no item %s in a list of %zu", cs(i), box->o->n);
+            return 0;
+        }
         Value kept = keep(v);
         drop(box->o->v[i.i - 1]);
         box->o->v[i.i - 1] = kept;
     } else {
         t_fail(w, "only lists and maps have items, not %s", cs(*box));
+        return 0;
     }
     advance(s);
     return 1;
 }
 
 int t_put(World *w, Soul *s, int slot, int n, const Value *path, Value v) {
+    if (POISONED(w)) return 0;
     Value *box = place_in(w, s, slot, n, path);
-    if (box->tag != T_LIST) t_fail(w, "only a list can be put into, not %s", cs(*box));
+    if (POISONED(w)) return 0;
+    if (box->tag != T_LIST) { t_fail(w, "only a list can be put into, not %s", cs(*box)); return 0; }
     t_list_push(w, *box, v);
     advance(s);
     return 1;
 }
 
 int t_remove(World *w, Soul *s, int slot, int n, const Value *path, Value key) {
+    if (POISONED(w)) return 0;
     Value *box = place_in(w, s, slot, n, path);
+    if (POISONED(w)) return 0;
     Obj *o;
     size_t at;
     if (box->tag == T_LIST) {
         o = box->o;
-        if (key.tag != T_INT || key.i < 1 || key.i > (int64_t)o->n)
+        if (key.tag != T_INT || key.i < 1 || key.i > (int64_t)o->n) {
             t_fail(w, "there is no item %s in a list of %zu", cs(key), o->n);
+            return 0;
+        }
         at = (size_t)key.i - 1;
     } else if (box->tag == T_MAP) {
         o = box->o;
         int k = key_at(o, key);
-        if (k < 0) t_fail(w, "there is nothing under %s", cs(key));
+        if (k < 0) { t_fail(w, "there is nothing under %s", cs(key)); return 0; }
         at = (size_t)k;
     } else {
         t_fail(w, "only lists and maps have items, not %s", cs(*box));
+        return 0;
     }
     drop(o->v[at]);
     amae_memmove(&o->v[at], &o->v[at + 1], (o->n - at - 1) * sizeof(Value));
@@ -1714,18 +1882,27 @@ static void jealousy(World *w, Soul *snd, Soul *rcv, int only_mania) {
 static int try_transfer(World *w, Soul *snd, Soul *rcv) {
     const Ins *si = current(w, snd), *ri = current(w, rcv);
     if (!si || (si->op != OP_TELL && si->op != OP_CONFIDE)) return 0;
-    if (!same(target(w, snd, si), name_of(rcv))) return 0;
+    Value to = target(w, snd, si);
+    if (POISONED(w)) return 0;
+    if (!same(to, name_of(rcv))) return 0;
     if (!ri || ri->op != OP_HEAR || ri->mode == TO_WORLD) return 0;
-    if (ri->mode == TO_NAMED && !same(target(w, rcv, ri), name_of(snd))) return 0;
+    if (ri->mode == TO_NAMED) {
+        Value from = target(w, rcv, ri);
+        if (POISONED(w)) return 0;
+        if (!same(from, name_of(snd))) return 0;
+    }
     Rel *rs = rel(w, snd, rcv), *rr = rel(w, rcv, snd);
     if (!rr->met || rr->closed || rr->left || rs->left) return 0;
     int64_t *f = fear_of(rcv, snd->id);
     if (f && *f > 0) return 0;
     if (rr->love < 6 && w->round - snd->arrived < rs->distance) { w->in_transit = 1; return 0; }  /* still on their way */
     if (rcv->style & S_AVOIDANT && w->round - rcv->arrived < 2) { w->in_transit = 1; return 0; }
-    if (si->op == OP_CONFIDE && !rs->gift)
+    if (si->op == OP_CONFIDE && !rs->gift) {
         t_fail(w, "%s can confide only in someone they gave their heart to", snd->name);
+        return 0;
+    }
     Value value = si->a(w, snd);
+    if (POISONED(w)) return 0;
     store(&rcv->mem[ri->var], value, rcv->step);
     if (ri->var2 >= 0) store(&rcv->mem[ri->var2], name_of(snd), rcv->step);
     list_push(&rr->heard, value);
@@ -1749,14 +1926,22 @@ static int try_transfer(World *w, Soul *snd, Soul *rcv) {
 }
 
 int t_tell(World *w, Soul *s, const Ins *ins) {
-    Soul *b = resolve(w, s, target(w, s, ins));
+    if (POISONED(w)) return 0;
+    Value who = target(w, s, ins);
+    if (POISONED(w)) return 0;
+    Soul *b = resolve(w, s, who);
+    if (POISONED(w)) return 0;
     Rel *r = known(w, s, b);
-    if (ins->op == OP_CONFIDE && !r->gift)
+    if (POISONED(w)) return 0;
+    if (ins->op == OP_CONFIDE && !r->gift) {
         t_fail(w, "%s can confide only in someone they gave their heart to", s->name);
+        return 0;
+    }
     return try_transfer(w, s, b);
 }
 
 int t_hear(World *w, Soul *s, const Ins *ins) {
+    if (POISONED(w)) return 0;
     if (ins->mode == TO_WORLD) {
         Value line;
         int got = pf_world_line(w, &line);
@@ -1766,21 +1951,32 @@ int t_hear(World *w, Soul *s, const Ins *ins) {
         return 1;
     }
     if (ins->mode == TO_NAMED) {
-        Soul *b = resolve(w, s, target(w, s, ins));
+        Value who = target(w, s, ins);
+        if (POISONED(w)) return 0;
+        Soul *b = resolve(w, s, who);
+        if (POISONED(w)) return 0;
         known(w, s, b);
+        if (POISONED(w)) return 0;
         return try_transfer(w, b, s);
     }
     for (size_t i = 0; i < w->nsouls; i++) {
         Soul *b = w->order[i];
-        if (b != s && try_transfer(w, b, s)) return 1;
+        if (b == s) continue;
+        int moved = try_transfer(w, b, s);
+        if (POISONED(w)) return 0;
+        if (moved) return 1;
     }
     return 0;
 }
 
 int t_feel(World *w, Soul *s, const Ins *ins) {
+    if (POISONED(w)) return 0;
     Value who = target(w, s, ins);
+    if (POISONED(w)) return 0;
     Soul *b = resolve(w, s, who);
+    if (POISONED(w)) return 0;
     Rel *mine = known(w, s, b);
+    if (POISONED(w)) return 0;
     switch (ins->op) {
     case OP_WARM:
         if (s->style & S_STORGE) { if (++s->warmth_owed % 2 == 0) mine->trust++; }
@@ -1789,9 +1985,11 @@ int t_feel(World *w, Soul *s, const Ins *ins) {
     case OP_COOL: if (mine->trust > 0 && !(s->style & S_STORGE)) mine->trust--; break;
     case OP_PROMISE: if (!(s->style & S_LUDUS)) mine->commitment++; break;
     case OP_GIVE:
-        if (s->style & S_PRAGMA && mine->trust < 3)
+        if (s->style & S_PRAGMA && mine->trust < 3) {
             t_fail(w, "%s gives its heart only where it trusts, and trusts %s only %lld", s->name, b->name,
                    (long long)mine->trust);
+            return 0;
+        }
         /* a heart is given to one at a time: whoever had it loses it, and both know */
         for (size_t i = 0; i < w->nsouls; i++) {
             Soul *c = w->order[i];
@@ -1855,6 +2053,20 @@ static int step_soul(World *w, Soul *s) {
     return unit_of(w, s)->step(w, s);
 }
 
+/* Places that discard an error save the poison, clear it, and put it back. */
+typedef struct { int poisoned; char *error; } Poison;
+static Poison hold_poison(World *w) {
+    Poison p = {w->poisoned, w->error};
+    w->poisoned = 0;
+    w->error = NULL;
+    return p;
+}
+static void restore_poison(World *w, Poison p) {
+    pf_free(w->error);
+    w->poisoned = p.poisoned;
+    w->error = p.error;
+}
+
 static void lament(World *w) {
     amae_puts(2, "the end.\n");
     for (size_t i = 0; i < w->nsouls; i++) {
@@ -1871,11 +2083,12 @@ static void lament(World *w) {
         if (ins && (ins->op == OP_MEET || ins->op == OP_TELL || ins->op == OP_CONFIDE || ins->op == OP_HEAR
                     || ins->op == OP_TOGETHER || ins->op == OP_RECEIVE)
             && ins->mode == TO_NAMED) {
-            amae_jmp_buf trap, *outer = w->trap;
-            w->trap = &trap;
-            if (amae_setjmp(trap) == 0) { who = target(w, s, ins); has = 1; }
-            else { who = t_cstr("someone they no longer remember"); has = 1; }
-            w->trap = outer;
+            /* An error here is discarded: save the poison, look, restore it. */
+            Poison saved = hold_poison(w);
+            who = target(w, s, ins);
+            if (POISONED(w)) who = t_cstr("someone they no longer remember");
+            has = 1;
+            restore_poison(w, saved);
         }
         if (!has) { amae_printf(2, "%s is still waiting for anyone at all\n", s->name); continue; }
         Soul *b = find(w, who);
@@ -1933,13 +2146,12 @@ static int endure_pain(World *w, Soul *s) {
 }
 
 /* One step of one soul: 1 if it did something, 0 if it waits, -1 if it made
- * a mistake nobody endures (the error is then in w->error). */
+ * a mistake nobody endures (the error is then in w->error). The attempt owns
+ * the poison: it clears it once endure has the pain or the error is told. */
 static int attempt(World *w, Soul *s) {
-    amae_jmp_buf trap;
-    amae_jmp_buf *outer = w->trap;
-    w->trap = &trap;
-    if (amae_setjmp(trap)) {
-        w->trap = outer;
+    int r = step_soul(w, s);
+    if (POISONED(w)) {
+        w->poisoned = 0;
         if (endure_pain(w, s)) return 1;
         const Ins *ins = current(w, s);
         char *inner = w->error;
@@ -1954,8 +2166,6 @@ static int attempt(World *w, Soul *s) {
         pf_free(inner);
         return -1;
     }
-    int r = step_soul(w, s);
-    w->trap = outer;
     return r;
 }
 
@@ -1986,8 +2196,6 @@ static double waiting_for_world(World *w, Soul **alive, size_t n) {
 
 /* Returns the pf_exit code; on an error, leaves it in w->error and returns -1. */
 static int live(World *w) {
-    amae_jmp_buf trap;
-    w->trap = &trap;
     for (;;) {
         size_t nalive = 0;
         Soul **alive = scratch(sizeof(Soul *) * (w->nsouls ? w->nsouls : 1));
@@ -2013,14 +2221,14 @@ static int live(World *w) {
                 const Ins *ins = current(w, s);
                 if (ins && ins->mode == TO_NAMED && ins->target &&
                     (ins->op == OP_MEET || ins->op == OP_HEAR || ins->op == OP_TELL || ins->op == OP_TOGETHER)) {
-                    amae_jmp_buf quiet, *outer = w->trap;
-                    w->trap = &quiet;
-                    if (amae_setjmp(quiet) == 0) {
-                        Value who = target(w, s, ins);
+                    /* An error in the probe is discarded, as in the lament. */
+                    Poison saved = hold_poison(w);
+                    Value who = target(w, s, ins);
+                    if (!POISONED(w)) {
                         Soul *b = find(w, who);
                         if (b && b != s) { Rel *r = rel_if(w, s, b); if (r && r->met) r->pressure++; }
                     }
-                    w->trap = outer;
+                    restore_poison(w, saved);
                 }
                 w->in_transit = 1;
                 step_over();

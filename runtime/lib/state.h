@@ -2,7 +2,6 @@
 #define AMAE_STATE_H
 #include "../amae.h"
 #include <stddef.h>
-#include "jmp.h"
 typedef struct Block { struct Block *next; size_t used, size; char data[]; } Block;
 
 typedef struct { char *key; int64_t klen; int val; } Entry;
@@ -93,7 +92,7 @@ struct World {
     int64_t runs, round, patience;
     int ending;
     char *error;
-    amae_jmp_buf *trap;
+    int poisoned;       /* an error was recorded and nobody has handled it yet (ADR-5) */
     Source *src;
     size_t nsrc, capsrc;
     int in_transit;     /* words or letters are on their way: time passes, nobody is stuck */
