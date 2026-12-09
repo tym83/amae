@@ -169,6 +169,8 @@ int away_together_end(World *, Soul *, const Ins *);
 int away_with(World *, Soul *, Soul *);
 void away_read(World *, Soul *, Letter *);
 void away_ended(World *, Soul *);
+void away_finish(World *);
+void away_compact(Soul *);
 void away_born(World *, Soul *);
 int away_outward(World *, Soul **, size_t);
 int away_event(World *, const struct AmaeEvent *);

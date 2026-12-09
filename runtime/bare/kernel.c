@@ -14,9 +14,11 @@
 #include "io.h"
 
 extern const Program *amae_program(void);
-extern const Program *amae_program_1(void) __attribute__((weak));
-extern const Program *amae_program_2(void) __attribute__((weak));
-extern const Program *amae_program_3(void) __attribute__((weak));
+/* An image of one program has only amae_program; tests/letters/bare_image.sh
+ * renames the others' to amae_program_1 ..., which replace these. */
+__attribute__((weak)) const Program *amae_program_1(void) { return 0; }
+__attribute__((weak)) const Program *amae_program_2(void) { return 0; }
+__attribute__((weak)) const Program *amae_program_3(void) { return 0; }
 
 #define BARE_BUDGET 10000
 #define MACHINE_BUDGET 1000     /* several instances: calls return often, so progress is counted often */
@@ -140,15 +142,23 @@ static void join(int k) {
     STORE(&shared->inst[k].epoch, my_epoch);
 }
 
+/* Where the reader stands. Until it has seen the writer's last reset, it
+ * will start again from 0, whatever its stale tail says. */
+static uint64_t ring_tail(Ring *r) {
+    if (LOAD(&r->seen_reset) != r->reset) return 0;
+    return LOAD(&r->tail);
+}
+
 int pf_letter_send(int to, const void *msg, size_t n) {
     if (bare_instances <= 1) return -38;
     if (to < 0 || to >= bare_instances || to == me || n > LETTER_MAX) return -22;
     Ring *r = &shared->ring[me][to];
     size_t rec = (4 + n + 7) & ~(size_t)7;
     uint64_t head = r->head;
-    if (head - LOAD(&r->tail) + rec > RING_SIZE) {
+    uint64_t tail = ring_tail(r);
+    if (head - tail + rec > RING_SIZE) {
         STORE(&r->waiting, 1);
-        if (head - LOAD(&r->tail) + rec > RING_SIZE) { peer[to].full = 1; return 0; }
+        if (head - ring_tail(r) + rec > RING_SIZE) { peer[to].full = 1; return 0; }
         STORE(&r->waiting, 0);
     }
     unsigned char record[4 + LETTER_MAX];
@@ -301,8 +311,8 @@ static _Noreturn void run(int k) {
             if (r == AMAE_WAIT) {
                 uint64_t deadline = bare_next_timer(), wake = deadline;
                 if (bare_instances > 1) {
-                    /* the heartbeat: wake at a quarter of the absence period and count */
-                    uint64_t beat = pf_monotonic_ns() + absence() / 4;
+                    /* the heartbeat: wake ten times per absence period, look and count */
+                    uint64_t beat = pf_monotonic_ns() + absence() / 10;
                     if (beat < wake) wake = beat;
                 }
                 bare_wait(wake);
@@ -373,9 +383,9 @@ void bare_main(uint32_t address) {
     me = 0;
     const uint32_t *info = (const uint32_t *)(uintptr_t)address;
     programs[0] = amae_program;
-    if (amae_program_1) { programs[1] = amae_program_1; bare_instances = 2; }
-    if (amae_program_1 && amae_program_2) { programs[2] = amae_program_2; bare_instances = 3; }
-    if (amae_program_1 && amae_program_2 && amae_program_3) { programs[3] = amae_program_3; bare_instances = 4; }
+    if (amae_program_1()) { programs[1] = amae_program_1; bare_instances = 2; }
+    if (amae_program_1() && amae_program_2()) { programs[2] = amae_program_2; bare_instances = 3; }
+    if (amae_program_1() && amae_program_2() && amae_program_3()) { programs[3] = amae_program_3; bare_instances = 4; }
     int several = bare_instances;
     bare_instances = 1;     /* until the machine is ready, output is not prefixed */
     bare_serial_init();

@@ -51,9 +51,9 @@ i=0
 pids=
 for program in $programs; do
     if [ -n "$out" ]; then
-        ( AMAE_INSTANCE=$i "$program" > "$out/$i.out" 2> "$out/$i.err"; echo $? > "$out/$i.code" ) &
+        ( set +e; AMAE_INSTANCE=$i "$program" > "$out/$i.out" 2> "$out/$i.err"; echo $? > "$out/$i.code" ) &
     else
-        ( AMAE_INSTANCE=$i "$program" 2>&1; echo "exit $?" ) 2>&1 | sed "s/^/$i: /" &
+        ( set +e; AMAE_INSTANCE=$i "$program" 2>&1; echo "exit $?" ) 2>&1 | sed "s/^/$i: /" &
     fi
     pids="$pids $!"
     i=$((i + 1))

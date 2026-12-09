@@ -17,8 +17,10 @@
 #include <sys/mman.h>
 #include <pthread.h>
 #ifdef __linux__
-#include <linux/futex.h>
+/* the futex operations, spelled out: musl has no <linux/futex.h> */
 #include <sys/syscall.h>
+#define FUTEX_WAIT 0
+#define FUTEX_WAKE 1
 #endif
 
 #include <time.h>
@@ -453,15 +455,23 @@ static void machine_progress(void) {
     if (machine) __atomic_add_fetch(&machine->inst[me].progress, 1, __ATOMIC_RELEASE);
 }
 
+/* Where the reader stands. Until it has seen the writer's last reset, it
+ * will start again from 0, whatever its stale tail says. */
+static uint64_t ring_tail(MachineRing *r) {
+    if (LOAD(&r->seen_reset) != r->reset) return 0;
+    return LOAD(&r->tail);
+}
+
 int pf_letter_send(int to, const void *msg, size_t n) {
     if (!machine) return -38;
     if (to < 0 || to >= MACHINE_INSTANCES || to == me || n > LETTER_MAX) return -22;
     MachineRing *r = &machine->ring[me][to];
     size_t rec = (4 + n + 7) & ~(size_t)7;
     uint64_t head = r->head;
-    if (head - LOAD(&r->tail) + rec > RING_SIZE) {
+    uint64_t tail = ring_tail(r);
+    if (head - tail + rec > RING_SIZE) {
         STORE(&r->waiting, 1);
-        if (head - LOAD(&r->tail) + rec > RING_SIZE) { peer[to].full = 1; return 0; }
+        if (head - ring_tail(r) + rec > RING_SIZE) { peer[to].full = 1; return 0; }
         STORE(&r->waiting, 0);
     }
     unsigned char record[4 + LETTER_MAX];
@@ -620,8 +630,9 @@ static void await_world(World *w) {
         ms = wait > 2147483647 ? 2147483647 : (int)wait;
     }
     if (machine) {
-        /* the heartbeat: wake at a quarter of the absence period and count */
-        int beat = (int)(pf_absence_ns() / 4000000);
+        /* the heartbeat: wake ten times per absence period, look and count, so
+         * an absence is noticed within a tenth of the period after it is due */
+        int beat = (int)(pf_absence_ns() / 10000000);
         if (beat < 1) beat = 1;
         if (ms < 0 || ms > beat) ms = beat;
     }

@@ -1621,6 +1621,7 @@ int t_receive(World *w, Soul *s, const Ins *ins) {
         heard(s, l->v);
         in_touch(r, s);
         advance(s);
+        if (w->away) away_compact(s);
         return 1;
     }
     if (w->away) {
@@ -2282,6 +2283,7 @@ static void fired(World *w, uint64_t deadline) {
 
 /* The end of the world: code, or -1 with the error in w->error. */
 int finish_world(World *w, int code) {
+    if (w->away) away_finish(w);
     pf_end_world(w);
     if (code < 0) { amae_printf(2, "amae: %s\n", w->error); code = 1; }
     if (w->show_feelings) feelings(w);

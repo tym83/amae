@@ -643,6 +643,29 @@ static void aw_dropped(World *w, Peer *p, const char *why) {
     p->ever_reported = 1;
 }
 
+/* A soul that reads letters from other instances may read many: the read
+ * ones at the front of its list are let go, so its memory holds what it
+ * heard and what is still unread, not every envelope. Their values stay
+ * where reading put them. */
+void away_compact(Soul *s) {
+    size_t k = 0;
+    while (k < s->nletters && s->letters[k].read) k++;
+    if (k < 64 || k * 2 < s->nletters) return;
+    amae_memmove(s->letters, s->letters + k, (s->nletters - k) * sizeof(Letter));
+    s->nletters -= k;
+}
+
+/* At the end of the world, what was dropped and not yet told. */
+void away_finish(World *w) {
+    for (size_t i = 0; i < w->away->npeers; i++) {
+        Peer *p = &w->away->peers[i];
+        if (!p->unreported) continue;
+        amae_printf(3, "amae: dropped %lld more message(s) from instance %lld\n",
+                    (long long)p->unreported, (long long)p->id);
+        p->unreported = 0;
+    }
+}
+
 /* The souls of an old epoch are gone: their unread letters turn into scars,
  * and a soul of the new epoch with the same name is a new acquaintance. */
 static void aw_forget(World *w, uint32_t instance) {
