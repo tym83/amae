@@ -26,6 +26,14 @@
  * amae_step has lasted longer than the absence period, so the others hear
  * of the absence while the call still runs.
  *
+ * The broker also plays the machine's kernel (design 6.5): lineage_read,
+ * lineage_write, slot_stop and slot_start go to it and its answers come back
+ * as answer events. With --slot instead of a module the host is one slot of
+ * that machine: it runs whichever generation the broker starts in it,
+ * swapping the module when the broker stops the slot and starts another, and
+ * exits with the last program's code when the broker closes. Without a
+ * broker every request is answered -38, there being no lineage.
+ *
  * Exit codes of the host itself: 64 usage, 70 a fault of the module (a trap
  * other than out of memory, an error code from amae_step, an interface
  * mismatch), 71 a failure of the host (files). A start that fails exits 1:
@@ -306,6 +314,8 @@ static struct {
     uint32_t hears;             /* the peers this host hears now; presence_mask holds what the module was told */
     const char *journal_out, *journal_in, *snapshot_out, *snapshot_in, *letters_out, *steps_out, *engine_id;
     const char *module_path;
+    int slot;                   /* --slot: a slot of the broker's machine */
+    int last_code;              /* the code the slot's last program ended with */
 } config = {.limit_pages = TRANSPORT_PAGES, .budget = (uint32_t)SO_AMAE_DEFAULT_BUDGET,
             .interface_version = (uint32_t)SO_AMAE_INTERFACE_VERSION, .absence_ns = DEFAULT_ABSENCE_NS};
 
@@ -320,7 +330,17 @@ static uint64_t module_id, run_id;
 /* ---- The broker between instances ---- */
 
 #define MACHINE_RING 64u
-enum { FRAME_HELLO = 1, FRAME_LETTER, FRAME_PRESENCE, FRAME_CONSUMED, FRAME_STUCK, FRAME_RESET };
+enum { FRAME_HELLO = 1, FRAME_LETTER, FRAME_PRESENCE, FRAME_CONSUMED, FRAME_STUCK, FRAME_RESET,
+       FRAME_MACHINE, FRAME_ANSWER, FRAME_STOP, FRAME_START, FRAME_EXITED };
+/* Answers of the machine not yet delivered, and what the broker asked of
+ * this slot: stop the module, start a generation. */
+#define ANSWER_MAX (SO_LETTER_MAX_PAYLOAD + 8)
+struct answer { uint32_t id, length; uint8_t bytes[ANSWER_MAX]; };
+static struct answer *answers;
+static size_t answer_count, answer_capacity;
+static int stop_requested, start_requested;
+static uint32_t start_generation;
+static char start_module[4096];
 static int broker = -1;
 static pthread_mutex_t broker_lock = PTHREAD_MUTEX_INITIALIZER;
 static uint32_t in_flight[32];
@@ -392,14 +412,37 @@ static int machine_frame(void)
 {
     uint32_t length;
     uint8_t head[5];
-    static uint8_t payload[SO_LETTER_MAX_PAYLOAD];
-    if (!read_all(broker, &length, 4) || length < 5 || length > 5 + SO_LETTER_MAX_PAYLOAD || !read_all(broker, head, 5))
+    static uint8_t payload[ANSWER_MAX];
+    if (!read_all(broker, &length, 4) || length < 5 || length > 5 + ANSWER_MAX || !read_all(broker, head, 5))
         return 0;
     uint32_t a, n = length - 5;
     memcpy(&a, head + 1, 4);
     if (n && !read_all(broker, payload, n)) return 0;
     switch (head[0]) {
+    case FRAME_ANSWER:
+        if (answer_count == answer_capacity) {
+            answer_capacity = answer_capacity ? answer_capacity * 2 : 8;
+            answers = realloc(answers, answer_capacity * sizeof *answers);
+            if (!answers) fail(EXIT_HOST, "amae-host: out of host memory");
+        }
+        answers[answer_count].id = a;
+        answers[answer_count].length = n;
+        memcpy(answers[answer_count].bytes, payload, n);
+        answer_count++;
+        break;
+    case FRAME_STOP:
+        stop_requested = 1;
+        start_requested = 0;
+        break;
+    case FRAME_START:
+        if (n < 5 || n - 4 >= sizeof start_module) break;
+        memcpy(&start_generation, payload, 4);
+        memcpy(start_module, payload + 4, n - 4);
+        start_module[n - 4] = 0;
+        start_requested = 1;
+        break;
     case FRAME_LETTER:
+        if (n > SO_LETTER_MAX_PAYLOAD) break;
         if (config.no_drain && !config.drain) break;
         if (config.no_drain) config.drain--;
         if (backlog_count == backlog_capacity) {
@@ -437,7 +480,10 @@ static void machine_poll(int timeout_ms)
         int r = poll(&p, 1, timeout_ms);
         if (r < 0 && errno == EINTR) continue;
         if (r <= 0) break;
-        if (!machine_frame()) fail(EXIT_HOST, "amae-host: the machine went away");
+        if (!machine_frame()) {
+            if (config.slot) exit(config.last_code);    /* the machine has ended */
+            fail(EXIT_HOST, "amae-host: the machine went away");
+        }
         timeout_ms = 0;
     }
     size_t moved = 0;
@@ -504,9 +550,20 @@ int32_t host_import(unsigned op, uint64_t a, uint32_t b, uint32_t c, uint32_t d)
         result = 0;
         if (op == 3 && !memory_range(b, c)) result = -(int32_t)SO_AMAE_EINVAL;
         else if (s->request_count == QUEUE) result = -(int32_t)SO_AMAE_EAGAIN;
+        if (op == 3 && c > SO_LETTER_MAX_PAYLOAD - 12) result = -(int32_t)SO_AMAE_EINVAL;
         for (unsigned i = 0; !result && i < s->request_count; i++)
             if (s->requests[i].id == (uint32_t)a) result = -(int32_t)SO_AMAE_EINVAL;
         if (!result) s->requests[s->request_count++] = (struct so_module_request){(uint32_t)a, op, b};
+        if (!result && broker >= 0) {
+            /* the broker plays the kernel: the request, with a record's
+             * bytes read now, as the call returns at once */
+            uint8_t request[SO_LETTER_MAX_PAYLOAD];
+            uint32_t words[3] = {op, b, c};
+            uint32_t m = 12;
+            memcpy(request, words, 12);
+            if (op == 3) { memcpy(request + 12, memory_range(b, c), c); m += c; }
+            frame_send(FRAME_MACHINE, (uint32_t)a, request, m);
+        }
     } else if (op == 6) {
         uint8_t *p = memory_range(b, c);
         result = 0;
@@ -718,13 +775,31 @@ static int next_event(struct event *e)
     drain_letters();
     machine_poll(0);
     uint64_t now = now_ns();
-    if (s->request_count) {
+    if (s->request_count && broker < 0) {
         header(e, SO_EVENT_ANSWER, now);
         struct so_event_answer answer = {s->requests[0].id, 4};
         int32_t status = -(int32_t)SO_AMAE_ENOSYS;
         put(e, &answer, sizeof answer);
         put(e, &status, 4);
         return 1;
+    }
+    if (answer_count) {
+        /* in arrival order; an answer to nothing owed is the broker's mistake and dropped */
+        struct answer *a = &answers[0];
+        int owed = 0;
+        for (unsigned i = 0; i < s->request_count; i++) if (s->requests[i].id == a->id) owed = 1;
+        if (owed) {
+            static const uint8_t zero[4];
+            header(e, SO_EVENT_ANSWER, now);
+            struct so_event_answer body = {a->id, a->length};
+            put(e, &body, sizeof body);
+            put(e, a->bytes, a->length);
+            put(e, zero, (4 - a->length % 4) % 4);
+        }
+        answer_count--;
+        memmove(answers, answers + 1, answer_count * sizeof *answers);
+        if (owed) return 1;
+        return next_event(e);
     }
     if (s->in_count) {
         struct so_module_letter *l = &s->incoming[0];
@@ -772,6 +847,7 @@ static int next_event(struct event *e)
             ms = deadline > now ? (int)((deadline - now + 999999) / 1000000) : 0;
         }
         machine_poll(ms);
+        if (stop_requested || start_requested) return 0;
         return next_event(e);
     }
     if (earliest != QUEUE) {
@@ -867,6 +943,90 @@ static void restore_snapshot(void)
     free(bytes);
 }
 
+
+/* ---- A slot of the broker's machine (design 6.5) ---- */
+
+/* Load the module of a generation and give it its start event. The slot's
+ * program reads its generation and its slot with world. */
+static uint32_t start_generation_module(int argc, char **argv, int envc, char **envv, struct event *e)
+{
+    size_t length;
+    uint8_t *bytes = read_file(start_module, &length);
+    module_id = fnv1a(bytes, length, FNV_START);
+    struct module_info info;
+    inspect(bytes, length, &info);
+    if (info.problem[0]) fail(EXIT_FAULT, "amae-host: the module does not offer the Amae interface: %s", info.problem);
+    if (config.limit_pages < info.initial_pages)
+        fail(1, "amae: memory limit %u pages is below the module's initial %u pages (-%u)",
+             config.limit_pages, info.initial_pages, (unsigned)SO_AMAE_ENOMEM);
+    uint32_t pages = config.engine_pages ? config.engine_pages : config.limit_pages;
+    char error[512];
+    if (engine_open(bytes, (uint32_t)length, pages, STACK_BYTES, 1, error, sizeof error))
+        fail(EXIT_FAULT, "amae-host: load module failed: %s", error);
+    free(bytes);
+    uint32_t init = call_i32("amae_init", 0, NULL);
+    if (init) fail(EXIT_FAULT, "amae-host: amae_init returned error %u", init);
+    memset(&debt, 0, sizeof debt);
+    memset(in_flight, 0, sizeof in_flight);
+    backlog_count = 0;
+    answer_count = 0;
+    if (getrandom(&config.seed, sizeof config.seed, 0) != sizeof config.seed)
+        fail(EXIT_HOST, "amae-host: no entropy for the seed");
+    struct timespec t;
+    clock_gettime(CLOCK_REALTIME, &t);
+    config.wall_ns = (uint64_t)t.tv_sec * 1000000000u + (uint64_t)t.tv_nsec;
+    static char generation[48], instance[48];
+    static char *env[258];
+    snprintf(generation, sizeof generation, "AMAE_GENERATION=%u", start_generation);
+    snprintf(instance, sizeof instance, "AMAE_INSTANCE=%u", config.instance);
+    int n = 0;
+    for (int k = 0; k < envc; k++) env[n++] = envv[k];
+    env[n++] = generation;
+    env[n++] = instance;
+    char *args[258];
+    int m = 0;
+    args[m++] = start_module;
+    for (int k = 0; k < argc && m < 257; k++) args[m++] = argv[k];
+    start_event(e, now_ns(), m - 1, args + 1, n, env);
+    return deliver(e->bytes, e->length);
+}
+
+static int slot_mode(int argc, char **argv, int envc, char **envv)
+{
+    struct event e = {0};
+    int loaded = 0;
+    machine_join();
+    for (;;) {
+        if (stop_requested) {
+            stop_requested = 0;
+            if (loaded) engine_close();
+            loaded = 0;
+        }
+        if (start_requested) {
+            start_requested = 0;
+            if (loaded) engine_close();
+            uint32_t result = start_generation_module(argc, argv, envc, envv, &e);
+            loaded = 1;
+            while (result < SO_AMAE_EXIT_BASE && !stop_requested && !start_requested) {
+                if (!next_event(&e)) {
+                    if (stop_requested || start_requested) break;
+                    fail(EXIT_FAULT, "amae-host: every soul waits for an event, and none can come");
+                }
+                result = deliver(e.bytes, e.length);
+            }
+            if (result >= SO_AMAE_EXIT_BASE) {
+                drain_letters();
+                config.last_code = (int)(result - SO_AMAE_EXIT_BASE);
+                engine_close();
+                loaded = 0;
+                frame_send(FRAME_EXITED, (uint32_t)config.last_code, NULL, 0);
+            }
+            continue;
+        }
+        machine_poll(-1);
+    }
+}
+
 /* ---- Modes ---- */
 
 static int parse_u64(const char *text, uint64_t *value)
@@ -896,8 +1056,9 @@ static void usage(void)
          "          [--jitter] [--journal-out=FILE | --journal-in=FILE] [--snapshot-out=FILE] [--snapshot-in=FILE]\n"
          "          [--steps-out=FILE] [--machine=SOCKET --instance=N [--no-drain=N]]\n"
          "          MODULE.wasm [ARG...]\n"
+         "       %s --machine=SOCKET --instance=N --slot [options] [ARG...]\n"
          "       %s --version | --stack-size N --func EXPORT MODULE.wasm [INT...] | --script MODULE.wasm",
-         engine_name(), engine_name());
+         engine_name(), engine_name(), engine_name());
 }
 
 static void add_letter(const char *spec)
@@ -961,6 +1122,7 @@ static int program(int argc, char **argv)
             if (!strchr(value, '=') || envc == 255) usage();
             envv[envc++] = (char *)value;
         } else if (IS("--jitter") && !value) config.jitter = 1;
+        else if (IS("--slot") && !value) config.slot = 1;
         else if (!value) usage();
         else if (IS("--runs")) config.runs = u32_option(a, value);
         else if (IS("--budget")) config.budget = u32_option(a, value);
@@ -984,6 +1146,12 @@ static int program(int argc, char **argv)
         else if (IS("--snapshot-in")) config.snapshot_in = value;
         else usage();
 #undef IS
+    }
+    if (config.slot) {
+        if (!config.machine || config.journal_in || config.journal_out || config.snapshot_in || config.snapshot_out)
+            usage();
+        program_mode = 1;
+        return slot_mode(argc - i, argv + i, envc, envv);
     }
     if (i >= argc) usage();
     if (config.journal_in && (config.journal_out || config.snapshot_in || config.snapshot_out || config.jitter))
