@@ -1,0 +1,7 @@
+written by "tests"
+soul olga is elsewhere
+
+soul vera
+    wait 1 seconds
+    send olga "a letter from far away"
+end

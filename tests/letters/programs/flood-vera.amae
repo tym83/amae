@@ -1,0 +1,15 @@
+written by "tests"
+soul ana is elsewhere
+
+soul vera
+    let i = 1
+    while i <= 2000
+        receive from ana into l
+        if l != "letter " + i
+            say "vera: lost before " + l
+        end
+        i = i + 1
+        recall i
+    end
+    say "vera: received " + (i - 1)
+end

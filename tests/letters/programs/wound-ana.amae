@@ -1,0 +1,19 @@
+written by "tests"
+soul vera is elsewhere
+
+soul ana
+    knowingly wound vera
+    send vera "wounded"
+    receive from vera into said
+    apologize to vera for scar 1
+    warm to vera
+    send vera "sorry"
+    receive from vera into said
+    thank vera
+    send vera "thanks"
+    receive from vera into said
+    say "ana: trust " + (trust vera) + ", commitment " + (commitment vera) + ", scars " + (scars of vera) + ", ashamed " + (ashamed before vera)
+    send vera "bye"
+    receive from vera into said
+    knowingly leave vera
+end

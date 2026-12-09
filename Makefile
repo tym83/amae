@@ -142,6 +142,11 @@ numcheck: build/numcheck
 test-bare: $(BUILD)/tc-core build/bare/libamae.a runtime/bare/kernel.o
 	python3 tests/bare/golden.py
 
+# Letters between instances: hosted, bare (QEMU -smp) and wasm (both hosts).
+.PHONY: test-letters
+test-letters: $(BUILD)/tc-core build/bare/libamae.a runtime/bare/kernel.o wasm-hosts
+	AMAE_WASM_BUILD=$(abspath $(WASM_BUILD)) python3 tests/letters/run.py $(LETTERS)
+
 # Use bin/run-bare when the caller needs the program's exit status.
 run-bare:
 	@bin/run-bare $(PROG) $(ARGS); code=$$?; echo "exit $$code"

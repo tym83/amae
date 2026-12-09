@@ -1,0 +1,20 @@
+written by "tests"
+soul zoe is elsewhere
+
+soul vera
+    endure
+        receive from zoe into said
+        say "vera: " + said
+    when it hurts as p
+        say "vera: " + p
+    end
+end
+
+soul olga
+    let k = 0
+    while k < 5
+        say "olga: step " + k
+        k = k + 1
+        wait
+    end
+end

@@ -20,7 +20,7 @@ import tempfile
 import unittest
 
 ROOT = Path(os.environ.get('AMAE_TEST_ROOT', Path(__file__).resolve().parents[1]))
-SOURCES = ['runtime/core/runtime.c', 'runtime/hosted.c']
+SOURCES = ['runtime/core/runtime.c', 'runtime/core/elsewhere.c', 'runtime/hosted.c']
 HEADERS = ['runtime/amae.h', 'runtime/core.h']
 # Functions that take no world, cannot fail and need no poison check.
 PURE = {'t_int', 't_str', 't_cstr', 't_dec', 't_truthy', 't_not', 't_and', 't_or', 't_pc'}

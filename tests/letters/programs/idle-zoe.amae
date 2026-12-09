@@ -1,0 +1,7 @@
+written by "tests"
+soul vera is elsewhere
+
+soul zoe
+    wait 3 * (number of (world "ABSENCE_S")) seconds
+    send vera "now"
+end

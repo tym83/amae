@@ -12,5 +12,7 @@
   "wasm_replay_engine_extra_pages": 16,
   "wasm_letter_full_calls": 2,
   "wasm_timeout_seconds": 120,
-  "wasm_snapshot_round_budget": 7
+  "wasm_snapshot_round_budget": 7,
+  "letter_p99_ms": 200,
+  "absence_slack_ms": 500
 }

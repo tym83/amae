@@ -1,0 +1,16 @@
+written by "tests"
+soul vera is elsewhere
+
+soul ana
+    let i = 1
+    endure
+        while i <= 2000
+            send vera "letter " + i
+            i = i + 1
+            recall i
+        end
+        say "ana: sent " + (i - 1)
+    when it hurts as p
+        say "ana: " + p
+    end
+end

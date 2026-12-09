@@ -19,16 +19,18 @@ class FreestandingCore(unittest.TestCase):
                                 '-Werror=implicit-function-declaration', '-c', str(source),
                                 '-o', str(obj)], check=True)
                 objects.append(obj)
-            defined = set()
+            defined, core = set(), set()
             for obj in objects:
-                if obj.stem != 'runtime':
-                    output = subprocess.check_output(['nm', '--defined-only', str(obj)], text=True)
-                    defined.update(line.split()[-1] for line in output.splitlines() if len(line.split()) == 3)
+                output = subprocess.check_output(['nm', '--defined-only', str(obj)], text=True)
+                names = {line.split()[-1] for line in output.splitlines() if len(line.split()) == 3}
+                (core if obj.stem in ('runtime', 'elsewhere') else defined).update(names)
             for obj in objects:
                 output = subprocess.check_output(['nm', '-u', str(obj)], text=True)
+                # the core's two files may use each other; the library may not use the core
+                allowed = defined | core if obj.stem in ('runtime', 'elsewhere') else defined
                 for line in output.splitlines():
                     symbol = line.split()[-1]
-                    self.assertTrue(symbol.startswith('pf_') or symbol in defined,
+                    self.assertTrue(symbol.startswith('pf_') or symbol in allowed,
                                     f'{obj.name} refers outside the platform/library boundary: {symbol}')
             for source in (ROOT / 'runtime/core').glob('*.c'):
                 self.assertNotRegex(source.read_text(), re.compile(r'^\s*#\s*(?:if|ifdef|ifndef)\b', re.M))
@@ -57,6 +59,8 @@ class FreestandingCore(unittest.TestCase):
                             '-o', str(image)], check=True)
             output = subprocess.check_output(['nm', '-g', '--defined-only', str(image)], text=True)
             defined = {line.split()[-1] for line in output.splitlines() if len(line.split()) == 3}
+            # the linker provides the GOT that per-instance (thread-local) state refers to
+            undefined.discard('_GLOBAL_OFFSET_TABLE_')
             self.assertFalse(undefined - defined, f'unresolved image symbols: {sorted(undefined - defined)}')
             self.assertTrue({'memcpy', 'memset', 'memmove', 'memcmp'} <= defined)
             self.assertEqual(subprocess.check_output(['nm', '-u', str(image)]), b'')

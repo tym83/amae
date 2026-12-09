@@ -1,0 +1,12 @@
+written by "tests"
+soul ana is elsewhere
+
+soul vera
+    let until = now + 3 * (number of (world "ABSENCE_S"))
+    let k = 0
+    while now < until
+        k = k + 1
+        recall until k
+    end
+    send ana "vera was busy, not absent"
+end

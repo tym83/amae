@@ -1,0 +1,11 @@
+written by "tests"
+soul vera is elsewhere
+
+soul ana
+    endure
+        receive from vera into said
+        say "ana: " + said
+    when it hurts as p
+        say "ana: " + p
+    end
+end

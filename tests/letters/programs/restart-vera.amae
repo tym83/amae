@@ -1,0 +1,7 @@
+written by "tests"
+soul ana is elsewhere
+
+soul vera
+    send ana "hello from a new start"
+    wait 1 seconds
+end

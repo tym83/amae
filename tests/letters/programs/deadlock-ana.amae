@@ -1,0 +1,14 @@
+written by "tests"
+soul vera is elsewhere
+
+soul ana
+    meet olga
+    let other = "olga"
+    hear soul named other into x
+end
+
+soul olga
+    meet ana
+    let other = "ana"
+    hear soul named other into x
+end
