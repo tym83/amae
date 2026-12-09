@@ -27,6 +27,7 @@
 #include "../lib/state.h"
 #include "../lib/mem.h"
 #include "../lib/fmt.h"
+#include "../lib/num.h"
 
 #define POISONED(w) ((w) && (w)->poisoned)
 #define AW_VERSION 1
@@ -140,7 +141,7 @@ static int aw_where(World *w, Soul *b) {
 
 int away_outward(World *w, Soul **alive, size_t n) {
     (void)alive; (void)n;
-    return w->away && w->away->outward_round == w->round;
+    return (w->away && w->away->outward_round == w->round) || machine_outward(w);
 }
 
 /* An elsewhere soul is an acquaintance from the start: nobody can meet it. */
@@ -904,4 +905,332 @@ int away_event(World *w, const AmaeEvent *e) {
     if (r) return r;
     for (size_t i = 0; i < w->away->npeers; i++) aw_flush(w, &w->away->peers[i]);
     return 0;
+}
+
+/* ------------------------------------------------------------- the machine */
+
+/* `ask machine c into x` (design 6.5). The command is a map, or its JSON,
+ * checked strictly here so that every platform hands its kernel the same
+ * canonical JSON:
+ *
+ *   {"do":"lineage","gen":g}              the lineage record of generation g (-1: the newest record)
+ *   {"do":"record", field: value, ...}    append a lineage record; its fields are the kernel's
+ *   {"do":"stop","slot":s}                stop a slot ("reset":1 asks for the machine rollback)
+ *   {"do":"start","slot":s,"gen":g}       start generation g in slot s
+ *
+ * The platform hands the command to its kernel with pf_machine and the answer
+ * comes back as an answer event with the same request: a little-endian i32
+ * status, then for a lineage record its JSON, for a record written its u32
+ * index, and for stop and start a u32 count of CPUs. The asking soul waits
+ * outward until then, or until the deadline (AMAE_MACHINE_DEADLINE seconds,
+ * 30 by default), after which the statement fails with an error that
+ * `endure` can catch and a late answer is dropped. */
+enum { MC_LINEAGE = 1, MC_RECORD, MC_STOP, MC_START };
+enum { ASK_WAITS = 0, ASK_ANSWERED, ASK_FAILED };
+#define MC_COMMAND_MAX 4000
+#define MC_DEADLINE_S 30
+#define MC_WHAT 96
+
+typedef struct {
+    uint32_t id;
+    Soul *soul;
+    const Ins *ins;         /* the statement that asked */
+    int op, state;
+    uint64_t deadline;
+    char what[MC_WHAT];     /* what was asked, for errors */
+    Value answer;
+    char error[256];
+} Ask;
+
+struct Asks {
+    Ask *a;
+    size_t n, cap;
+    uint32_t next;
+    uint64_t wait_ns;
+    int64_t outward_round;  /* a soul waited for the machine in this round */
+};
+
+static struct Asks *mc_asks(World *w) {
+    if (w->asks) return w->asks;
+    struct Asks *m = aw_zeroed(sizeof *m);
+    const char *d = pf_env("AMAE_MACHINE_DEADLINE");
+    double seconds = d && *d ? amae_strtod(d, NULL) : MC_DEADLINE_S;
+    if (!(seconds > 0) || seconds > 1e6) seconds = MC_DEADLINE_S;
+    m->wait_ns = (uint64_t)(seconds * 1e9);
+    m->outward_round = -1;
+    w->asks = m;
+    return m;
+}
+
+int machine_outward(World *w) { return w->asks && w->asks->outward_round == w->round; }
+
+static Ask *mc_find(struct Asks *m, uint32_t id) {
+    for (size_t i = 0; i < m->n; i++) if (m->a[i].id == id) return &m->a[i];
+    return NULL;
+}
+
+static void mc_forget(struct Asks *m, Ask *a) {
+    if (a->state == ASK_ANSWERED) drop(a->answer);
+    size_t i = (size_t)(a - m->a);
+    amae_memmove(&m->a[i], &m->a[i + 1], (m->n - i - 1) * sizeof(Ask));
+    m->n--;
+}
+
+static const char *mc_status(int32_t status) {
+    switch (status) {
+    case -1: return "it is not allowed";
+    case -2: return "there is no such record";
+    case -5: return "the lineage could not be read or written";
+    case -11: return "it has too many requests at once";
+    case -12: return "it is out of memory";
+    case -17: return "another record came first";
+    case -22: return "the request is malformed";
+    case -38: return "there is no machine here to ask";
+    case -74: return "the image does not match its record";
+    default: return "it failed";
+    }
+}
+
+static const Value *mc_field(Value m, const char *k) {
+    size_t n = amae_strlen(k);
+    for (size_t i = 0; i < m.o->n; i++)
+        if ((size_t)m.o->klen[i] == n && !amae_memcmp(m.o->keys[i], k, n)) return &m.o->v[i];
+    return NULL;
+}
+
+/* A whole number from lo to hi under the key, written into the command. */
+static int64_t mc_number(World *w, Value m, const char *key, const char *op, int64_t lo, int64_t hi, Text *t) {
+    const Value *v = mc_field(m, key);
+    if (!v || v->tag != T_INT || v->i < lo || v->i > hi) {
+        t_fail(w, "a command to %s the machine needs \"%s\": a whole number from %lld to %lld", op, key,
+               (long long)lo, (long long)hi);
+        return 0;
+    }
+    char buf[40];
+    amae_snprintf(buf, sizeof buf, ",\"%s\":%lld", key, (long long)v->i);
+    text_c(t, buf);
+    return v->i;
+}
+
+static int mc_simple(const Value *v) { return v->tag == T_INT || v->tag == T_STR; }
+
+/* The command as canonical JSON in t; its kind, and what it asks in words. */
+static int mc_command(World *w, Value c, Text *t, char what[MC_WHAT]) {
+    if (c.tag == T_STR) {
+        AwIn in = {w, (const unsigned char *)c.s, (size_t)c.n, 0};
+        Value parsed;
+        int ok = aw_decode(&in, 0, &parsed);
+        aw_blank(&in);
+        if (!ok || in.i != in.n || parsed.tag != T_MAP) {
+            t_fail(w, "a command to the machine must be a map or its JSON, and this is neither");
+            return 0;
+        }
+        c = parsed;
+    }
+    if (c.tag != T_MAP || !c.o) {
+        t_fail(w, "a command to the machine must be a map or its JSON");
+        return 0;
+    }
+    const Value *d = mc_field(c, "do");
+    static const char *const ops[] = {"", "lineage", "record", "stop", "start"};
+    int op = 0;
+    for (int k = 1; k <= 4 && d && d->tag == T_STR; k++)
+        if ((size_t)d->n == amae_strlen(ops[k]) && !amae_memcmp(d->s, ops[k], (size_t)d->n)) op = k;
+    if (!op) {
+        t_fail(w, "a command to the machine needs \"do\": \"lineage\", \"record\", \"stop\" or \"start\"");
+        return 0;
+    }
+    static const char *const allowed[][3] = {{0}, {"gen", 0, 0}, {0}, {"slot", "reset", 0}, {"slot", "gen", 0}};
+    text_c(t, "{\"do\":\"");
+    text_c(t, ops[op]);
+    text_c(t, "\"");
+    for (size_t i = 0; i < c.o->n; i++) {
+        const char *k = c.o->keys[i];
+        size_t kn = (size_t)c.o->klen[i];
+        if (kn == 2 && !amae_memcmp(k, "do", 2)) continue;
+        if (op == MC_RECORD) {
+            const Value *v = &c.o->v[i];
+            int ok = mc_simple(v);
+            if (v->tag == T_LIST) {
+                ok = 1;
+                for (size_t j = 0; j < v->o->n; j++) if (!mc_simple(&v->o->v[j])) ok = 0;
+            }
+            if (!ok) {
+                t_fail(w, "the field \"%.*s\" of a lineage record must be a whole number, a text or a list of them",
+                       (int)kn, k);
+                return 0;
+            }
+            text_c(t, ",");
+            json_string(t, k, (int64_t)kn);
+            text_c(t, ":");
+            aw_encode(t, *v);
+            continue;
+        }
+        int known = 0;
+        for (int j = 0; j < 3 && allowed[op][j]; j++)
+            if (kn == amae_strlen(allowed[op][j]) && !amae_memcmp(k, allowed[op][j], kn)) known = 1;
+        if (!known) {
+            t_fail(w, "the machine does not know the field \"%.*s\" of \"%s\"", (int)kn, k, ops[op]);
+            return 0;
+        }
+    }
+    int64_t slot = 0, gen = 0;
+    switch (op) {
+    case MC_LINEAGE:
+        gen = mc_number(w, c, "gen", "read the lineage of", -1, 2147483647, t);
+        if (POISONED(w)) return 0;
+        if (gen < 0) amae_snprintf(what, MC_WHAT, "read the newest lineage record");
+        else amae_snprintf(what, MC_WHAT, "read the lineage record of generation %lld", (long long)gen);
+        break;
+    case MC_RECORD:
+        if (c.o->n < 2) {
+            t_fail(w, "a lineage record needs at least one field besides \"do\"");
+            return 0;
+        }
+        amae_snprintf(what, MC_WHAT, "write a lineage record");
+        break;
+    case MC_STOP: {
+        slot = mc_number(w, c, "slot", "stop a slot of", 0, 255, t);
+        if (POISONED(w)) return 0;
+        const Value *r = mc_field(c, "reset");
+        if (r) {
+            if (r->tag != T_INT || r->i < 0 || r->i > 1) {
+                t_fail(w, "\"reset\" in a command to stop a slot is 0 or 1");
+                return 0;
+            }
+            if (r->i) text_c(t, ",\"reset\":1");
+        }
+        amae_snprintf(what, MC_WHAT, "stop slot %lld", (long long)slot);
+        break;
+    }
+    case MC_START:
+        slot = mc_number(w, c, "slot", "start a slot of", 0, 255, t);
+        if (POISONED(w)) return 0;
+        gen = mc_number(w, c, "gen", "start a slot of", 0, 2147483647, t);
+        if (POISONED(w)) return 0;
+        amae_snprintf(what, MC_WHAT, "start generation %lld in slot %lld", (long long)gen, (long long)slot);
+        break;
+    }
+    text_c(t, "}");
+    if (t->n > MC_COMMAND_MAX) {
+        t_fail(w, "a command to the machine of %zu bytes is longer than the %d it takes", t->n, MC_COMMAND_MAX);
+        return 0;
+    }
+    return op;
+}
+
+int t_machine(World *w, Soul *s, int slot, Value command) {
+    if (POISONED(w)) return 0;
+    struct Asks *m = mc_asks(w);
+    const Ins *ins = current(w, s);
+    Ask *a = s->asking ? mc_find(m, s->asking) : NULL;
+    if (a && a->ins != ins) {
+        /* the soul was taken away from its question (apart, endure); a new
+         * statement asks anew, and the old answer is dropped when it comes */
+        mc_forget(m, a);
+        a = NULL;
+    }
+    if (!a) {
+        Text t = {0};
+        char what[MC_WHAT];
+        int op = mc_command(w, command, &t, what);
+        if (POISONED(w)) {
+            pf_free(t.p);
+            return 0;
+        }
+        uint32_t id = ++m->next;
+        if (!id) id = ++m->next;
+        int r = pf_machine(id, t.p, t.n);
+        pf_free(t.p);
+        if (r < 0) {
+            t_fail(w, "the machine could not %s: %s (%d)", what, mc_status(r), r);
+            return 0;
+        }
+        if (m->n == m->cap) {
+            m->cap = m->cap ? m->cap * 2 : 4;
+            m->a = oom(pf_realloc(m->a, m->cap * sizeof(Ask)));
+        }
+        a = &m->a[m->n++];
+        amae_memset(a, 0, sizeof *a);
+        a->id = id;
+        a->soul = s;
+        a->ins = ins;
+        a->op = op;
+        a->state = ASK_WAITS;
+        a->deadline = pf_monotonic_ns() + m->wait_ns;
+        amae_memcpy(a->what, what, MC_WHAT);
+        s->asking = id;
+    }
+    if (a->state == ASK_ANSWERED) {
+        store(&s->mem[slot], a->answer, s->step);
+        mc_forget(m, a);
+        s->asking = 0;
+        advance(s);
+        return 1;
+    }
+    if (a->state == ASK_FAILED || pf_monotonic_ns() >= a->deadline) {
+        char error[256 + MC_WHAT];
+        if (a->state == ASK_FAILED) amae_memcpy(error, a->error, sizeof a->error);
+        else amae_snprintf(error, sizeof error, "the machine did not answer in time when asked to %s", a->what);
+        mc_forget(m, a);
+        s->asking = 0;
+        t_fail(w, "%s", error);
+        return 0;
+    }
+    arm(w, a->deadline);
+    m->outward_round = w->round;
+    return 0;
+}
+
+static uint32_t mc_le32(const unsigned char *p) { return aw_get32(p); }
+
+/* The kernel's answer to a request. One that nobody waits for any more (late,
+ * or for a soul taken away from its question) is dropped and counted. */
+void machine_answer(World *w, const AmaeEvent *e) {
+    if (POISONED(w)) return;
+    struct Asks *m = mc_asks(w);
+    Ask *a = e->number <= 0xffffffffu ? mc_find(m, (uint32_t)e->number) : NULL;
+    if (!a || a->state != ASK_WAITS) {
+        w->dropped++;
+        amae_printf(3, "amae: dropped the machine's answer to request %lld: nobody waits for it\n",
+                    (long long)e->number);
+        return;
+    }
+    const unsigned char *p = (const unsigned char *)e->bytes;
+    a->state = ASK_FAILED;
+    if (e->n < 4) {
+        amae_snprintf(a->error, sizeof a->error, "the machine's answer when asked to %s was too short", a->what);
+        return;
+    }
+    int32_t status = (int32_t)mc_le32(p);
+    if (status) {
+        amae_snprintf(a->error, sizeof a->error, "the machine could not %s: %s (%d)", a->what, mc_status(status),
+                      (int)status);
+        return;
+    }
+    Value v = t_int(0);
+    switch (a->op) {
+    case MC_LINEAGE: {
+        AwIn in = {w, p + 4, e->n - 4, 0};
+        int ok = aw_decode(&in, 0, &v);
+        aw_blank(&in);
+        if (!ok || in.i != in.n || v.tag != T_MAP) {
+            amae_snprintf(a->error, sizeof a->error, "the machine's answer when asked to %s is not a record", a->what);
+            return;
+        }
+        break;
+    }
+    case MC_RECORD:
+        if (e->n < 8) {
+            amae_snprintf(a->error, sizeof a->error, "the machine's answer when asked to %s has no index", a->what);
+            return;
+        }
+        v = t_int((int64_t)mc_le32(p + 4));
+        break;
+    case MC_STOP: v = t_cstr("stopped"); break;
+    case MC_START: v = t_cstr("started"); break;
+    }
+    if (POISONED(w)) return;
+    a->answer = keep(v);
+    a->state = ASK_ANSWERED;
 }

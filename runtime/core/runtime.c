@@ -2445,7 +2445,8 @@ int amae_world_event(World *w, const AmaeEvent *e) {
         fired(w, e->number);
         break;
     case AMAE_EVENT_ANSWER:
-        w->dropped++;   /* no request is outstanding */
+        machine_answer(w, e);
+        if (POISONED(w)) return AMAE_FAULT;
         break;
     case AMAE_EVENT_WORLD:
         if (!world_said(w, e->number, e->bytes, e->n)) return AMAE_BAD_EVENT;

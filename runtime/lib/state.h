@@ -72,6 +72,7 @@ struct Soul {
     int64_t ticket;     /* 0 when none */
     int64_t ticket_to;
     int gone_told;      /* its ending has been told to the other instances */
+    uint32_t asking;    /* the machine request it waits for, 0 when none (design 6.5) */
 };
 
 typedef struct Handler { int unit, depth, start, end, to, slot; } Handler;
@@ -123,6 +124,7 @@ struct World {
     size_t narmed, caparmed;
     int64_t dropped;    /* events nobody here could take: letters, answers */
     struct Away *away;  /* the other instances and their souls, once there are any */
+    struct Asks *asks;  /* requests to the machine that wait for an answer, once there are any */
 };
 
 typedef struct { World *w; const char *s; int64_t n, i; Value text; } Reader;
@@ -174,4 +176,7 @@ void away_compact(Soul *);
 void away_born(World *, Soul *);
 int away_outward(World *, Soul **, size_t);
 int away_event(World *, const struct AmaeEvent *);
+/* Requests to the machine (design 6.5), in the same file. */
+void machine_answer(World *, const struct AmaeEvent *);
+int machine_outward(World *);
 #endif
