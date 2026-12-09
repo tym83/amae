@@ -1,5 +1,6 @@
 #ifndef AMAE_BARE_IO_H
 #define AMAE_BARE_IO_H
+#include <stddef.h>
 #include <stdint.h>
 static inline void outb(uint16_t port, uint8_t value) { __asm__ volatile("outb %0,%1" :: "a"(value), "Nd"(port)); }
 static inline uint8_t inb(uint16_t port) { uint8_t v; __asm__ volatile("inb %1,%0" : "=a"(v) : "Nd"(port)); return v; }
@@ -18,4 +19,10 @@ void bare_time_init_ap(void);
 extern int bare_instances;
 int bare_me(void);
 void bare_flush_lines(void);
+/* The machine of slots (design 6.5): the boot CPU's own log line on COM3,
+ * a stopped CPU's hold on the serial lock and its half-written lines, and
+ * what a slot's program reads with world (NULL: the command line's). */
+void bare_log_line(const char *s, size_t n);      /* a whole line to COM3, under the lock */
+void bare_serial_release(uint32_t apic, int instance);
+const char *bare_env_local(const char *name);
 #endif

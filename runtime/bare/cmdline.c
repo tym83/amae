@@ -36,6 +36,8 @@ void bare_cmdline_init(const char *source) {
     args[argc] = NULL;
 }
 const char *pf_env(const char *name) {
+    const char *local = bare_env_local(name);
+    if (local) return local;
     size_t n = amae_strlen(name);
     for (int i = nenv - 1; i >= 0; i--) if (!amae_strncmp(names[i], name, n) && names[i][n] == '=') return names[i] + n + 1;
     return NULL;
