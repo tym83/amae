@@ -667,22 +667,7 @@ ritual observe p, node_ready, known
 end
 
 # How a relationship is doing, from its moments.
-ritual health_of positive, negative
-    if negative < 0.01
-        give back "stable"
-    end
-    if positive >= 5 * negative
-        give back "stable"
-    end
-    if positive >= negative
-        give back "at risk"
-    end
-    give back "failing"
-end
 
-ritual rounded x
-    give back whole of (x * 100 + 0.5) / 100.0
-end
 
 # A relationship as it is now: what it was, faded by one look, and what
 # this look added. Gives back the object and whether it is worth writing.
@@ -699,101 +684,20 @@ ritual relate o, known, looks
     if place of key_ in kept > 0
         old = kept[key_]
     end
-    let st = {}
-    let fresh = 0
-    let names = ["positive", "criticism", "contempt", "defensiveness", "stonewalling"]
-    let negative = 0
-    let i = 1
-    while i <= length of names
-        perform field with old, names[i], 0 into was
-        perform rounded with was * 0.99 + o[names[i]] into made
-        st[names[i]] = made
-        if i > 1
-            negative = negative + made
-            if o[names[i]] > 0
-                fresh = 1
-            end
-        end
-        recall names st old o negative fresh body key_ known looks
-        i = i + 1
-    end
-    perform field with old, "scars", 0 into carried
-    st["scars"] = carried + o["new scars"] + o["distance scars"]
-    if o["distance scars"] > 0
-        fresh = 1
-    end
-    perform health_of with st["positive"], negative into health
-    names = ["bids", "towards", "away", "against"]
-    i = 1
-    while i <= length of names
-        perform field with old, names[i], 0 into was
-        perform rounded with was * 0.99 + o[names[i]] into made
-        st[names[i]] = made
-        recall names old o st health fresh body key_ looks negative
-        i = i + 1
-    end
-    if o["away"] > 0 or o["against"] > 0
-        fresh = 1
-    end
-    if st["bids"] > 0
-        st["turning"] = whole of (100 * st["towards"] / st["bids"])
-        if st["bids"] >= 20
-            if st["turning"] < 33
-                health = "failing"
-            else
-                if st["turning"] < 86 and health == "stable"
-                    health = "at risk"
-                end
-            end
-        end
-    end
-    st["phase"] = o["phase"]
-    st["language"] = o["language"]
-    perform field with old, "phase", "" into old_stage
-    perform field with old, "language", "" into old_tongue
-    if old_stage != st["phase"] or old_tongue != st["language"]
-        fresh = 1
-    end
-    perform field with old, "spokenLanguages", [] into spoken
-    if st["language"] != "" and place of st["language"] in spoken == 0
-        put st["language"] into spoken
-        o["told"] = o["told"] + [o["partner"]["name"] + " speaks " + st["language"]]
-    end
-    st["spokenLanguages"] = spoken
-    st["health"] = health
-    if negative >= 0.01
-        perform rounded with st["positive"] / negative into ratio
-        st["ratio"] = "" + ratio
-    else
-        st["ratio"] = "-"
-    end
-    perform field with old, "health", "" into was_health
-    if health != was_health
-        fresh = 1
-    end
-    perform stamp_of with now into stamp
-    st["lastSeen"] = stamp
-    perform field with old, "history", [] into history
-    i = 1
-    while i <= length of o["told"]
-        history = history + [{"at": stamp, "what": o["told"][i]}]
-        fresh = 1
-        recall o history stamp st fresh body key_ looks health was_health
-        i = i + 1
-    end
-    while length of history > 10
-        let rest = []
-        let k = 2
-        while k <= length of history
-            put history[k] into rest
-            recall history rest o st fresh body key_ looks health was_health
-            k = k + 1
-        end
-        history = rest
-    end
-    st["history"] = history
-    st["pods"] = o["pods"]
-    body["status"] = st
+    let moments = o
+    moments["members"] = o["pods"]
+    remove "pods" from moments
+    perform trust_relate with old, moments, now into related
+    let st = related["state"]
+    let fresh = related["fresh"]
+    let health = related["health"]
+    let was_health = related["was"]
+    st["pods"] = st["members"]
+    remove "members" from st
+    let status = st
+    remove "step" from status
+    remove "forgiven" from status
+    body["status"] = status
     # Read again: a list kept across the loops above would have faded.
     let remembered = note "kept"
     remembered[key_] = st
@@ -982,7 +886,8 @@ ritual divorce_once all_nodes, all_pods
         end
         perform field with st, "health", "" into health
         perform field with st, "scars", 0 into carried
-        if health == "failing" and carried >= 3
+        perform trust_spoiled with st into spoiled
+        if spoiled
             let j = 1
             while j <= length of nodes and target == ""
                 let m = nodes[j]
@@ -1100,4 +1005,9 @@ soul counsel
     end
     wait number of ("" + note "every") seconds
     return to looking
+end
+
+ritual health_of positive, negative
+    perform trust_health with positive, negative into health
+    give back health
 end
