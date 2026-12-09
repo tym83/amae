@@ -19,8 +19,8 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / 'wasm'))
-import programs  # noqa: E402
-import wasmbin  # noqa: E402
+import programs  # noqa: E402 -- imported after sys.path is extended with the test helpers
+import wasmbin  # noqa: E402 -- imported after sys.path is extended with the test helpers
 
 IMPORTS = {
     'letter_send': '(i32,i32,i32,i32)->i32',

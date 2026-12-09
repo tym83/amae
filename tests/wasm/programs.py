@@ -18,7 +18,7 @@ GOLDEN = Path(os.environ.get('AMAE_GOLDEN_ROOT', ROOT / 'tests/golden'))
 BUILD = Path(os.environ.get('AMAE_WASM_BUILD', ROOT / 'build/wasm'))
 WASM_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(HARNESS / 'tests'))
-from test_reject import exclusions  # noqa: E402
+from test_reject import exclusions  # noqa: E402 -- imported after sys.path is extended with the test helpers
 
 # Flags of the module checks (design 6.3a): every post-MVP feature off except
 # bulk memory and mutable globals, which WABT 1.0.36 enables by default.

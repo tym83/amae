@@ -37,9 +37,9 @@ import tempfile
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import programs  # noqa: E402
-import wast  # noqa: E402
-import wasmbin  # noqa: E402
+import programs  # noqa: E402 -- imported after sys.path is extended with the test helpers
+import wast  # noqa: E402 -- imported after sys.path is extended with the test helpers
+import wasmbin  # noqa: E402 -- imported after sys.path is extended with the test helpers
 
 ENGINES = ('wasm3', 'wamr')
 OTHER = {'wasm3': 'wamr', 'wamr': 'wasm3'}
