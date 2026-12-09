@@ -1,0 +1,123 @@
+# The circle of three slots (design 6.5 and section 12): three kernels
+# rebuild each other in turn by recorded generations. In round r the slot
+# r - 1 is rebuilt, slot r % 3 writes its new generation and starts it, and
+# slot (r + 1) % 3 keeps or rejects it: the new generation and the witness
+# come together, and what they did together decides. A rejected generation
+# is stopped and the one it was written from starts again. Every decision
+# lands in the lineage, which every keeper reads to know where the circle
+# stands, because a generation that has just started remembers nothing.
+#
+# Learned by slot-0.amae, slot-1.amae and slot-2.amae, the images of the
+# three slots; bad-1.amae is the bad generation of round 2. The operating
+# system's renewal policy replaces this in that project (its design, 6.18).
+
+# The newest record of the lineage.
+ritual head
+    ask machine {"do": "lineage", "gen": -1} into h
+    give back h
+end
+
+# The round a record opens, or 0 while the round it belongs to is open.
+ritual opened h
+    if h["kind"] == "genesis"
+        give back 1
+    end
+    if h["kind"] == "rollback"
+        give back h["round"] + 1
+    end
+    if h["kind"] == "decision" and h["verdict"] == "keep"
+        give back h["round"] + 1
+    end
+    give back 0
+end
+
+# The author of round r writes the new generation of slot r - 1 at the next
+# place of the lineage, then stops the slot and starts it.
+ritual author me_slot, r, h
+    let t = r - 1
+    let g = 3 + r
+    let image = "slot-" + t
+    if r == 2
+        image = "bad-1"
+    end
+    ask machine {"do": "record", "index": h["index"] + 1, "kind": "generation", "round": r, "generation": g, "parent": t + 1, "slot": t, "author": me_slot, "image": image} into n
+    ask machine {"do": "stop", "slot": t} into stopped
+    ask machine {"do": "start", "slot": t, "gen": g} into started
+    say "keeper" + me_slot + ": round " + r + " writes generation " + g + " for slot " + t
+end
+
+# The witness of round r waits until the new generation says it is here,
+# and comes together with it; whether they finish together is the verdict.
+ritual witness me_slot, r, h
+    let t = h["slot"]
+    let g = h["generation"]
+    let who = "keeper" + t
+    let writer = ""
+    while writer != who
+        receive anyone into said from writer
+        recall who
+    end
+    let verdict = "reject"
+    consent to soul named who
+    together with soul named who
+        receive from soul named who into reply
+        send soul named who "kept"
+        verdict = "keep"
+    apart
+        verdict = "reject"
+    end
+    ask machine {"do": "record", "index": h["index"] + 1, "kind": "decision", "round": r, "generation": g, "author": me_slot, "verdict": verdict} into n
+    if verdict == "keep"
+        say "keeper" + me_slot + ": generation " + g + " of slot " + t + " is kept"
+        give back 0
+    end
+    let parent = h["parent"]
+    ask machine {"do": "stop", "slot": t} into stopped
+    ask machine {"do": "start", "slot": t, "gen": parent} into started
+    ask machine {"do": "record", "index": h["index"] + 2, "kind": "rollback", "round": r, "generation": parent, "slot": t, "author": me_slot} into m
+    say "keeper" + me_slot + ": generation " + g + " of slot " + t + " is rejected; slot " + t + " returns to generation " + parent
+end
+
+# A new generation says to its witness that it is here and comes together.
+ritual judged me_slot, h
+    let v = (h["round"] + 1) % 3
+    let who = "keeper" + v
+    send soul named who "generation " + h["generation"] + " is here"
+    consent to soul named who
+    together with soul named who
+        send soul named who "well"
+        receive from soul named who into reply
+        say "keeper" + me_slot + ": generation " + h["generation"] + " is " + reply
+    apart
+        say "keeper" + me_slot + ": generation " + h["generation"] + " was let go"
+    end
+end
+
+# What a keeper does, by what the lineage says, until three rounds are done.
+ritual keep me_slot
+    let g = number of (world "AMAE_GENERATION")
+    say "keeper" + me_slot + ": generation " + g + " begins"
+    let judged = 0
+    let r = 0
+    while r <= 3
+        perform head into h
+        perform opened with h into r
+        if r > 3
+            say "keeper" + me_slot + ": the circle is closed"
+        end
+        if r > 0 and r <= 3 and me_slot == r % 3
+            perform author with me_slot, r, h
+        end
+        if r == 0 and h["kind"] == "generation" and me_slot == (h["round"] + 1) % 3
+            perform witness with me_slot, h["round"], h
+        end
+        if r == 0 and h["kind"] == "generation" and h["generation"] == g and judged == 0
+            perform judged with me_slot, h
+            judged = 1
+        end
+        if r <= 3
+            wait 0.2 seconds
+        end
+        recall me_slot g judged r
+    end
+end

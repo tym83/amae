@@ -1,0 +1,20 @@
+# Scenario split (design section 12 and ADR-3): the harness stops vera just
+# before the end of a together block for longer than the absence period, so
+# ana goes apart while vera, let go on, finds ana's end and stays together.
+# Each says what it saw; both then try to write the decision at the same
+# place of the lineage, the machine keeps the first and refuses the second,
+# and both read the one decision it kept.
+#
+# Learned by split-ana.amae and split-vera.amae.
+
+# Write what this side saw as the decision about generation 1, at the place
+# right after the genesis; the side that comes second is refused (-17).
+ritual decide name, slot, saw
+    endure
+        ask machine {"do": "record", "index": 2, "kind": "decision", "generation": 1, "author": slot, "verdict": saw} into at
+    when it hurts as pain
+        let refused = pain
+    end
+    ask machine {"do": "lineage", "gen": -1} into h
+    say name + ": the lineage says " + h["verdict"]
+end

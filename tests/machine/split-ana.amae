@@ -1,0 +1,19 @@
+# Ana of scenario split (split.amae).
+written by "tests"
+learn "split.amae"
+
+soul vera is elsewhere
+
+soul ana
+    let saw = "apart"
+    consent to vera
+    together with vera
+        send vera "ana is here"
+        receive from vera into said
+        saw = "together"
+    apart
+        saw = "apart"
+    end
+    say "ana: " + saw
+    perform decide with "ana", 0, saw
+end

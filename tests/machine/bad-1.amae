@@ -1,0 +1,17 @@
+# The bad generation of slot 1 in the circle (circle.amae): it says it is
+# here, comes together with its witness and lets go at once.
+written by "tests"
+soul keeper0 is elsewhere
+soul keeper2 is elsewhere
+
+soul keeper1
+    let g = world "AMAE_GENERATION"
+    say "keeper1: generation " + g + " comes and lets go"
+    send keeper0 "generation " + g + " is here"
+    consent to keeper0
+    together with keeper0
+        withdraw consent from keeper0
+    apart
+        wait 600 seconds
+    end
+end

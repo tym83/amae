@@ -1,0 +1,10 @@
+# The image of slot 2 in the circle (circle.amae): its keeper.
+written by "tests"
+learn "circle.amae"
+
+soul keeper0 is elsewhere
+soul keeper1 is elsewhere
+
+soul keeper2
+    perform keep with 2
+end
