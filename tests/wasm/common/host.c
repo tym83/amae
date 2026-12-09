@@ -17,6 +17,15 @@
  * oldest first (answers and letters in arrival order, presence by instance
  * ID, timers by the earliest deadline).
  *
+ * With --machine=SOCKET --instance=N the instance joins others through a
+ * broker on a Unix socket (tests/wasm/broker.py), which carries letters,
+ * space and presence between host processes (design 6.4). A letter counts
+ * against the ring to its peer until the peer's host has delivered it; past
+ * MACHINE_RING letters letter_send returns 0 and a space event follows when
+ * one is delivered. A watchdog thread tells the broker when one call of
+ * amae_step has lasted longer than the absence period, so the others hear
+ * of the absence while the call still runs.
+ *
  * Exit codes of the host itself: 64 usage, 70 a fault of the module (a trap
  * other than out of memory, an error code from amae_step, an interface
  * mismatch), 71 a failure of the host (files). A start that fails exits 1:
@@ -32,6 +41,10 @@
 #include <sys/random.h>
 #include <time.h>
 #include <unistd.h>
+#include <poll.h>
+#include <pthread.h>
+#include <sys/socket.h>
+#include <sys/un.h>
 #include "engine.h"
 #include "selfos.h"
 
@@ -286,6 +299,10 @@ static struct {
     uint64_t absence_ns, seed, wall_ns;
     int seed_given, wall_given, jitter;
     uint32_t letter_full;
+    const char *machine;        /* the broker's socket */
+    uint32_t instance;
+    uint32_t drain;             /* --no-drain=N: after N letters, none is ever delivered */
+    int no_drain;
     uint32_t hears;             /* the peers this host hears now; presence_mask holds what the module was told */
     const char *journal_out, *journal_in, *snapshot_out, *snapshot_in, *letters_out, *steps_out, *engine_id;
     const char *module_path;
@@ -299,6 +316,137 @@ static unsigned nrefusals;
 static FILE *journal_out, *journal_in, *letters_out, *steps_out;
 static uint32_t steps;
 static uint64_t module_id, run_id;
+
+/* ---- The broker between instances ---- */
+
+#define MACHINE_RING 64u
+enum { FRAME_HELLO = 1, FRAME_LETTER, FRAME_PRESENCE, FRAME_CONSUMED, FRAME_STUCK, FRAME_RESET };
+static int broker = -1;
+static pthread_mutex_t broker_lock = PTHREAD_MUTEX_INITIALIZER;
+static uint32_t in_flight[32];
+static uint64_t call_started;   /* nonzero while amae_step runs */
+static struct so_module_letter *backlog;   /* letters from the broker beyond the module's queue */
+static size_t backlog_count, backlog_capacity;
+
+static void frame_send(uint8_t type, uint32_t a, const void *payload, uint32_t n)
+{
+    uint8_t head[9];
+    uint32_t length = 5 + n;
+    memcpy(head, &length, 4);
+    head[4] = type;
+    memcpy(head + 5, &a, 4);
+    pthread_mutex_lock(&broker_lock);
+    say(broker, head, sizeof head);
+    if (n) say(broker, payload, n);
+    pthread_mutex_unlock(&broker_lock);
+}
+
+static int read_all(int fd, void *p, size_t n)
+{
+    uint8_t *b = p;
+    while (n) {
+        ssize_t got = read(fd, b, n);
+        if (got < 0 && errno == EINTR) continue;
+        if (got <= 0) return 0;
+        b += got;
+        n -= (size_t)got;
+    }
+    return 1;
+}
+
+static uint64_t monotonic_ns(void);
+
+static void *watchdog(void *arg)
+{
+    (void)arg;
+    int told = 0;
+    for (;;) {
+        struct timespec pause = {0, 10000000};
+        nanosleep(&pause, NULL);
+        uint64_t began = __atomic_load_n(&call_started, __ATOMIC_ACQUIRE);
+        int stuck = began && monotonic_ns() - began > config.absence_ns;
+        if (stuck != told) {
+            told = stuck;
+            frame_send(FRAME_STUCK, (uint32_t)stuck, NULL, 0);
+        }
+    }
+    return NULL;
+}
+
+static void machine_join(void)
+{
+    struct sockaddr_un address = {.sun_family = AF_UNIX};
+    if (strlen(config.machine) >= sizeof address.sun_path) fail(EXIT_USAGE, "amae-host: the machine's socket path is too long");
+    strcpy(address.sun_path, config.machine);
+    broker = socket(AF_UNIX, SOCK_STREAM, 0);
+    if (broker < 0 || connect(broker, (struct sockaddr *)&address, sizeof address) < 0)
+        fail(EXIT_HOST, "amae-host: cannot reach the machine at %s", config.machine);
+    frame_send(FRAME_HELLO, config.instance, NULL, 0);
+    pthread_t thread;
+    if (pthread_create(&thread, NULL, watchdog, NULL)) fail(EXIT_HOST, "amae-host: no watchdog");
+    pthread_detach(thread);
+}
+
+/* One frame from the broker into the host's queues; 0 when it closed. */
+static int machine_frame(void)
+{
+    uint32_t length;
+    uint8_t head[5];
+    static uint8_t payload[SO_LETTER_MAX_PAYLOAD];
+    if (!read_all(broker, &length, 4) || length < 5 || length > 5 + SO_LETTER_MAX_PAYLOAD || !read_all(broker, head, 5))
+        return 0;
+    uint32_t a, n = length - 5;
+    memcpy(&a, head + 1, 4);
+    if (n && !read_all(broker, payload, n)) return 0;
+    switch (head[0]) {
+    case FRAME_LETTER:
+        if (config.no_drain && !config.drain) break;
+        if (config.no_drain) config.drain--;
+        if (backlog_count == backlog_capacity) {
+            backlog_capacity = backlog_capacity ? backlog_capacity * 2 : 64;
+            backlog = realloc(backlog, backlog_capacity * sizeof *backlog);
+            if (!backlog) fail(EXIT_HOST, "amae-host: out of host memory");
+        }
+        backlog[backlog_count] = (struct so_module_letter){.peer = a, .kind = SO_LETTER_KIND_PROTOCOL, .length = n};
+        memcpy(backlog[backlog_count].bytes, payload, n);
+        backlog_count++;
+        break;
+    case FRAME_PRESENCE:
+        if (a < 32) {
+            if (n && payload[0]) config.hears |= 1u << a;
+            else config.hears &= ~(1u << a);
+        }
+        break;
+    case FRAME_CONSUMED:
+        if (a < 32 && in_flight[a]) in_flight[a]--;
+        break;
+    case FRAME_RESET:
+        if (a < 32) in_flight[a] = 0;
+        break;
+    }
+    return 1;
+}
+
+/* Take what the broker has sent, waiting at most timeout_ms (-1: until
+ * something comes), and move the backlog into the module's queue. */
+static void machine_poll(int timeout_ms)
+{
+    if (broker < 0) return;
+    for (;;) {
+        struct pollfd p = {broker, POLLIN, 0};
+        int r = poll(&p, 1, timeout_ms);
+        if (r < 0 && errno == EINTR) continue;
+        if (r <= 0) break;
+        if (!machine_frame()) fail(EXIT_HOST, "amae-host: the machine went away");
+        timeout_ms = 0;
+    }
+    size_t moved = 0;
+    while (moved < backlog_count && debt.in_count < QUEUE) debt.incoming[debt.in_count++] = backlog[moved++];
+    if (moved) {
+        backlog_count -= moved;
+        memmove(backlog, backlog + moved, backlog_count * sizeof *backlog);
+    }
+}
 
 static uint8_t *memory_range(uint32_t p, uint32_t n)
 {
@@ -331,7 +479,8 @@ int32_t host_import(unsigned op, uint64_t a, uint32_t b, uint32_t c, uint32_t d)
         uint8_t *p = memory_range(c, d);
         if (b != SO_LETTER_KIND_PROTOCOL || d > SO_LETTER_MAX_PAYLOAD) result = -(int32_t)SO_AMAE_EINVAL;
         else if (!p) result = -(int32_t)SO_AMAE_EINVAL;
-        else if (s->out_count == QUEUE || refused_so_far((uint32_t)a) < config.letter_full) {
+        else if (s->out_count == QUEUE || refused_so_far((uint32_t)a) < config.letter_full
+                 || (broker >= 0 && a < 32 && in_flight[a] >= MACHINE_RING)) {
             s->blocked_peer = (uint32_t)a;
             s->blocked = 1;
             result = 0;
@@ -464,6 +613,7 @@ static void settle(const uint8_t *event, uint32_t length)
                 break;
             }
     } else if (h.kind == SO_EVENT_LETTER && s->in_count) {
+        if (broker >= 0) frame_send(FRAME_CONSUMED, s->incoming[0].peer, NULL, 0);
         s->in_count--;
         memmove(s->incoming, s->incoming + 1, s->in_count * sizeof s->incoming[0]);
     } else if (h.kind == SO_EVENT_PRESENCE && length >= 24) {
@@ -518,7 +668,9 @@ static uint32_t deliver(const uint8_t *event, uint32_t length)
     memcpy(&h, event, sizeof h);
     if (h.kind == SO_EVENT_SPACE) debt.blocked = 0;
     uint64_t args[2] = {ptr, length};
+    __atomic_store_n(&call_started, monotonic_ns(), __ATOMIC_RELEASE);
     uint32_t result = call_i32("amae_step", 2, args);
+    __atomic_store_n(&call_started, 0, __ATOMIC_RELEASE);
     steps++;
     if (steps_out) {
         fprintf(steps_out, "%u %u\n", h.kind, result);
@@ -543,6 +695,10 @@ static void drain_letters(void)
 {
     for (unsigned i = 0; i < debt.out_count; i++) {
         struct so_module_letter *l = &debt.outgoing[i];
+        if (broker >= 0) {
+            if (l->peer < 32) in_flight[l->peer]++;
+            frame_send(FRAME_LETTER, l->peer, l->bytes, l->length);
+        }
         if (!letters_out) continue;
         fprintf(letters_out, "to=%u kind=%u bytes=", l->peer, l->kind);
         for (uint32_t j = 0; j < l->length && j < SO_LETTER_MAX_PAYLOAD; j++) fprintf(letters_out, "%02x", l->bytes[j]);
@@ -560,6 +716,7 @@ static int next_event(struct event *e)
 {
     struct so_module_debt *s = &debt;
     drain_letters();
+    machine_poll(0);
     uint64_t now = now_ns();
     if (s->request_count) {
         header(e, SO_EVENT_ANSWER, now);
@@ -579,7 +736,8 @@ static int next_event(struct event *e)
         put(e, zero, (4 - l->length % 4) % 4);
         return 1;
     }
-    if (s->blocked && s->out_count < QUEUE) {
+    if (s->blocked && s->out_count < QUEUE
+        && (broker < 0 || s->blocked_peer >= 32 || in_flight[s->blocked_peer] < MACHINE_RING)) {
         header(e, SO_EVENT_SPACE, now);
         put(e, &s->blocked_peer, 4);
         return 1;
@@ -604,6 +762,17 @@ static int next_event(struct event *e)
     if (s->more) {
         header(e, SO_EVENT_CONTINUE, now);
         return 1;
+    }
+    if (broker >= 0) {
+        /* wait for the broker or the earliest timer, whichever comes first */
+        int ms = -1;
+        if (earliest != QUEUE) {
+            uint64_t deadline = s->timers[earliest];
+            now = monotonic_ns();
+            ms = deadline > now ? (int)((deadline - now + 999999) / 1000000) : 0;
+        }
+        machine_poll(ms);
+        return next_event(e);
     }
     if (earliest != QUEUE) {
         uint64_t deadline = s->timers[earliest];
@@ -725,7 +894,7 @@ static void usage(void)
          "          [--absence-ns=N] [--seed=N] [--wall-ns=N] [--env NAME=VALUE]... [--interface-version=N]\n"
          "          [--letter-full=N] [--letter=PEER:HEX]... [--letters-out=FILE] [--presence=PEER:0|1]...\n"
          "          [--jitter] [--journal-out=FILE | --journal-in=FILE] [--snapshot-out=FILE] [--snapshot-in=FILE]\n"
-         "          [--steps-out=FILE]\n"
+         "          [--steps-out=FILE] [--machine=SOCKET --instance=N [--no-drain=N]]\n"
          "          MODULE.wasm [ARG...]\n"
          "       %s --version | --stack-size N --func EXPORT MODULE.wasm [INT...] | --script MODULE.wasm",
          engine_name(), engine_name());
@@ -805,6 +974,9 @@ static int program(int argc, char **argv)
         else if (IS("--letter")) add_letter(value);
         else if (IS("--letters-out")) config.letters_out = value;
         else if (IS("--presence")) add_presence(value);
+        else if (IS("--machine")) config.machine = value;
+        else if (IS("--no-drain")) { config.drain = u32_option(a, value); config.no_drain = 1; }
+        else if (IS("--instance")) config.instance = u32_option(a, value);
         else if (IS("--steps-out")) config.steps_out = value;
         else if (IS("--journal-out")) config.journal_out = value;
         else if (IS("--journal-in")) config.journal_in = value;
@@ -881,6 +1053,7 @@ static int program(int argc, char **argv)
             if (fwrite(JOURNAL_MAGIC, 1, 8, journal_out) != 8 || fwrite(&config.letter_full, 4, 1, journal_out) != 1)
                 fail(EXIT_HOST, "amae-host: cannot write the journal");
         }
+        if (config.machine) machine_join();
         uint32_t init = call_i32("amae_init", 0, NULL);
         if (init) fail(EXIT_FAULT, "amae-host: amae_init returned error %u", init);
         run_id = config.runs;
