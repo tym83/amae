@@ -1,0 +1,12 @@
+written by "tests"
+soul vera is elsewhere
+
+soul ana
+    wait for silence
+    say "ana: silence"
+end
+
+soul olga
+    receive from vera into said
+    say "olga: " + said
+end

@@ -1,0 +1,71 @@
+#!/bin/sh
+# amae-machine: several hosted instances of Amae over one machine file, whose
+# souls write each other letters (design 6.4).
+#
+#   amae-machine 3 prog.amae               three instances of one program
+#   amae-machine a.amae b.amae c.amae      one instance of each program
+#   amae-machine -o DIR ...                each instance's output in DIR/<i>.out,
+#                                          DIR/<i>.err and its exit code in DIR/<i>.code
+#
+# Without -o every line an instance says or complains is shown with its
+# number. The machine exits with the first nonzero exit code of its
+# instances, in their order, or 0. Instances read AMAE_ABSENCE (milliseconds)
+# for how long a silent neighbour is waited for.
+set -e
+home=${AMAE_HOME:-$(cd "$(dirname "$0")/.." && pwd)}
+usage() {
+    echo 'amae: usage: amae-machine [-o dir] (count program.amae | program.amae...)' >&2
+    exit 64
+}
+out=
+case $1 in
+    -o) [ $# -ge 2 ] || usage; out=$2; shift 2 ;;
+    --help) usage ;;
+esac
+[ $# -ge 1 ] || usage
+count=
+case $1 in
+    *[!0-9]*) ;;
+    *) count=$1; shift; [ $# -eq 1 ] || usage ;;
+esac
+[ $# -ge 1 ] || usage
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+programs=
+i=0
+if [ -n "$count" ]; then
+    [ "$count" -ge 1 ] && [ "$count" -le 8 ] || usage
+    "$home/bin/tc" "$1" -o "$work/prog"
+    while [ $i -lt "$count" ]; do programs="$programs $work/prog"; i=$((i + 1)); done
+else
+    for source in "$@"; do
+        "$home/bin/tc" "$source" -o "$work/prog$i"
+        programs="$programs $work/prog$i"
+        i=$((i + 1))
+    done
+fi
+[ -z "$out" ] || mkdir -p "$out"
+AMAE_MACHINE=$work/machine
+export AMAE_MACHINE
+i=0
+pids=
+for program in $programs; do
+    if [ -n "$out" ]; then
+        ( set +e; AMAE_INSTANCE=$i "$program" > "$out/$i.out" 2> "$out/$i.err"; echo $? > "$out/$i.code" ) &
+    else
+        ( set +e; AMAE_INSTANCE=$i "$program" 2>&1; echo "exit $?" ) 2>&1 | sed "s/^/$i: /" &
+    fi
+    pids="$pids $!"
+    i=$((i + 1))
+done
+for pid in $pids; do wait "$pid" || true; done
+code=0
+if [ -n "$out" ]; then
+    i=0
+    for program in $programs; do
+        c=$(cat "$out/$i.code")
+        [ "$code" -ne 0 ] || code=$c
+        i=$((i + 1))
+    done
+fi
+exit "$code"

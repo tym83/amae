@@ -22,4 +22,8 @@ uint64_t pf_entropy(void);                           /* seed for chance */
 int      pf_timer_set(uint64_t deadline_ns);         /* a timer event at the deadline; negative on error */
 void     pf_finish(int code);                        /* the world ended with this code; returns */
 _Noreturn void pf_out_of_memory(void);               /* after "amae: out of memory": exit 1, halt, or trap */
+/* letters between instances (design 6.4) */
+int      pf_letter_send(int instance, const void *msg, size_t n);  /* 1 sent, 0 when full (a space event follows), negative on error */
+uint64_t pf_epoch(void);                             /* this start of the instance; later starts are larger */
+uint64_t pf_absence_ns(void);                        /* how long a silent neighbour is waited for */
 #endif

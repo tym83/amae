@@ -4,10 +4,11 @@
 #include "alloc.h"
 #include <stdint.h>
 #include "../lib/mem.h"
+#include "../lib/local.h"
 #define ALIGN 16u
 #define TAG ALIGN
 #define MIN_BLOCK (3 * ALIGN)
-static unsigned char *heap_begin, *heap_end;
+static AMAE_INSTANCE_LOCAL unsigned char *heap_begin, *heap_end;
 static size_t block_size(const unsigned char *p) { return *(const size_t *)p & ~(size_t)(ALIGN - 1); }
 static int allocated(const unsigned char *p) { return *(const size_t *)p & 1; }
 static void tag(unsigned char *p, size_t size, int used) {

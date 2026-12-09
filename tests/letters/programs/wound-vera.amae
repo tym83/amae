@@ -1,0 +1,20 @@
+written by "tests"
+soul ana is elsewhere
+
+soul vera
+    while not (resentment toward ana)
+        wait
+    end
+    forgive ana
+    receive from ana into said
+    send ana "forgiven"
+    receive from ana into said
+    warm to ana
+    send ana "accepted"
+    receive from ana into said
+    thank ana
+    send ana "welcome"
+    receive from ana into said
+    say "vera: trust " + (trust ana) + ", commitment " + (commitment ana) + ", scars " + (scars of ana) + ", resentment " + (resentment toward ana)
+    send ana "bye"
+end

@@ -1,0 +1,13 @@
+written by "tests"
+soul vera is elsewhere
+
+soul ana
+    consent to vera
+    together with vera
+        say "ana: together"
+        receive from vera into said
+        say "ana: " + said
+    apart
+        say "ana: apart at " + now
+    end
+end

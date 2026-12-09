@@ -1,0 +1,13 @@
+written by "tests"
+soul vera is elsewhere
+
+soul ana
+    let i = 1
+    while i <= 10000
+        cry "" + now
+        send vera i
+        i = i + 1
+        recall i
+    end
+    say "ana: sent 10000 letters"
+end

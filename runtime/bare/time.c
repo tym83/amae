@@ -2,11 +2,12 @@
  * sampled consistently at boot; wall time thereafter advances monotonically. */
 #include "../platform.h"
 #include "io.h"
+#include "../lib/local.h"
 static volatile uint32_t *const apic = (volatile uint32_t *)0xfee00000;
 static uint64_t boot_tsc, tsc_interval;
 static uint32_t apic_interval;
 static double epoch;
-volatile uint32_t bare_wakeup;
+AMAE_INSTANCE_LOCAL volatile uint32_t bare_wakeup;
 struct Gate { uint16_t low, selector; uint8_t ist, flags; uint16_t middle; uint32_t high, reserved; } __attribute__((packed));
 static struct Gate idt[256];
 extern void bare_timer_interrupt(void), bare_spurious_interrupt(void), bare_ipi_interrupt(void);
@@ -71,6 +72,16 @@ void bare_time_init(void) {
     epoch = rtc(); boot_tsc = rdtsc();
     __asm__ volatile("sti");
 }
+/* An application processor: the BSP's interrupt table and calibration, its
+ * own local APIC. */
+void bare_time_init_ap(void) {
+    struct { uint16_t size; uintptr_t base; } __attribute__((packed)) desc = {sizeof idt - 1, (uintptr_t)idt};
+    __asm__ volatile("lidt %0" :: "m"(desc));
+    apic[0xf0 / 4] = 0x1ff;
+    apic[0x3e0 / 4] = 3;
+    apic[0x380 / 4] = 0;
+    apic[0x320 / 4] = 0x40;
+}
 uint64_t pf_monotonic_ns(void) {
     uint64_t ticks = rdtsc() - boot_tsc;
     /* Quotient/remainder avoids overflow without a libgcc 128-bit divide. */
@@ -100,8 +111,8 @@ int bare_wait(uint64_t deadline) {
 }
 /* Timers the core asked for. A few suffice: the core arms one only when no
  * earlier one is owed. */
-static uint64_t armed[64];
-static int narmed;
+static AMAE_INSTANCE_LOCAL uint64_t armed[64];
+static AMAE_INSTANCE_LOCAL int narmed;
 int pf_timer_set(uint64_t deadline) {
     if (narmed == (int)(sizeof armed / sizeof *armed)) return -11;
     armed[narmed++] = deadline;

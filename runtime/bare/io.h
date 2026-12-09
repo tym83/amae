@@ -12,4 +12,10 @@ int bare_wait(uint64_t deadline_ns);
 uint64_t bare_next_timer(void);             /* the earliest armed deadline, or UINT64_MAX */
 void bare_timer_fired(uint64_t deadline_ns);
 _Noreturn void bare_exit(int code);
+void bare_time_init_ap(void);
+/* Several instances in one image (design 6.4): how many, and which one this
+ * CPU runs. Their lines are prefixed with the instance on COM1 to COM3. */
+extern int bare_instances;
+int bare_me(void);
+void bare_flush_lines(void);
 #endif

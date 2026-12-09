@@ -1,0 +1,38 @@
+written by "tests"
+
+soul ana
+    meet vera
+    knowingly wound vera
+    send vera "wounded"
+    receive from vera into said
+    apologize to vera for scar 1
+    warm to vera
+    send vera "sorry"
+    receive from vera into said
+    thank vera
+    send vera "thanks"
+    receive from vera into said
+    say "ana: trust " + (trust vera) + ", commitment " + (commitment vera) + ", scars " + (scars of vera) + ", ashamed " + (ashamed before vera)
+    send vera "bye"
+    receive from vera into said
+    knowingly leave vera
+end
+
+soul vera
+    meet ana
+    while not (resentment toward ana)
+        wait
+    end
+    forgive ana
+    receive from ana into said
+    send ana "forgiven"
+    receive from ana into said
+    warm to ana
+    send ana "accepted"
+    receive from ana into said
+    thank ana
+    send ana "welcome"
+    receive from ana into said
+    say "vera: trust " + (trust ana) + ", commitment " + (commitment ana) + ", scars " + (scars of ana) + ", resentment " + (resentment toward ana)
+    send ana "bye"
+end

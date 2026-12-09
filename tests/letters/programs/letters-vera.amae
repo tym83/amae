@@ -1,0 +1,17 @@
+written by "tests"
+soul ana is elsewhere
+
+soul vera
+    let i = 1
+    let wrong = 0
+    while i <= 10000
+        receive from ana into l
+        cry "" + now
+        if l != i
+            wrong = wrong + 1
+        end
+        i = i + 1
+        recall i wrong
+    end
+    say "vera: received " + (i - 1) + " letters, " + wrong + " out of order"
+end

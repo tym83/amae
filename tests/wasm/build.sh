@@ -62,7 +62,7 @@ nice "$cc" $flags -include "$here/host-wasm3/config.h" -I"$w3" \
     "$w3"/m3_bind.c "$w3"/m3_code.c "$w3"/m3_compile.c "$w3"/m3_core.c "$w3"/m3_deterministic.c \
     "$w3"/m3_env.c "$w3"/m3_exec.c "$w3"/m3_function.c "$w3"/m3_info.c "$w3"/m3_module.c \
     "$w3"/m3_parse.c "$w3"/m3_snapshot.c "$w3"/m3_validate.c "$w3"/m3_xxh64.c \
-    "$here/common/host.c" "$here/host-wasm3/engine.c" -lm -o "$out/host-wasm3"
+    "$here/common/host.c" "$here/host-wasm3/engine.c" -lm -lpthread -o "$out/host-wasm3"
 nice "$cc" $flags -I"$deps/wamr/core/iwasm/include" -DWAMR_REVISION="\"$(pin WAMR_COMMIT)\"" \
     "$here/common/host.c" "$here/host-wamr/engine.c" "$out/wamr/libvmlib.a" \
     -lm -lpthread -ldl -o "$out/host-wamr"

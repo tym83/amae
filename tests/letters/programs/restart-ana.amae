@@ -1,0 +1,16 @@
+written by "tests"
+soul vera is elsewhere
+
+soul ana
+    let n = 0
+    while n < 3
+        receive anyone into said from who
+        say "ana: " + who + " says " + said
+        n = n + 1
+        recall n
+    end
+end
+
+soul olga
+    wait 4 seconds
+end
