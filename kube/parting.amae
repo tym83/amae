@@ -93,192 +93,98 @@ ritual act what
     end
 end
 
-ritual count_pods_on node
-    let count = 0
+
+# Translate cluster protocol lines to neutral relational observations.
+ritual parting_observation nodes, pods
+    let leaving = []
+    let held = []
     let i = 1
-    while i <= note "pods"
-        recall count node
-        if word 2 of note ("pod " + i) == node
-            count = count + 1
-        end
+    while i <= length of nodes
+        let line = nodes[i]
+        put {"id": word 2 of line, "accepting": word 4 of line == "schedulable", "departing": word 5 of line == "leaving"} into leaving
+        recall nodes pods leaving held
         i = i + 1
     end
-    give back count
-end
-
-ritual first_pod_to_let_go node
-    let i = 1
-    while i <= note "pods"
-        recall node
-        let pod = note ("pod " + i)
-        if word 2 of pod == node and word 4 of pod != "none"
-            give back pod
-        end
+    i = 1
+    while i <= length of pods
+        let line = pods[i]
+        put {"id": word 1 of line, "kind": word 4 of line, "can_move": word 4 of line != "none", "holder": word 2 of line, "ready": word 3 of line == "ready"} into held
+        recall pods leaving held
         i = i + 1
     end
-    give back ""
+    give back {"leaving": leaving, "held": held}
 end
 
-ritual waiting_of owner
-    let count = 0
-    let i = 1
-    while i <= note "pods"
-        recall count owner
-        let pod = note ("pod " + i)
-        if word 4 of pod == owner and word 3 of pod == "waiting"
-            count = count + 1
+# Preserve the existing command and announcement protocol at the boundary.
+ritual parting_action action
+    let op = action["op"]
+    if op == "done"
+        give back "done"
+    end
+    let id = action["id"]
+    if op == "close"
+        give back "cordon " + id
+    end
+    if op == "closing"
+        give back "log " + id + " is leaving and takes no one new"
+    end
+    if op == "release"
+        give back "evict " + id
+    end
+    if op == "retry"
+        give back "log " + id + " has not gone yet; asking again"
+    end
+    if op == "departed"
+        give back "annotate node " + id + " amaenetes.io/left=true"
+    end
+    if op == "summary"
+        let many = action["count"] + " pods"
+        if action["count"] == 1
+            many = "1 pod"
         end
-        i = i + 1
+        give back "log " + id + " has left; it let go of " + many
     end
-    give back count
-end
-
-# Whether a pod is still on a node: 2 if it lives and works there, 1 if it
-# is there but on its way out, 0 if it is gone. A pod of a StatefulSet comes
-# back under its own name, so the name alone does not say it never left.
-ritual still_here name, node
-    let i = 1
-    while i <= note "pods"
-        recall name node
-        let pod = note ("pod " + i)
-        if word 1 of pod == name and word 2 of pod == node
-            if word 3 of pod == "ready"
-                give back 2
-            end
-            give back 1
+    if op == "released"
+        give back "log " + action["holder"] + " lets " + id + " go"
+    end
+    if op == "waiting_release"
+        give back "log " + action["holder"] + " waits for " + id + " to be let go"
+    end
+    if op == "waiting_replacement"
+        give back "log " + action["holder"] + " waits for " + id + " to bring a replacement up"
+    end
+    if op == "blocked"
+        if action["count"] == 1
+            give back "log " + id + " cannot leave: its last pod has nowhere to come back from"
         end
-        i = i + 1
+        give back "log " + id + " cannot leave: its last " + action["count"] + " pods have nowhere to come back from"
     end
-    give back 0
-end
-
-# Whether the last pod let go is gone and its owner has caught up.
-# An eviction can be refused, by a disruption budget for one; a pod that is
-# still working where it was after a while is asked again.
-ritual calm
-    note "why" = ""
-    if note "let go" == ""
-        give back 1
-    end
-    perform still_here with note "let go", note "let go from" into here
-    if here == 2
-        note "refused" = note "refused" + note "ticking"
-        if note "refused" >= 6
-            note "refused" = 0
-            perform act with "evict " + note "let go"
-            perform act with "log " + note "let go" + " has not gone yet; asking again"
-        end
-        note "why" = "waits for " + note "let go" + " to be let go"
-        give back 0
-    end
-    if here == 1
-        give back 0
-    end
-    perform waiting_of with note "owner" into waiting_now
-    if waiting_now > note "before"
-        note "why" = "waits for " + note "owner" + " to bring a replacement up"
-        give back 0
-    end
-    give back 1
-end
-
-ritual pods n
-    if n == 1
-        give back "1 pod"
-    end
-    give back n + " pods"
-end
-
-ritual farewell node, count
-    note ("let go " + node) = note ("let go " + node) + count
-end
-
-ritual remember_node name
-    if place of name in note "known" == 0
-        note "known" = note "known" + " " + name
-        note ("let go " + name) = 0
-        note ("said " + name) = ""
-    end
-end
-
-# A node that is stuck says why once, and again only when the reason changes.
-ritual complain name, what
-    if note ("said " + name) != what
-        perform act with "log " + what
-        note ("said " + name) = what
-    end
-end
-
-ritual reconcile
-    let sent = 0
-    perform calm into calm
-    let i = 1
-    while i <= note "nodes"
-        recall sent calm
-        let line = note ("node " + i)
-        let name = word 2 of line
-        perform remember_node with name
-        if word 5 of line == "leaving"
-            if word 4 of line == "schedulable"
-                perform act with "cordon " + name
-                perform act with "log " + name + " is leaving and takes no one new"
-            end
-            perform count_pods_on with name into count
-            if count == 0
-                perform act with "annotate node " + name + " amaenetes.io/left=true"
-                perform pods with note ("let go " + name) into many
-                perform act with "log " + name + " has left; it let go of " + many
-            else
-                if sent == 0 and not calm and note "why" != ""
-                    if note "let go from" == name
-                        perform complain with name, name + " " + note "why"
-                    end
-                end
-                if sent == 0 and calm
-                    perform first_pod_to_let_go with name into pod
-                    if pod == ""
-                        if count == 1
-                            perform complain with name, name + " cannot leave: its last pod has nowhere to come back from"
-                        else
-                            perform complain with name, name + " cannot leave: its last " + count + " pods have nowhere to come back from"
-                        end
-                    else
-                        note "let go" = word 1 of pod
-                        note "let go from" = name
-                        note "refused" = 0
-                        note "owner" = word 4 of pod
-                        perform waiting_of with word 4 of pod into waiting_before
-                        note "before" = waiting_before
-                        perform act with "evict " + word 1 of pod
-                        perform act with "log " + name + " lets " + word 1 of pod + " go"
-                        perform farewell with name, 1
-                        note ("said " + name) = ""
-                        sent = 1
-                    end
-                end
-            end
-        end
-        i = i + 1
-    end
-    perform act with "done"
 end
 
 # One line of what the cluster looks like.
 ritual take_in line
     if word 1 of line == "tick"
-        note "nodes" = 0
-        note "pods" = 0
+        note "nodes" = []
+        note "pods" = []
     end
     if word 1 of line == "node"
-        note "nodes" = note "nodes" + 1
-        note ("node " + note "nodes") = line
+        note "nodes" = note "nodes" + [line]
     end
     if word 1 of line == "pod"
-        note "pods" = note "pods" + 1
-        note ("pod " + note "pods") = part 5 (length of line) of line
+        note "pods" = note "pods" + [part 5 (length of line) of line]
     end
     if word 1 of line == "end"
-        perform reconcile
+        perform parting_observation with note "nodes", note "pods" into observed
+        perform part_reconcile with note "part state", observed["leaving"], observed["held"], note "ticking" into result
+        note "part state" = result["state"]
+        let acts = result["acts"]
+        let i = 1
+        while i <= length of acts
+            perform parting_action with acts[i] into command
+            perform act with command
+            recall result acts
+            i = i + 1
+        end
     end
 end
 
@@ -374,8 +280,7 @@ ritual watch what
 end
 
 soul operator
-    note "known" = ""
-    note "let go" = ""
+    note "part state" = {}
     note "looks" = 0
     note "ticking" = 1
     note "live" = world "KUBE_CONTEXT" != ""

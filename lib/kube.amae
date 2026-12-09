@@ -1,3 +1,5 @@
+learn "bonds.amae"
+
 # kube.amae: Kubernetes, as a Amae program sees it.
 #
 #   learn "kube.amae"
@@ -50,15 +52,6 @@ end
 
 # m[k], or `otherwise` when m has no k. JSON null reads as "", which has no
 # fields either.
-ritual field m, k, otherwise
-    if place of k in m > 0
-        if m[k] == ""
-            give back otherwise
-        end
-        give back m[k]
-    end
-    give back otherwise
-end
 
 ritual ends_with text, tail
     let n = length of text
@@ -274,7 +267,8 @@ ritual consent_of node, pod, bonds
         let st = bonds[key_]
         perform field with st, "health", "" into health
         perform field with st, "scars", 0 into marks
-        if health == "failing" and marks >= 3
+        perform trust_spoiled with st into spoiled
+        if spoiled
             give back "it has been failing with " + partner_name + ": " + marks + " scars"
         end
     end
@@ -560,59 +554,9 @@ end
 
 # Whether the key a comes before the key b: lists compared item by item,
 # each pair numbers or strings.
-ritual earlier a, b
-    let i = 1
-    while i <= length of a
-        if a[i] < b[i]
-            give back 1
-        end
-        if a[i] > b[i]
-            give back 0
-        end
-        i = i + 1
-    end
-    give back 0
-end
 
 # The items in the order of their keys; keys[i] is the key of items[i].
 # Stable bottom-up merge sort: O(n log n), including already sorted inputs.
-ritual sorted items, keys_
-    let width = 1
-    while width < length of items
-        let ordered = []
-        let ordered_keys = []
-        let start = 1
-        while start <= length of items
-            let middle = start + width
-            let finish = start + 2 * width
-            let left = start
-            let right = middle
-            while left < middle and left <= length of items or right < finish and right <= length of items
-                let take_left = right >= finish or right > length of items
-                if not take_left and left < middle and left <= length of items
-                    perform earlier with keys_[right], keys_[left] into precedes
-                    take_left = not precedes
-                end
-                if take_left
-                    put items[left] into ordered
-                    put keys_[left] into ordered_keys
-                    left = left + 1
-                else
-                    put items[right] into ordered
-                    put keys_[right] into ordered_keys
-                    right = right + 1
-                end
-                recall items keys_ width start middle finish left right ordered ordered_keys
-            end
-            start = finish
-            recall items keys_ width ordered ordered_keys
-        end
-        items = ordered
-        keys_ = ordered_keys
-        width = width * 2
-    end
-    give back items
-end
 
 # What is left of `left` once `r` is held there, and one pod fewer.
 ritual take_away left, r
@@ -672,62 +616,9 @@ end
 
 # A time as the API writes it, 2026-11-18T10:20:30Z (a fraction of a second
 # may follow), in whole seconds since 1970.
-ritual seconds_of stamp
-    let y = number of (part 1 4 of stamp)
-    let m = number of (part 6 7 of stamp)
-    let d = number of (part 9 10 of stamp)
-    if m <= 2
-        y = y - 1
-    end
-    let era = y / 400
-    let yoe = y - era * 400
-    let shift = 9
-    if m > 2
-        shift = 0 - 3
-    end
-    let doy = (153 * (m + shift) + 2) / 5 + d - 1
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
-    let days = era * 146097 + doe - 719468
-    let hours = number of (part 12 13 of stamp)
-    let minutes = number of (part 15 16 of stamp)
-    let rest = number of (part 18 19 of stamp)
-    give back days * 86400 + hours * 3600 + minutes * 60 + rest
-end
 
 # Seconds since 1970 as the API writes a time.
-ritual stamp_of at
-    let s = whole of at
-    let z = s / 86400
-    let rest = s - z * 86400
-    z = z + 719468
-    let era = z / 146097
-    let doe = z - era * 146097
-    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
-    let y = yoe + era * 400
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
-    let mp = (5 * doy + 2) / 153
-    let d = doy - (153 * mp + 2) / 5 + 1
-    let m = mp + 3
-    if mp >= 10
-        m = mp - 9
-    end
-    if m <= 2
-        y = y + 1
-    end
-    perform two_digits with m into mm
-    perform two_digits with d into dd
-    perform two_digits with rest / 3600 into hh
-    perform two_digits with rest % 3600 / 60 into mi
-    perform two_digits with rest % 60 into ss
-    give back "" + y + "-" + mm + "-" + dd + "T" + hh + ":" + mi + ":" + ss + "Z"
-end
 
-ritual two_digits n
-    if n < 10
-        give back "0" + n
-    end
-    give back "" + n
-end
 
 # ---------------------------------------------------- events and leases
 

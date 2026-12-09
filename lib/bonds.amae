@@ -1,0 +1,876 @@
+# Pure relational algorithms. All state and time are supplied by callers.
+#
+# part_reconcile state, leaving, held, ticking -> {state, acts}
+# Inputs are ordered lists; their order breaks selection ties.
+# leaving entries: id identifies a holder; accepting is 1 while it accepts
+# new resources; departing is 1 while it requests departure, 0 otherwise.
+# held entries: id identifies a resource; kind names its replacement group;
+# can_move is 1 when release is permitted; holder identifies its present
+# holder; ready is 1 when usable, 0 while waiting or being released.
+# All flags are numeric 0/1. Supply all holders and resources in each look,
+# including replacements elsewhere, so group readiness can be compared.
+# ticking is 1 for an elapsed retry step and 0 for an untimed observation.
+# There is no implicit clock; all other time-taking APIs receive at explicitly.
+#
+# Start state at {} and carry returned state into the next call. State fields:
+# known: holder IDs already seen; let go: last released resource ID (or "");
+# let go from: its holder; group: its replacement group; before: that group's
+# waiting count before release; refused: retry steps while still ready there;
+# why: last waiting action or {}; ticking: the supplied retry step flag.
+# counts maps holder IDs to cumulative releases; said maps holder IDs to
+# their last complaint action (or {}). Returned state has no acts field.
+#
+# acts is an ordered list of maps. op selects the action:
+# close/closing: id is the holder to close / announce as closing;
+# release/retry: id is the resource to release / announce as retried;
+# departed: id is the empty holder to mark departed;
+# summary: id is that holder and count its cumulative releases;
+# released: id is the resource and holder is the holder releasing it;
+# waiting_release: id is the resource and holder is the waiting holder;
+# waiting_replacement: id is the group and holder is the waiting holder;
+# blocked: id and holder identify the holder, count its immovable resources;
+# done: no other fields, ends this observation. Announcements are separate
+# actions to preserve their ordering relative to changes. The caller supplies
+# all wording and effects; this library only computes and returns values.
+
+ritual field m, k, otherwise
+    if place of k in m > 0
+        if m[k] == ""
+            give back otherwise
+        end
+        give back m[k]
+    end
+    give back otherwise
+end
+
+ritual earlier a, b
+    let i = 1
+    while i <= length of a
+        if a[i] < b[i]
+            give back 1
+        end
+        if a[i] > b[i]
+            give back 0
+        end
+        i = i + 1
+    end
+    give back 0
+end
+
+ritual sorted items, keys_
+    let width = 1
+    while width < length of items
+        let ordered = []
+        let ordered_keys = []
+        let start = 1
+        while start <= length of items
+            let middle = start + width
+            let finish = start + 2 * width
+            let left = start
+            let right = middle
+            while left < middle and left <= length of items or right < finish and right <= length of items
+                let take_left = right >= finish or right > length of items
+                if not take_left and left < middle and left <= length of items
+                    perform earlier with keys_[right], keys_[left] into precedes
+                    take_left = not precedes
+                end
+                if take_left
+                    put items[left] into ordered
+                    put keys_[left] into ordered_keys
+                    left = left + 1
+                else
+                    put items[right] into ordered
+                    put keys_[right] into ordered_keys
+                    right = right + 1
+                end
+                recall items keys_ width start middle finish left right ordered ordered_keys
+            end
+            start = finish
+            recall items keys_ width ordered ordered_keys
+        end
+        items = ordered
+        keys_ = ordered_keys
+        width = width * 2
+    end
+    give back items
+end
+
+ritual seconds_of stamp
+    let y = number of (part 1 4 of stamp)
+    let m = number of (part 6 7 of stamp)
+    let d = number of (part 9 10 of stamp)
+    if m <= 2
+        y = y - 1
+    end
+    let era = y / 400
+    let yoe = y - era * 400
+    let shift = 9
+    if m > 2
+        shift = 0 - 3
+    end
+    let doy = (153 * (m + shift) + 2) / 5 + d - 1
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+    let days = era * 146097 + doe - 719468
+    let hours = number of (part 12 13 of stamp)
+    let minutes = number of (part 15 16 of stamp)
+    let rest = number of (part 18 19 of stamp)
+    give back days * 86400 + hours * 3600 + minutes * 60 + rest
+end
+
+ritual stamp_of at
+    let s = whole of at
+    let z = s / 86400
+    let rest = s - z * 86400
+    z = z + 719468
+    let era = z / 146097
+    let doe = z - era * 146097
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
+    let y = yoe + era * 400
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+    let mp = (5 * doy + 2) / 153
+    let d = doy - (153 * mp + 2) / 5 + 1
+    let m = mp + 3
+    if mp >= 10
+        m = mp - 9
+    end
+    if m <= 2
+        y = y + 1
+    end
+    perform two_digits with m into mm
+    perform two_digits with d into dd
+    perform two_digits with rest / 3600 into hh
+    perform two_digits with rest % 3600 / 60 into mi
+    perform two_digits with rest % 60 into ss
+    give back "" + y + "-" + mm + "-" + dd + "T" + hh + ":" + mi + ":" + ss + "Z"
+end
+
+ritual two_digits n
+    if n < 10
+        give back "0" + n
+    end
+    give back "" + n
+end
+
+# Strict preference strings retain their order. Optional @ranks entries refine
+# ties with SHA-256; @tie_format supplies caller-specific text prefixes.
+ritual gs_tie_key proposer, acceptor, format_
+    perform field with format_, "proposer", "proposer:" into left
+    perform field with format_, "acceptor", " acceptor:" into right
+    give back hash of (left + proposer + right + acceptor)
+end
+
+ritual gs_preferences name, candidates, proposing, rankings, format_
+    let order = []
+    let i = 1
+    while i <= length of candidates
+        let other = candidates[i]
+        if proposing
+            perform gs_tie_key with name, other, format_ into tie
+        else
+            perform gs_tie_key with other, name, format_ into tie
+        end
+        put [rankings[other], tie, other] into order
+        recall name candidates proposing rankings format_ order
+        i = i + 1
+    end
+    perform sorted with candidates, order into ordered
+    give back ordered
+end
+ritual gs_match proposers, acceptors, likes, seats
+    perform gs_match_allowed with proposers, acceptors, likes, seats, {} into homes
+    give back homes
+end
+
+ritual gs_order items, keys_
+    perform sorted with items, keys_ into ordered
+    give back ordered
+end
+
+ritual gs_match_allowed proposers, acceptors, likes, seats, allowed
+    perform field with likes, "@ranks", {} into rankings
+    perform field with likes, "@tie_format", {} into format_
+    let shaped = {}
+    let names = proposers + " " + acceptors
+    let i = 1
+    while i <= words of names
+        let name = word i of names
+        perform gs_words with likes[name] into preference
+        if place of name in rankings > 0
+            perform gs_preferences with name, preference, place of name in proposers > 0, rankings[name], format_ into preference
+        end
+        shaped[name] = preference
+        recall names likes shaped proposers acceptors seats allowed rankings format_
+        i = i + 1
+    end
+    perform gs_words with proposers into ps
+    perform gs_words with acceptors into ns
+    let data = {"proposers": ps, "acceptors": ns, "likes": shaped, "seats": seats}
+    let ranks = {}
+    let held = {}
+    let counts = {}
+    let worst = {}
+    let homes = {}
+    let nexts = {}
+    let i = 1
+    while i <= length of data["acceptors"]
+        let nn = data["acceptors"][i]
+        counts[nn] = 0
+        worst[nn] = 0
+        let j = 1
+        while j <= length of data["likes"][nn]
+            ranks[nn + " " + data["likes"][nn][j]] = j
+            recall allowed data ranks held counts worst homes nexts i nn
+            j = j + 1
+        end
+        recall allowed data ranks held counts worst homes nexts
+        i = i + 1
+    end
+    i = 1
+    while i <= length of data["proposers"]
+        let pn = data["proposers"][i]
+        while pn != ""
+            perform field with nexts, pn, 1 into proposal
+            homes[pn] = "nowhere"
+            if proposal > length of data["likes"][pn]
+                pn = ""
+            else
+                let nn = data["likes"][pn][proposal]
+                nexts[pn] = proposal + 1
+                perform field with ranks, nn + " " + pn, 0 into rank
+                perform field with allowed, pn + " " + nn, 1 into permitted
+                if not permitted
+                    rank = 0
+                end
+                let room = data["seats"][nn]
+                let accepted = rank > 0 and counts[nn] < room
+                let displaced = ""
+                if not accepted and room > 0 and rank > 0
+                    if rank < worst[nn]
+                        displaced = data["likes"][nn][worst[nn]]
+                        held[nn + " " + displaced] = 0
+                        accepted = 1
+                    end
+                end
+                if accepted
+                    homes[pn] = nn
+                    held[nn + " " + pn] = 1
+                    if displaced == ""
+                        counts[nn] = counts[nn] + 1
+                    end
+                    if rank > worst[nn]
+                        worst[nn] = rank
+                    end
+                    if displaced != ""
+                        let last = worst[nn]
+                        perform field with held, nn + " " + data["likes"][nn][last], 0 into occupied
+                        while last > 0 and not occupied
+                            last = last - 1
+                            perform field with held, nn + " " + data["likes"][nn][last], 0 into occupied
+                            recall allowed data ranks held counts worst homes nexts i pn nn rank room accepted displaced
+                        end
+                        worst[nn] = last
+                    end
+                    pn = displaced
+                end
+            end
+            recall allowed data ranks held counts worst homes nexts i pn
+        end
+        recall allowed data ranks held counts worst homes nexts
+        i = i + 1
+    end
+    give back homes
+end
+
+ritual gs_words text
+    let result = []
+    let i = 1
+    while i <= words of text
+        put word i of text into result
+        recall text result
+        i = i + 1
+    end
+    give back result
+end
+
+ritual trust_health positive, negative
+    if negative < 0.01
+        give back "stable"
+    end
+    if positive >= 5 * negative
+        give back "stable"
+    end
+    if positive >= negative
+        give back "at risk"
+    end
+    give back "failing"
+end
+
+ritual trust_rounded x
+    give back whole of (x * 100 + 0.5) / 100.0
+end
+
+ritual trust_relate old, o, at
+    let st = {}
+    perform field with old, "step", 0 into step
+    st["step"] = step + 1
+    perform field with old, "forgiven", [] into forgiven
+    st["forgiven"] = forgiven
+    let fresh = 0
+    let names = ["positive", "criticism", "contempt", "defensiveness", "stonewalling"]
+    let negative = 0
+    let i = 1
+    while i <= length of names
+        perform field with old, names[i], 0 into was
+        perform trust_rounded with was * 0.99 + o[names[i]] into made
+        st[names[i]] = made
+        if i > 1
+            negative = negative + made
+            if o[names[i]] > 0
+                fresh = 1
+            end
+        end
+        recall names st old o negative fresh at
+        i = i + 1
+    end
+    perform field with old, "scars", 0 into carried
+    st["scars"] = carried + o["new scars"] + o["distance scars"]
+    if o["distance scars"] > 0
+        fresh = 1
+    end
+    perform trust_health with st["positive"], negative into health
+    names = ["bids", "towards", "away", "against"]
+    i = 1
+    while i <= length of names
+        perform field with old, names[i], 0 into was
+        perform trust_rounded with was * 0.99 + o[names[i]] into made
+        st[names[i]] = made
+        recall names old o st health fresh at negative
+        i = i + 1
+    end
+    if o["away"] > 0 or o["against"] > 0
+        fresh = 1
+    end
+    if st["bids"] > 0
+        st["turning"] = whole of (100 * st["towards"] / st["bids"])
+        if st["bids"] >= 20
+            if st["turning"] < 33
+                health = "failing"
+            else
+                if st["turning"] < 86 and health == "stable"
+                    health = "at risk"
+                end
+            end
+        end
+    end
+    st["phase"] = o["phase"]
+    st["language"] = o["language"]
+    perform field with old, "phase", "" into old_stage
+    perform field with old, "language", "" into old_tongue
+    if old_stage != st["phase"] or old_tongue != st["language"]
+        fresh = 1
+    end
+    perform field with old, "spokenLanguages", [] into spoken
+    if st["language"] != "" and place of st["language"] in spoken == 0
+        put st["language"] into spoken
+        o["told"] = o["told"] + [o["partner"]["name"] + " speaks " + st["language"]]
+    end
+    st["spokenLanguages"] = spoken
+    st["health"] = health
+    if negative >= 0.01
+        perform trust_rounded with st["positive"] / negative into ratio
+        st["ratio"] = "" + ratio
+    else
+        st["ratio"] = "-"
+    end
+    perform field with old, "health", "" into was_health
+    if health != was_health
+        fresh = 1
+    end
+    perform stamp_of with at into stamp
+    st["lastSeen"] = stamp
+    perform field with old, "history", [] into history
+    i = 1
+    while i <= length of o["told"]
+        history = history + [{"at": stamp, "what": o["told"][i]}]
+        fresh = 1
+        recall o history stamp st fresh at health was_health
+        i = i + 1
+    end
+    while length of history > 10
+        let rest = []
+        let k = 2
+        while k <= length of history
+            put history[k] into rest
+            recall history rest o st fresh at health was_health
+            k = k + 1
+        end
+        history = rest
+    end
+    st["history"] = history
+    st["members"] = o["members"]
+    give back {"state": st, "health": health, "was": was_health, "fresh": fresh}
+end
+
+ritual trust_spoiled st
+    perform field with st, "health", "" into health
+    perform field with st, "scars", 0 into marks
+    perform trust_unforgiven with st into marks
+    give back health == "failing" and marks >= 3
+end
+
+ritual trust_wariness st, weighty
+    perform field with st, "scars", 0 into wary
+    perform field with st, "health", "" into health
+    if health == "at risk"
+        wary = wary + 3
+    end
+    if health == "failing"
+        wary = wary + 10
+    end
+    if weighty
+        wary = wary * 2
+    end
+    give back wary
+end
+
+# Forgiveness records scar identities, never subtracting from the total.
+ritual trust_unforgiven st
+    perform field with st, "scars", 0 into total
+    perform field with st, "forgiven", [] into forgiven
+    let marked = {}
+    let i = 1
+    while i <= length of forgiven
+        let index = forgiven[i]["scar"]
+        if index >= 1 and index <= total
+            marked[index] = 1
+        end
+        recall st total forgiven marked
+        i = i + 1
+    end
+    give back total - length of marked
+end
+
+ritual trust_forgive st, at, reason
+    perform field with st, "scars", 0 into total
+    perform field with st, "step", 0 into step
+    perform field with st, "forgiven", [] into forgiven
+    let marked = {}
+    let i = 1
+    while i <= length of forgiven
+        marked[forgiven[i]["scar"]] = 1
+        recall st at reason total step forgiven marked
+        i = i + 1
+    end
+    perform stamp_of with at into stamp
+    i = 1
+    while i <= total
+        if place of i in marked == 0
+            put {"scar": i, "step": step, "at": stamp, "reason": reason} into forgiven
+        end
+        recall st reason total step forgiven marked stamp
+        i = i + 1
+    end
+    st["forgiven"] = forgiven
+    give back st
+end
+
+# Inspect serialized delimiters to distinguish containers without host APIs.
+# All scalar formatting remains the runtime's own JSON formatting.
+ritual trust_canonical value
+    let text = json of value
+    if part 1 1 of text == "{"
+        let names = keys of value
+        let order = []
+        let i = 1
+        while i <= length of names
+            put [names[i]] into order
+            recall value names order
+            i = i + 1
+        end
+        perform sorted with names, order into names
+        let result = {}
+        i = 1
+        while i <= length of names
+            perform trust_canonical with value[names[i]] into item
+            result[names[i]] = item
+            recall value names result
+            i = i + 1
+        end
+        give back result
+    end
+    if part 1 1 of text == "["
+        let result = []
+        let i = 1
+        while i <= length of value
+            perform trust_canonical with value[i] into item
+            put item into result
+            recall value result
+            i = i + 1
+        end
+        give back result
+    end
+    give back value
+end
+
+ritual trust_normalize st
+    let defaults = {"positive": 0, "criticism": 0, "contempt": 0, "defensiveness": 0, "stonewalling": 0, "scars": 0, "bids": 0, "towards": 0, "away": 0, "against": 0, "phase": "", "language": "", "spokenLanguages": [], "health": "", "ratio": "-", "lastSeen": "", "history": [], "members": {}, "step": 0, "forgiven": []}
+    let names = keys of defaults
+    let result = {}
+    let i = 1
+    while i <= length of names
+        perform field with st, names[i], defaults[names[i]] into value
+        result[names[i]] = value
+        recall st defaults names result
+        i = i + 1
+    end
+    if place of "turning" in st > 0
+        result["turning"] = st["turning"]
+    end
+    give back result
+end
+
+ritual trust_bytes st
+    # The formatter emits nan/inf/-inf for nonfinite values. Parsing its
+    # output rejects those tokens, including deeply nested or unknown fields.
+    let checked = meaning of json of st
+    perform trust_normalize with checked into normalized
+    perform trust_canonical with normalized into ordered
+    give back json of ordered
+end
+
+ritual trust_from_bytes bytes
+    perform trust_bytes with meaning of bytes into checked
+    give back meaning of checked
+end
+
+ritual mediate_record st, message, at
+    perform stamp_of with at into stamp
+    let history = st["history"] + [{"at": stamp, "what": message}]
+    let kept = []
+    let i = 1
+    while i <= length of history
+        if i > length of history - 10
+            put history[i] into kept
+        end
+        recall st history kept
+        i = i + 1
+    end
+    st["history"] = kept
+    give back st
+end
+
+ritual mediate_swaps swaps_, a, b, look, patience
+    let recent = []
+    let count_ = 0
+    let i = 1
+    while i <= length of swaps_
+        let s = swaps_[i]
+        if s["look"] > look - patience * 3
+            put s into recent
+            if (s["a"] == a and s["b"] == b) or (s["a"] == b and s["b"] == a)
+                count_ = count_ + 1
+            end
+        end
+        recall swaps_ a b recent count_ look patience
+        i = i + 1
+    end
+    give back {"recent": recent, "count": count_}
+end
+
+ritual mediate_observe st, seen, look, settings
+    let said = []
+    let path_ = ""
+    let i = 1
+    while i <= length of seen["parts"]
+        if i > 1
+            path_ = path_ + "."
+        end
+        path_ = path_ + seen["parts"][i]
+        recall st seen look settings said path_
+        i = i + 1
+    end
+    let side = seen["side"]
+    if length of keys of st == 0
+        st = {"path": path_, "side": side, "value": seen["value"], "elder": side, "values": {}, "swaps": [], "count": 0, "resolution": "", "owner": "", "between": [], "scars": 0, "history": [], "restore": {}}
+    end
+    let restored = st["restore"]
+    let own_restore = 0
+    if length of keys of restored > 0
+        own_restore = side == restored["side"] and seen["value"] == restored["value"]
+    end
+    let changed = (side != st["side"] or seen["value"] != st["value"]) and not own_restore
+    # A side returning to exactly the pre-restore value still overwrote
+    # our successful restoration, even if no intermediate look saw the restored value.
+    if length of keys of restored > 0 and not own_restore
+        changed = 1
+    end
+    let swaps_ = st["swaps"]
+    if side != st["side"] and seen["value"] != st["value"] and not own_restore
+        put {"a": st["side"], "b": side, "look": look} into swaps_
+        if st["resolution"] != ""
+            let pair_ = st["between"]
+            if (st["side"] == pair_[1] and side == pair_[2]) or (st["side"] == pair_[2] and side == pair_[1])
+                st["count"] = st["count"] + 1
+            end
+        end
+    end
+    perform mediate_swaps with swaps_, st["side"], side, look, settings["patience"] into counted
+    st["swaps"] = counted["recent"]
+    recall st seen settings look path_ side changed said
+    let values_ = st["values"]
+    if not own_restore
+        values_[side] = seen["value"]
+    end
+    st["values"] = values_
+    if st["resolution"] == "" and counted["count"] >= settings["threshold"]
+        st["between"] = [st["side"], side]
+        st["count"] = counted["count"]
+        st["resolution"] = "open"
+        st["began"] = look
+        st["latecomer"] = side
+        if side == st["elder"]
+            st["latecomer"] = st["side"]
+        end
+        let message = st["side"] + " and " + side + " keep overwriting " + path_
+        perform mediate_record with st, message, settings["at"] into st
+        put {"type": "Warning", "reason": "Conflict", "message": message} into said
+    end
+    recall st seen settings look path_ side changed said
+    st["side"] = side
+    st["value"] = seen["value"]
+    st["restore"] = {}
+    if st["resolution"] != ""
+        let pair_ = st["between"]
+        let agreed = seen["agreed"]
+        if place of agreed in pair_ == 0
+            agreed = ""
+        end
+        let loser = seen["parted"]
+        if agreed != ""
+            if st["resolution"] != "consent" or st["owner"] != agreed
+                st["resolution"] = "consent"
+                st["owner"] = agreed
+                let message = agreed + " keeps " + path_ + " by agreement"
+                perform mediate_record with st, message, settings["at"] into st
+                put {"type": "Normal", "reason": "Agreed", "message": message} into said
+            end
+        else
+            if st["resolution"] == "yielded" and changed and seen["side"] == st["latecomer"]
+                st["scars"] = st["scars"] + 1
+            end
+            if loser == pair_[1] or loser == pair_[2] or (st["resolution"] == "yielded" and st["scars"] >= 3)
+                if loser != pair_[1] and loser != pair_[2]
+                    loser = st["latecomer"]
+                end
+                let message = pair_[1] + " and " + pair_[2] + " cannot share " + path_ + "; " + loser + " must stop managing it"
+                if st["resolution"] != "parted"
+                    st["resolution"] = "parted"
+                    st["owner"] = pair_[1]
+                    if loser == pair_[1]
+                        st["owner"] = pair_[2]
+                    end
+                    perform mediate_record with st, message, settings["at"] into st
+                    put {"type": "Warning", "reason": "Parted", "message": message} into said
+                end
+            end
+            if st["resolution"] == "parted"
+                perform mediate_record with st, pair_[1] + " and " + pair_[2] + " remain parted over " + path_, settings["at"] into st
+            end
+            if st["resolution"] == "open" and look - st["began"] >= settings["patience"]
+                st["resolution"] = "yielded"
+                st["owner"] = st["elder"]
+                let message = st["latecomer"] + " yields " + path_ + " to " + st["elder"]
+                perform mediate_record with st, message, settings["at"] into st
+                put {"type": "Normal", "reason": "Yielded", "message": message} into said
+            end
+        end
+    end
+    recall st seen settings look path_ side said
+    let restore = ""
+    if st["resolution"] == "consent" or st["resolution"] == "yielded"
+        let chosen = st["owner"]
+        if side != chosen and place of chosen in st["values"] > 0
+            restore = chosen
+        end
+    end
+    give back {"state": st, "said": said, "restore": restore}
+end
+
+ritual mediate_restored st, side, at
+    st["restore"] = {"side": side, "value": st["values"][side]}
+    perform mediate_record with st, "Restored " + st["path"] + " to " + side, at into st
+    give back st
+end
+
+ritual part_count_held held, holder
+    let count = 0
+    let i = 1
+    while i <= length of held
+        recall count holder held
+        if held[i]["holder"] == holder
+            count = count + 1
+        end
+        i = i + 1
+    end
+    give back count
+end
+
+ritual part_first_movable held, holder
+    let i = 1
+    while i <= length of held
+        recall holder held
+        let item = held[i]
+        if item["holder"] == holder and item["can_move"]
+            give back item
+        end
+        i = i + 1
+    end
+    give back ""
+end
+
+ritual part_waiting_of held, owner
+    let count = 0
+    let i = 1
+    while i <= length of held
+        recall count owner held
+        let item = held[i]
+        if item["kind"] == owner and not item["ready"]
+            count = count + 1
+        end
+        i = i + 1
+    end
+    give back count
+end
+
+ritual part_still_here held, name, holder
+    let i = 1
+    while i <= length of held
+        recall name holder held
+        let item = held[i]
+        if item["id"] == name and item["holder"] == holder
+            if item["ready"]
+                give back 2
+            end
+            give back 1
+        end
+        i = i + 1
+    end
+    give back 0
+end
+
+ritual part_calm st, held
+    st["why"] = {}
+    if st["let go"] == ""
+        give back {"state": st, "calm": 1}
+    end
+    perform part_still_here with held, st["let go"], st["let go from"] into here
+    if here == 2
+        st["refused"] = st["refused"] + st["ticking"]
+        if st["refused"] >= 6
+            st["refused"] = 0
+            put {"op": "release", "id": st["let go"]} into st["acts"]
+            put {"op": "retry", "id": st["let go"]} into st["acts"]
+        end
+        st["why"] = {"op": "waiting_release", "id": st["let go"]}
+        give back {"state": st, "calm": 0}
+    end
+    if here == 1
+        give back {"state": st, "calm": 0}
+    end
+    perform part_waiting_of with held, st["group"] into waiting_now
+    if waiting_now > st["before"]
+        st["why"] = {"op": "waiting_replacement", "id": st["group"]}
+        give back {"state": st, "calm": 0}
+    end
+    give back {"state": st, "calm": 1}
+end
+
+ritual part_farewell st, holder, count
+    st["counts"][holder] = st["counts"][holder] + count
+    give back st
+end
+
+ritual part_remember_holder st, name
+    if place of name in st["known"] == 0
+        put name into st["known"]
+        st["counts"][name] = 0
+        st["said"][name] = {}
+    end
+    give back st
+end
+
+ritual part_complain st, name, what
+    what["holder"] = name
+    if st["said"][name] != what
+        put what into st["acts"]
+        st["said"][name] = what
+    end
+    give back st
+end
+
+ritual part_reconcile state, leaving, held, ticking
+    let defaults = {"known": [], "let go": "", "let go from": "", "refused": 0, "group": "", "before": 0, "why": {}, "counts": {}, "said": {}}
+    let names = keys of defaults
+    let st = state
+    let k = 1
+    while k <= length of names
+        perform field with st, names[k], defaults[names[k]] into value
+        st[names[k]] = value
+        recall state st leaving held ticking defaults names
+        k = k + 1
+    end
+    st["ticking"] = ticking
+    st["acts"] = []
+    let sent = 0
+    perform part_calm with st, held into result
+    st = result["state"]
+    let calm = result["calm"]
+    let i = 1
+    while i <= length of leaving
+        recall sent calm st leaving held
+        let subject = leaving[i]
+        let name = subject["id"]
+        perform part_remember_holder with st, name into st
+        if subject["departing"]
+            if subject["accepting"]
+                put {"op": "close", "id": name} into st["acts"]
+                put {"op": "closing", "id": name} into st["acts"]
+            end
+            perform part_count_held with held, name into count
+            if count == 0
+                put {"op": "departed", "id": name} into st["acts"]
+                put {"op": "summary", "id": name, "count": st["counts"][name]} into st["acts"]
+            else
+                if sent == 0 and not calm and length of st["why"] > 0
+                    if st["let go from"] == name
+                        perform part_complain with st, name, st["why"] into st
+                    end
+                end
+                if sent == 0 and calm
+                    perform part_first_movable with held, name into item
+                    if item == ""
+                        perform part_complain with st, name, {"op": "blocked", "id": name, "count": count} into st
+                    else
+                        st["let go"] = item["id"]
+                        st["let go from"] = name
+                        st["refused"] = 0
+                        st["group"] = item["kind"]
+                        perform part_waiting_of with held, item["kind"] into waiting_before
+                        st["before"] = waiting_before
+                        put {"op": "release", "id": item["id"]} into st["acts"]
+                        put {"op": "released", "id": item["id"], "holder": name} into st["acts"]
+                        perform part_farewell with st, name, 1 into st
+                        st["said"][name] = {}
+                        sent = 1
+                    end
+                end
+            end
+        end
+        recall sent calm st leaving held
+        i = i + 1
+    end
+    put {"op": "done"} into st["acts"]
+    let acts = st["acts"]
+    remove "acts" from st
+    give back {"state": st, "acts": acts}
+end

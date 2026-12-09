@@ -126,69 +126,8 @@ ritual owners_of object, values_
     give back result
 end
 
-ritual record_line st, message
-    perform stamp_of with now into stamp
-    let history = st["history"] + [{"at": stamp, "what": message}]
-    let kept = []
-    let i = 1
-    while i <= length of history
-        if i > length of history - 10
-            put history[i] into kept
-        end
-        recall st history kept
-        i = i + 1
-    end
-    st["history"] = kept
-    give back st
-end
-
-ritual announce st, object, type_, reason, message
-    perform record_line with st, message into st
-    endure
-        perform tell_event with object, type_, reason, message, "mediator"
-    when it hurts as pain
-        cry "mediator: " + pain
-    end
-    give back st
-end
-
-ritual agreement_of object, path_, pair_
-    perform annotation with object, "amaenetes.io/agreement" into text
-    let rows = lines of text
-    let i = 1
-    while i <= length of rows
-        let j = 1
-        while j <= length of pair_
-            if rows[i] == path_ + "=" + pair_[j]
-                give back pair_[j]
-            end
-            recall rows i path_ pair_
-            j = j + 1
-        end
-        recall rows path_ pair_
-        i = i + 1
-    end
-    give back ""
-end
 
 # One pair's rolling swaps. Intervening third managers never count for it.
-ritual swaps_for swaps_, a, b
-    let recent = []
-    let count_ = 0
-    let i = 1
-    while i <= length of swaps_
-        let s = swaps_[i]
-        if s["look"] > note "look" - note "patience" * 3
-            put s into recent
-            if (s["a"] == a and s["b"] == b) or (s["a"] == b and s["b"] == a)
-                count_ = count_ + 1
-            end
-        end
-        recall swaps_ a b recent count_
-        i = i + 1
-    end
-    give back {"recent": recent, "count": count_}
-end
 
 ritual restore_field st, object, resource, item
     let chosen = st["owner"]
@@ -211,57 +150,14 @@ ritual restore_field st, object, resource, item
     endure
         ask world "jq -c 'walk(if type == \"string\" and startswith(\"amae-json:\") then .[10:] | if . == \"true\" or . == \"false\" or . == \"null\" then fromjson else . end else . end)'" telling patch_ into raw
         perform kubectl_telling with "patch " + r + " " + name + " -n " + ns + " --type=merge --field-manager=" + manager + " --patch-file=/dev/stdin", raw
-        st["restore"] = {"manager": chosen, "value": values_[chosen]}
-        perform announce with st, object, "Normal", "Restored", "Restored " + st["path"] + " to " + chosen into st
+        perform mediate_restored with st, chosen, now into st
+        perform tell_event with object, "Normal", "Restored", "Restored " + st["path"] + " to " + chosen, "mediator"
     when it hurts as pain
         cry "mediator: " + pain
     end
     give back st
 end
 
-ritual resolve_field st, object, resource, item, changed
-    let pair_ = st["between"]
-    let path_ = st["path"]
-    perform agreement_of with object, path_, pair_ into agreed
-    perform annotation with object, "amaenetes.io/parted" into loser
-    if agreed != ""
-        if st["resolution"] != "consent" or st["owner"] != agreed
-            st["resolution"] = "consent"
-            st["owner"] = agreed
-            perform announce with st, object, "Normal", "Agreed", agreed + " keeps " + path_ + " by agreement" into st
-        end
-    else
-        if st["resolution"] == "yielded" and changed and item["manager"] == st["latecomer"]
-            st["scars"] = st["scars"] + 1
-        end
-        if loser == pair_[1] or loser == pair_[2] or (st["resolution"] == "yielded" and st["scars"] >= 3)
-            if loser != pair_[1] and loser != pair_[2]
-                loser = st["latecomer"]
-            end
-            let message = pair_[1] + " and " + pair_[2] + " cannot share " + path_ + "; " + loser + " must stop managing it"
-            if st["resolution"] != "parted"
-                st["resolution"] = "parted"
-                st["owner"] = pair_[1]
-                if loser == pair_[1]
-                    st["owner"] = pair_[2]
-                end
-                perform announce with st, object, "Warning", "Parted", message into st
-            end
-        end
-        if st["resolution"] == "parted"
-            perform record_line with st, pair_[1] + " and " + pair_[2] + " remain parted over " + path_ into st
-        end
-        if st["resolution"] == "open" and note "look" - st["began"] >= note "patience"
-            st["resolution"] = "yielded"
-            st["owner"] = st["elder"]
-            perform announce with st, object, "Normal", "Yielded", st["latecomer"] + " yields " + path_ + " to " + st["elder"] into st
-        end
-    end
-    if st["resolution"] == "consent" or st["resolution"] == "yielded"
-        perform restore_field with st, object, resource, item into st
-    end
-    give back st
-end
 
 ritual publish_quarrel st, object, resource, key_
     let name = "quarrel-" + part 1 24 of hash of key_
@@ -280,56 +176,46 @@ end
 
 ritual observe_field object, resource, path_, item, object_key, st
     let key_ = object_key + "/" + json of item["parts"]
-    let manager = item["manager"]
-    if length of keys of st == 0
-        st = {"object": object_key, "path": path_, "manager": manager, "value": item["value"], "elder": manager, "values": {}, "swaps": [], "count": 0, "resolution": "", "owner": "", "between": [], "scars": 0, "history": [], "restore": {}}
+    # Agreements can name a pair that opens on this very observation.
+    perform annotation with object, "amaenetes.io/agreement" into text
+    let rows = lines of text
+    let agreed = ""
+    let pair_ = []
+    if length of st > 0
+        pair_ = st["between"]
+        if length of pair_ == 0
+            pair_ = [st["side"], item["manager"]]
+        end
     end
-    let restored = st["restore"]
-    let own_restore = 0
-    if length of keys of restored > 0
-        own_restore = manager == restored["manager"] and item["value"] == restored["value"]
-    end
-    let changed = (manager != st["manager"] or item["value"] != st["value"]) and not own_restore
-    # A controller returning to exactly the pre-restore value still overwrote
-    # our successful patch, even if no intermediate look saw the restored value.
-    if length of keys of restored > 0 and not own_restore
-        changed = 1
-    end
-    let swaps_ = st["swaps"]
-    if manager != st["manager"] and item["value"] != st["value"] and not own_restore
-        put {"a": st["manager"], "b": manager, "look": note "look"} into swaps_
-        if st["resolution"] != ""
-            let pair_ = st["between"]
-            if (st["manager"] == pair_[1] and manager == pair_[2]) or (st["manager"] == pair_[2] and manager == pair_[1])
-                st["count"] = st["count"] + 1
+    let i = 1
+    while i <= length of rows
+        let prefix = path_ + "="
+        if part 1 (length of prefix) of rows[i] == prefix
+            let candidate = part (length of prefix + 1) (length of rows[i]) of rows[i]
+            if agreed == "" and place of candidate in pair_ > 0
+                agreed = candidate
             end
         end
+        recall object resource path_ item object_key st key_ rows agreed pair_
+        i = i + 1
     end
-    perform swaps_for with swaps_, st["manager"], manager into counted
-    st["swaps"] = counted["recent"]
-    recall object resource path_ item object_key key_ manager changed
-    let values_ = st["values"]
-    if not own_restore
-        values_[manager] = item["value"]
-    end
-    st["values"] = values_
-    if st["resolution"] == "" and counted["count"] >= note "threshold"
-        st["between"] = [st["manager"], manager]
-        st["count"] = counted["count"]
-        st["resolution"] = "open"
-        st["began"] = note "look"
-        st["latecomer"] = manager
-        if manager == st["elder"]
-            st["latecomer"] = st["manager"]
+    perform annotation with object, "amaenetes.io/parted" into loser
+    let seen = {"side": item["manager"], "value": item["value"], "parts": item["parts"], "agreed": agreed, "parted": loser}
+    perform mediate_observe with st, seen, note "look", {"patience": note "patience", "threshold": note "threshold", "at": now} into result
+    st = result["state"]
+    let said = result["said"]
+    i = 1
+    while i <= length of said
+        endure
+            perform tell_event with object, said[i]["type"], said[i]["reason"], said[i]["message"], "mediator"
+        when it hurts as pain
+            cry "mediator: " + pain
         end
-        perform announce with st, object, "Warning", "Conflict", st["manager"] + " and " + manager + " keep overwriting " + path_ into st
+        recall st object resource item key_ result said
+        i = i + 1
     end
-    recall object resource item key_ changed
-    st["manager"] = manager
-    st["value"] = item["value"]
-    st["restore"] = {}
-    if st["resolution"] != ""
-        perform resolve_field with st, object, resource, item, changed into st
+    if result["restore"] != ""
+        perform restore_field with st, object, resource, item into st
     end
     if st["resolution"] != ""
         endure

@@ -31,6 +31,7 @@ and how every feeling is counted.
 - [The compiler](#the-compiler)
 - [Constants](#constants)
 - [What Amae does not have](#what-amae-does-not-have)
+- [lib/bonds.amae](#libbondsamae)
 
 ## Programs and souls
 
@@ -1017,3 +1018,128 @@ them.
 
 - A ritual call is a statement, not an expression.
 - Strings cannot hold the character 0.
+
+## lib/bonds.amae
+
+`learn "bonds.amae"` provides pure relational algorithms. It imports nothing,
+performs no I/O, reads no clock and neither reads nor writes the caller's
+notes. Pass time explicitly as epoch seconds. Returned maps belong to the
+caller; keep them in notes between observations, or recall them on every loop
+turn. `lib/kube.amae` learns this library automatically.
+
+| Ritual | Arguments and result |
+|---|---|
+| `gs_match proposers, acceptors, likes, seats` | Space-separated names and preference strings, and a map of nonnegative capacities; returns `{proposer: acceptor}` with `"nowhere"` for unmatched proposers. |
+| `gs_match_allowed proposers, acceptors, likes, seats, allowed` | The same matching, excluding pairs whose `allowed[proposer + " " + acceptor]` is zero; omitted pairs are allowed. |
+| `gs_order items, keys_` | Stable lexicographic sorting, an alias of `sorted`; equal keys retain input order. |
+| `trust_health positive, negative` | `"stable"` below 0.01 negatives or at a ratio of at least 5:1, `"at risk"` at least 1:1, otherwise `"failing"`. |
+| `trust_relate old, moments, at` | Returns `{state, health, was, fresh}` after one observation. `old` may be `{}`. |
+| `trust_spoiled st` | One for failing health with at least three unforgiven scars, otherwise zero. |
+| `trust_forgive st, at, reason` | Marks every currently unforgiven scar, preserving its identity and the total count; returns updated state. |
+| `trust_wariness st, weighty` | Scars plus three for at-risk health or ten for failing health; doubled when `weighty` is nonzero. |
+| `trust_bytes st` | JSON status with a fixed top-level key order, numeric flags and no boolean or null values. |
+| `trust_from_bytes bytes` | Reads JSON and supplies missing status defaults. Unknown top-level extensions are omitted. |
+| `mediate_observe st, seen, look, settings` | Returns `{state, said, restore}` for one disputed resource field. |
+| `mediate_restored st, side, at` | Records a successful restoration and returns the updated state. |
+| `part_reconcile state, leaving, held, ticking` | Returns `{state, acts}` for one observation of gentle parting. |
+
+Matching uses proposer-led deferred acceptance, including displacement from
+full acceptors. Names must be distinct across the two sides. Preferences
+contain distinct names from the opposite side; acceptance requires both
+sides to list each other. Strict preference strings retain their supplied order. For ties, add
+`likes["@ranks"] = {name: {candidate: numericRank}}`; lower ranks win.
+Every listed candidate of a ranked participant needs a rank. Equal ranks
+are ordered by ascending `hash of ("proposer:" + p + " acceptor:" + a)`,
+the lowercase SHA-256 hexadecimal digest of that UTF-8 text. The pair is
+always oriented proposer then acceptor, even when ordering an acceptor's
+preferences. A digest collision falls back to candidate name.
+`likes["@tie_format"] = {"proposer": "prefix", "acceptor": "separator"}`
+overrides the two literal prefixes; those two metadata keys are reserved.
+`gs_tie_key proposer, acceptor, format_` exposes the same key calculation,
+with `{}` selecting the default. Amaenetes explicitly passes
+`{"proposer": "pod:", "acceptor": " node:"}` while building its original
+multi-component ranking keys, preserving its existing order. Ordered strings
+without `@ranks` are not re-sorted. Proposer optimality and strict stability
+are with respect to the deterministic refinement; the original tied ranks
+also have no strictly blocking pair (weak stability).
+Zero capacity is supported. Empty sides and empty preferences are allowed.
+
+Trust moments contain numeric `positive`, `criticism`, `contempt`,
+`defensiveness`, `stonewalling`, `new scars`, `distance scars`, `bids`,
+`towards`, `away`, and `against`; strings `phase` and `language`; a `members`
+map; and a `told` list of history messages. `partner.name` supplies the name
+when a language is first recorded. Signal weighting is done by the caller.
+Each `trust_relate` call increments `step` once and multiplies existing
+moment and bid totals by 0.99, rounding to two decimals as before. Elapsed
+wall time never changes fading: `at` supplies only timestamps (`lastSeen`
+and history). Replaying the same calls with the same arguments gives the
+same serialized bytes. Fading uses repeated multiplication, never host
+powers or logarithms. Decimal arithmetic uses addition, subtraction,
+multiplication and division; existing explicit whole-number rounding keeps
+the thresholds unchanged. Calendar remainder operations use integers.
+Scars never fade. `trust_forgive` does not constitute an observation or fade
+totals: it marks each unforgiven scar with `{scar, step, at, reason}` using
+the current observation step and a UTC timestamp. Repeated forgiveness is
+idempotent until new scars arrive. The total `scars` remains unchanged;
+`trust_spoiled` excludes marked identities, while `trust_wariness` still
+counts the permanent total. Amaenetes never calls forgiveness. With at least 20 bids, turning below 33% means failing and
+below 86% means at best at risk. History retains the last ten entries.
+`fresh` reports new negatives, distance scars, bids turned away or against,
+phase/language/health changes, or new history; the caller decides when to
+persist unchanged observations. State includes `health`, string `ratio`,
+`lastSeen`, `history`, `spokenLanguages`, `members`, and `turning` when bids exist.
+Serialization supplies zero numeric totals, empty strings/lists/maps, and
+`"-"` for an absent ratio. All map keys, at every depth, are sorted lexically; list order is retained.
+The neutral `members` map replaces the old adapter's `pods` field. Defaults
+also include `step=0` and `forgiven=[]`. `trust_bytes` validates the runtime's
+serialized input before normalization, rejecting NaN and positive or negative
+infinity even in nested values or unknown extensions. Finite numbers are
+printed solely through the runtime JSON formatter, without an alternative
+float formatter. Quoted strings such as `"nan"` remain ordinary strings.
+`trust_from_bytes` applies the same finite-number validation.
+
+Mediation starts with `{}`. `seen` contains `side`, `value` (serialized
+text), `parts` (field path components), `agreed` (side or empty string),
+and `parted` (side or empty string). `settings` contains `patience`,
+`threshold`, and `at`; the operators use six looks and three swaps. A rolling
+window of three times patience counts swaps between the same pair. `said`
+is an ordered list of `{type, reason, message}` events; their history is
+already recorded in `state`. `restore` is a side name or an empty string.
+The caller sends events, applies any restoration using `state.values`, calls
+`mediate_restored` only after success, emits its Restored event, then persists
+the quarrel. Resolution is empty, `open`, `consent`, `yielded`, or `parted`.
+Agreement wins over parting. Without agreement the latecomer yields after
+patience; three subsequent scars cause parting.
+
+Parting starts with `{}`. Its header comment documents every input, state
+and action field. `leaving` is an ordered list of `{id, accepting, departing}`:
+`id` identifies a holder, `accepting` is one while it accepts new resources,
+and `departing` is one while departure is requested. `held` is an ordered list
+of `{id, kind, can_move, holder, ready}`: resource identity, replacement group,
+permission to release, current holder identity, and readiness. Flags are
+numeric zero or one. Include resources on other holders so the library can
+wait for replacements of the same `kind` to become ready. `can_move=0`
+prevents release regardless of the group name. A resource still present but
+not ready is awaited; a still-ready resource is retried after six timed looks.
+Pass `ticking=1` for timed observations and zero for notifications. No clock
+is read and elapsed seconds are not inferred.
+
+Returned `acts` are ordered neutral maps whose `op` is `close`, `closing`,
+`release`, `retry`, `departed`, `summary`, `released`, `waiting_release`,
+`waiting_replacement`, `blocked`, or `done`. Every action except `done` has
+`id`; waiting/released/blocked announcements also carry `holder`, and
+summary/blocked carry `count`. See the library header for the identity's
+meaning in each operation. Announcements remain separate from changes,
+preserving their order. At most one new release is selected per observation;
+a refused earlier release can be retried. `kube/parting.amae` translates its
+existing line protocol into these observations and maps actions back to the
+same commands and messages, retaining all I/O. The core has no vocabulary
+specific to that adapter. State tracks known holders, last release, group
+waiting baseline, retry count and duplicate announcements; carry it unchanged
+between calls. The transient action list is not retained in state.
+
+The pure helpers `field`, `earlier`, `sorted`, `seconds_of`, `stamp_of`, and
+`two_digits` also live here under their existing names. `field` supplies a
+default for missing or empty-string fields; the time helpers convert UTC
+ISO timestamps and epoch seconds. No Kubernetes objects are required by
+any library ritual.
