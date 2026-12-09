@@ -112,6 +112,28 @@ ritual needs_host construct
     end
 end
 
+# Words told face to face need both souls in one world. What a soul names
+# here is checked once every declaration is known, against the souls that
+# live elsewhere.
+ritual face_to_face
+    if note "who" != ""
+        perform where with note "cj" into at
+        note "faces" = note "faces" + [[note "who", at, note "uname"]]
+    end
+end
+
+ritual check_elsewhere
+    let faces = note "faces"
+    let i = 1
+    while i <= length of faces
+        if place of (" " + faces[i][1] + " ") in note "elsewhere" > 0
+            perform refuse with "amae: " + faces[i][2] + ", " + faces[i][3] + ": " + faces[i][1] + " lives elsewhere; letters and consent reach her, words told face to face do not"
+        end
+        i = i + 1
+        recall faces
+    end
+end
+
 ritual fail message
     perform where with note "cj" into at
     perform refuse with "amae: " + at + ": " + message
@@ -614,6 +636,7 @@ ritual e_primary
         perform is_word with "of" into theirs
         if theirs
             perform e_target into who
+            perform face_to_face
             perform tmp with "t_note_of(w, s, " + key + ", " + who + ")" into t
             give back t
         end
@@ -1114,6 +1137,7 @@ ritual statement_of head, j
             perform happen with "unknown"
         else
             perform target_fn into t
+            perform face_to_face
             perform add_ins with "OP_MEET", ", .mode=TO_NAMED, .target=" + t + note "none", "return t_meet(w, s, " + at + ");"
             perform happen with "meet"
         end
@@ -1125,6 +1149,7 @@ ritual statement_of head, j
             perform fail with "a confession cannot be taken back; say it knowingly: knowingly confide"
         end
         perform target_fn into t
+        perform face_to_face
         perform happen with "tell"
         perform expr_fn into e
         perform here into at
@@ -1172,6 +1197,7 @@ ritual statement_of head, j
                 mode = "TO_WORLD"
             else
                 perform target_fn into t
+                perform face_to_face
                 perform happen with "hear"
             end
         end
@@ -1210,6 +1236,7 @@ ritual statement_of head, j
             perform expect_word with "heart"
             perform expect_word with "to"
             perform feeling with "OP_GIVE"
+            perform face_to_face
             if note "who" != ""
                 if place of note "who" in note ("hearts " + note "u") == 0
                     note ("hearts " + note "u") = note ("hearts " + note "u") + [note "who"]
@@ -1796,6 +1823,15 @@ ritual declaration
     end
     note "ustyle" = 0
     perform is_word with "is" into styled
+    let away = 0
+    if styled
+        perform is_word with "elsewhere" into away
+    end
+    if away
+        perform elsewhere_soul with j, decl, name, u
+        give back 0
+    end
+    recall j decl name u
     if styled
         let ways = "anxious avoidant secure eros ludus storge pragma mania agape"
         let flags = [1, 2, 4, 8, 16, 32, 64, 128, 256]
@@ -1830,6 +1866,28 @@ ritual declaration
         note ("RT " + name) = u
     end
     perform finish_unit
+end
+
+# `soul vera is elsewhere`: a soul of another instance, known here only by its
+# name. It has no body and takes no turn; letters and consent reach it.
+ritual elsewhere_soul j, decl, name, u
+    if decl != "soul"
+        perform fail with "only a soul can live elsewhere; a " + decl + " lives where it is brought or performed"
+    end
+    perform line_done
+    note "j" = j + 1
+    if place of ("soul:" + name) in note "declared" > 0
+        perform fail with "there is already a soul called " + name
+    end
+    note "declared" = note "declared" + " soul:" + name
+    note "elsewhere" = note "elsewhere" + " " + name + " "
+    note ("kind of " + u) = "elsewhere"
+    let origin = "0"
+    if note "ufile" != ""
+        perform cquote with note "ufile" into quoted
+        origin = "\"" + quoted + "\""
+    end
+    note ("unit " + u) = "    {.decl=D_ELSEWHERE, .name=\"" + name + "\", .nins=0, .ins=0, .nslots=0, .slots=0, .nparams=0, .params=0, .step=0, .file=" + origin + ", .style=0},"
 end
 
 # A file of kinds and rituals, read and lexed after everything already read,
@@ -2194,6 +2252,8 @@ soul compiler
     note "units" = 0
     note "souls" = 0
     note "declared" = ""
+    note "elsewhere" = ""
+    note "faces" = []
     note "kinds used" = ""
     note "rituals used" = ""
     note "learned" = []
@@ -2238,6 +2298,7 @@ soul compiler
         perform fail_plain with "a program needs at least one soul"
     end
     perform check_hearts
+    perform check_elsewhere
     perform check_dialogues
     perform meet_the_author
 

@@ -63,7 +63,7 @@ typedef struct Ins {
     const int *vars;    /* recall */
 } Ins;
 
-enum { D_SOUL = 0, D_KIND = 1, D_RITUAL = 2 };
+enum { D_SOUL = 0, D_KIND = 1, D_RITUAL = 2, D_ELSEWHERE = 3 };
 
 typedef struct Unit {
     int decl;
