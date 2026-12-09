@@ -1,7 +1,7 @@
 #include "platform.h"
+#include "core.h"
 #include "lib/state.h"
 #include <errno.h>
-#include <setjmp.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,54 +25,6 @@ static void add_source(World *w, int fd) {
     w->src[w->nsrc++].fd = fd;
 }
 
-static int take_line(Source *src, Value *line, int partial) {
-    char *nl = src->n ? memchr(src->buf, '\n', src->n) : NULL;
-    size_t len;
-    if (nl) len = (size_t)(nl - src->buf);
-    else if (partial && src->n) len = src->n;
-    else return 0;
-    size_t used = nl ? len + 1 : len;
-    size_t keepn = len;
-    while (keepn > 0 && (src->buf[keepn - 1] == '\r' || src->buf[keepn - 1] == '\n')) keepn--;
-    *line = fresh(src->buf, (int64_t)keepn);
-    memmove(src->buf, src->buf + used, src->n - used);
-    src->n -= used;
-    return 1;
-}
-
-static void listen_once(Source *src) {
-    struct pollfd p = {src->fd, POLLIN, 0};
-    if (poll(&p, 1, 0) <= 0) return;
-    if (src->cap - src->n < 65536) {
-        src->cap = src->n + 65536 * 2;
-        src->buf = oom(realloc(src->buf, src->cap));
-    }
-    ssize_t got = read(src->fd, src->buf + src->n, 65536);
-    if (got <= 0) { src->closed = 1; if (src->fd > 2) close(src->fd); }
-    else src->n += (size_t)got;
-}
-
-/* 1 and a line, 0 if the world has nothing to say yet, -1 once it has
- * fallen silent for good. */
-int pf_world_line(World *w, Value *line) {
-    for (size_t i = 0; i < w->nsrc; i++) if (take_line(&w->src[i], line, 0)) return 1;
-    for (size_t i = 0; i < w->nsrc; i++) if (!w->src[i].closed) listen_once(&w->src[i]);
-    for (size_t i = 0; i < w->nsrc; i++) if (take_line(&w->src[i], line, 0)) return 1;
-    int open = 0;
-    for (size_t i = 0; i < w->nsrc; i++) {
-        if (w->src[i].closed && take_line(&w->src[i], line, 1)) return 1;
-        if (!w->src[i].closed) open = 1;
-    }
-    return open ? 0 : -1;
-}
-
-/* Wait until a source has something to say or the earliest sleeper wakes. */
-void pf_await_world(World *w, double timeout) {
-    (void)w;
-    uint64_t deadline = timeout < 0 ? UINT64_MAX : pf_monotonic_ns() + (uint64_t)(timeout * 1e9) + 1000000;
-    pf_wait(deadline);
-}
-
 static char *temp_path(const char *what) {
     const char *dir = getenv("TMPDIR");
     if (!dir || !*dir) dir = "/tmp";
@@ -86,12 +38,14 @@ static char *temp_path(const char *what) {
 }
 
 int t_ask(World *w, Soul *s, int slot, Value command, int telling, Value input) {
+    if (w->poisoned) return 0;
     needs_word(w, "ask", command);
+    if (w->poisoned) return 0;
     char *in = NULL, *err = temp_path("err");
-    if (!err) t_fail(w, "the world has no room to answer: %s", strerror(errno));
+    if (!err) { t_fail(w, "the world has no room to answer: %s", strerror(errno)); return 0; }
     if (telling) {
         in = temp_path("in");
-        if (!in) t_fail(w, "the world has no room to listen: %s", strerror(errno));
+        if (!in) { unlink(err); free(err); t_fail(w, "the world has no room to listen: %s", strerror(errno)); return 0; }
         FILE *f = fopen(in, "w");
         Value t = show(input);
         if (f) { fwrite(t.s, 1, (size_t)t.n, f); fclose(f); }
@@ -102,7 +56,7 @@ int t_ask(World *w, Soul *s, int slot, Value command, int telling, Value input) 
     snprintf(full, n, "{ %s\n} <%s 2>%s", cmd, in ? in : "/dev/null", err);
     fflush(stdout);
     FILE *p = popen(full, "r");
-    if (!p) { unlink(err); free(err); if (in) { unlink(in); free(in); } t_fail(w, "the world cannot be asked: %s", strerror(errno)); }
+    if (!p) { unlink(err); free(err); if (in) { unlink(in); free(in); } t_fail(w, "the world cannot be asked: %s", strerror(errno)); return 0; }
     Text out = {0};
     char buf[65536];
     size_t got;
@@ -119,6 +73,7 @@ int t_ask(World *w, Soul *s, int slot, Value command, int telling, Value input) 
         while (k && (said[k - 1] == '\n' || said[k - 1] == '\r')) said[--k] = 0;
         int code = WIFEXITED(status) ? WEXITSTATUS(status) : -1;
         t_fail(w, "the world said no to %s (%d): %s", cmd, code, said);
+        return 0;
     }
     unlink(err); free(err);
     Value v = text_value(&out);
@@ -129,12 +84,14 @@ int t_ask(World *w, Soul *s, int slot, Value command, int telling, Value input) 
 }
 
 int t_listen(World *w, Soul *s, Value command) {
+    if (w->poisoned) return 0;
     needs_word(w, "listen", command);
+    if (w->poisoned) return 0;
     int fds[2];
-    if (pipe(fds) < 0) t_fail(w, "the world cannot be listened to: %s", strerror(errno));
+    if (pipe(fds) < 0) { t_fail(w, "the world cannot be listened to: %s", strerror(errno)); return 0; }
     fflush(stdout);
     pid_t pid = fork();
-    if (pid < 0) t_fail(w, "the world cannot be listened to: %s", strerror(errno));
+    if (pid < 0) { close(fds[0]); close(fds[1]); t_fail(w, "the world cannot be listened to: %s", strerror(errno)); return 0; }
     if (pid == 0) {
         setpgid(0, 0);      /* the command and everything it starts, ended together */
         close(fds[0]);
@@ -154,9 +111,11 @@ int t_listen(World *w, Soul *s, Value command) {
 }
 
 int t_read(World *w, Soul *s, int slot, Value file) {
+    if (w->poisoned) return 0;
     needs_word(w, "read", file);
+    if (w->poisoned) return 0;
     FILE *f = fopen(cs(file), "rb");
-    if (!f) t_fail(w, "there is no reading %s: %s", cs(file), strerror(errno));
+    if (!f) { t_fail(w, "there is no reading %s: %s", cs(file), strerror(errno)); return 0; }
     Text t = {0};
     char buf[65536];
     size_t got;
@@ -168,9 +127,11 @@ int t_read(World *w, Soul *s, int slot, Value file) {
 }
 
 int t_write(World *w, Soul *s, Value v, Value file, int append) {
+    if (w->poisoned) return 0;
     needs_word(w, append ? "append" : "write", file);
+    if (w->poisoned) return 0;
     FILE *f = fopen(cs(file), append ? "ab" : "wb");
-    if (!f) t_fail(w, "there is no writing %s: %s", cs(file), strerror(errno));
+    if (!f) { t_fail(w, "there is no writing %s: %s", cs(file), strerror(errno)); return 0; }
     Value t = show(v);
     fwrite(t.s, 1, (size_t)t.n, f);
     fclose(f);
@@ -251,19 +212,22 @@ int64_t pf_runs(const char key[65]) {
 
 /* ----------------------------------------------------------------- main */
 
-static World *the_world;
-
-static void asked_to_go(int sig) {
-    World *w = the_world;
-    if (w) for (size_t i = 0; i < w->nsrc; i++) if (w->src[i].pid > 0) kill(-w->src[i].pid, SIGTERM);
-    if (w) for (size_t i = 0; i < w->nsrc; i++) if (w->src[i].pid > 0)
-        while (waitpid(w->src[i].pid, NULL, 0) < 0 && errno == EINTR) {}
-    _exit(sig == SIGTERM ? 0 : 128 + sig);
-}
-
-
+/* The hosted platform drives the core with events: what the world's sources
+ * say, their end, timers, and SIGTERM or SIGINT. A signal only sets a flag and
+ * wakes the wait through a pipe; the world then ends between two rounds. */
 static int hosted_argc;
 static char **hosted_argv;
+static int finished_code;
+static volatile sig_atomic_t asked_to_go;
+static int wake_pipe[2] = {-1, -1};
+static uint64_t *timers;
+static size_t ntimers, captimers;
+
+static void on_signal(int sig) {
+    asked_to_go = sig;
+    if (wake_pipe[1] >= 0) { int saved = errno; ssize_t r = write(wake_pipe[1], "", 1); (void)r; errno = saved; }
+}
+
 void *pf_alloc(size_t n) { return malloc(n); }
 void *pf_realloc(void *p, size_t n) { return realloc(p, n); }
 void pf_free(void *p) { free(p); }
@@ -282,30 +246,28 @@ void pf_write(int stream, const char *s, size_t n) {
     if (stream != 1) fflush(stdout);
     fwrite(s, 1, n, f);
 }
-_Noreturn void pf_exit(int code) { exit(code); }
+_Noreturn void pf_out_of_memory(void) { exit(1); }
+void pf_finish(int code) { finished_code = code; }
 int pf_args(char ***argv) { *argv = hosted_argv; return hosted_argc; }
-int pf_wait(uint64_t deadline) {
-    int ms = -1;
-    if (deadline != UINT64_MAX) {
-        uint64_t now = pf_monotonic_ns();
-        uint64_t wait = deadline > now ? (deadline - now + 999999) / 1000000 : 0;
-        ms = wait > 2147483647 ? 2147483647 : (int)wait;
+int pf_timer_set(uint64_t deadline) {
+    if (ntimers == captimers) {
+        captimers = captimers ? captimers * 2 : 4;
+        timers = oom(realloc(timers, captimers * sizeof *timers));
     }
-    World *w = the_world;
-    struct pollfd *fds = malloc((w && w->nsrc ? w->nsrc : 1) * sizeof *fds);
-    if (!fds) pf_exit(1);
-    nfds_t n = 0;
-    if (w && w->hearing) for (size_t i = 0; i < w->nsrc; i++) if (!w->src[i].closed)
-        fds[n++] = (struct pollfd){w->src[i].fd, POLLIN, 0};
-    int result = poll(fds, n, ms);
-    free(fds); return result;
+    timers[ntimers++] = deadline;
+    return 0;
 }
 void pf_start(World *w, int argc, char **argv) {
     static char out_buffer[1 << 16];
     setvbuf(stdout, out_buffer, _IOLBF, sizeof out_buffer);
     hosted_argc = argc; hosted_argv = argv;
-    add_source(w, 0); the_world = w;
-    signal(SIGTERM, asked_to_go); signal(SIGINT, asked_to_go);
+    add_source(w, 0);
+    if (pipe(wake_pipe) == 0) {
+        for (int i = 0; i < 2; i++) fcntl(wake_pipe[i], F_SETFD, FD_CLOEXEC);
+        fcntl(wake_pipe[0], F_SETFL, O_NONBLOCK);
+        fcntl(wake_pipe[1], F_SETFL, O_NONBLOCK);
+    }
+    signal(SIGTERM, on_signal); signal(SIGINT, on_signal);
 }
 void pf_end_world(World *w) {
     for (size_t i = 0; i < w->nsrc; i++) if (w->src[i].pid > 0) {
@@ -313,4 +275,99 @@ void pf_end_world(World *w) {
         while (waitpid(w->src[i].pid, NULL, 0) < 0 && errno == EINTR) {}
     }
     fflush(stdout);
+}
+
+/* Hand the core what the open sources have said, without waiting: from each
+ * source that holds no whole line, until one arrives or nothing more is
+ * there. This runs before every round, so a soul that hears the world finds
+ * every line that has already been written, as it did when it read the
+ * source itself inside its step. */
+static int hand_over_world(World *w) {
+    for (size_t i = 0; i < w->nsrc; i++) {
+        while (!w->src[i].closed && !(w->src[i].n && memchr(w->src[i].buf, '\n', w->src[i].n))) {
+            struct pollfd p = {w->src[i].fd, POLLIN, 0};
+            if (poll(&p, 1, 0) <= 0) break;
+            char buf[65536];
+            ssize_t got = read(w->src[i].fd, buf, sizeof buf);
+            if (got < 0 && errno == EINTR) continue;
+            AmaeEvent e = {0};
+            e.time_ns = pf_monotonic_ns();
+            e.number = i;
+            if (got <= 0) {
+                if (w->src[i].fd > 2) close(w->src[i].fd);
+                e.kind = AMAE_EVENT_WORLD_END;
+            } else {
+                e.kind = AMAE_EVENT_WORLD;
+                e.bytes = buf;
+                e.n = (size_t)got;
+            }
+            int r = amae_world_event(w, &e);
+            if (r != AMAE_MORE) return r;
+        }
+    }
+    return AMAE_MORE;
+}
+
+/* Sleep until a source has something to say, a timer is due or a signal
+ * comes. Sources are watched only while a soul waits to hear the world. */
+static void await_world(World *w) {
+    int ms = -1;
+    if (ntimers) {
+        uint64_t soonest = timers[0];
+        for (size_t i = 1; i < ntimers; i++) if (timers[i] < soonest) soonest = timers[i];
+        uint64_t now = pf_monotonic_ns();
+        uint64_t wait = soonest > now ? (soonest - now + 999999) / 1000000 : 0;
+        ms = wait > 2147483647 ? 2147483647 : (int)wait;
+    }
+    struct pollfd *fds = oom(malloc((w->nsrc + 1) * sizeof *fds));
+    nfds_t n = 0;
+    if (wake_pipe[0] >= 0) fds[n++] = (struct pollfd){wake_pipe[0], POLLIN, 0};
+    if (w->hearing) for (size_t i = 0; i < w->nsrc; i++) if (!w->src[i].closed)
+        fds[n++] = (struct pollfd){w->src[i].fd, POLLIN, 0};
+    if (!asked_to_go) poll(fds, n, ms);
+    free(fds);
+}
+
+/* The next event after the core returned code: a signal, a due timer, or
+ * continue. */
+static AmaeEvent next_event(int code) {
+    AmaeEvent e = {0};
+    e.kind = AMAE_EVENT_CONTINUE;
+    if (code == AMAE_WAIT && !asked_to_go) {
+        uint64_t now = pf_monotonic_ns();
+        size_t due = ntimers;
+        for (size_t i = 0; i < ntimers; i++) if (timers[i] <= now && (due == ntimers || timers[i] < timers[due])) due = i;
+        if (due < ntimers) {
+            e.kind = AMAE_EVENT_TIMER;
+            e.number = timers[due];
+            timers[due] = timers[--ntimers];
+        }
+    }
+    if (asked_to_go) {
+        e.kind = AMAE_EVENT_TERM;
+        e.number = asked_to_go == SIGTERM ? 0 : 128 + asked_to_go;
+    }
+    e.time_ns = pf_monotonic_ns();
+    return e;
+}
+
+int amae_main(const Program *program, int argc, char **argv) {
+    World *w;
+    int r = amae_world_start(&w, program, argc, argv, 1);
+    while (r < AMAE_EXIT_BASE) {
+        if (r != AMAE_WAIT && r != AMAE_MORE) {
+            fprintf(stderr, "amae: the runtime refused an event (%d)\n", r);
+            return 70;
+        }
+        int handed = hand_over_world(w);
+        if (handed != AMAE_MORE) { r = handed; continue; }
+        if (r == AMAE_WAIT) await_world(w);
+        if (r == AMAE_WAIT && !asked_to_go) {
+            handed = hand_over_world(w);
+            if (handed != AMAE_MORE) { r = handed; continue; }
+        }
+        AmaeEvent e = next_event(r);
+        r = amae_world_event(w, &e);
+    }
+    return finished_code;
 }

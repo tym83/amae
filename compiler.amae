@@ -104,10 +104,10 @@ end
 
 # Collect platform errors while parsing so every unavailable statement is named.
 ritual needs_host construct
-    if note "platform" == "bare"
+    if note "platform" == "bare" or note "platform" == "wasm"
         perform where with note "cj" into at
-        cry "amae: " + at + ": " + construct + " needs an operating system, and the bare platform has none;"
-        cry "build it without --platform=bare, or pass values on the kernel command line and read them with world \"NAME\""
+        cry "amae: " + at + ": " + construct + " needs an operating system, and the " + note "platform" + " platform has none;"
+        cry "build it without --platform=" + note "platform" + ", or pass values on the kernel command line and read them with world \"NAME\""
         note "platform errors" = note "platform errors" + 1
     end
 end
@@ -2264,7 +2264,7 @@ soul compiler
     perform remember_making
     perform trust_the_author
     perform out_body with "static const Program PROGRAM = {" + note "units" + ", UNITS, SOURCE, " + note "deterministic" + ", LINEAGE};"
-    if note "platform" == "bare"
+    if note "platform" == "bare" or note "platform" == "wasm"
         perform out_body with "const Program *amae_program(void) { return &PROGRAM; }"
     else
         perform out_body with "int main(int argc, char **argv) { return amae_main(&PROGRAM, argc, argv); }"

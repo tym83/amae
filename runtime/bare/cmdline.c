@@ -10,7 +10,7 @@ static int argc, nenv;
 void bare_cmdline_init(const char *source) {
     argc = nenv = 0;
     size_t n = amae_strlen(source);
-    if (n >= sizeof line) { pf_write(2, "amae: boot command line too long\n", sizeof "amae: boot command line too long\n" - 1); pf_exit(64); }
+    if (n >= sizeof line) { pf_write(2, "amae: boot command line too long\n", sizeof "amae: boot command line too long\n" - 1); bare_exit(64); }
     amae_memcpy(line, source, n + 1);
     char *read = line, *write = line;
     while (*read) {
@@ -28,7 +28,7 @@ void bare_cmdline_init(const char *source) {
             *write++ = c;
         }
         *write++ = 0;
-        if (quote || argc >= 255 || nenv >= 255) { pf_write(2, "amae: invalid boot command line\n", sizeof "amae: invalid boot command line\n" - 1); pf_exit(64); }
+        if (quote || argc >= 255 || nenv >= 255) { pf_write(2, "amae: invalid boot command line\n", sizeof "amae: invalid boot command line\n" - 1); bare_exit(64); }
         if (argc && token[0] != '-' && amae_strchr(token, '=')) names[nenv++] = token;
         else args[argc++] = token;
     }
@@ -45,7 +45,7 @@ int64_t pf_runs(const char key[65]) {
     const char *value = pf_env("amae.runs");
     if (!value) return 0;
     char *end; int64_t n = amae_strtoll(value, &end, 10);
-    if (*end || n < 0) { pf_write(2, "amae: invalid amae.runs\n", sizeof "amae: invalid amae.runs\n" - 1); pf_exit(64); }
+    if (*end || n < 0) { pf_write(2, "amae: invalid amae.runs\n", sizeof "amae: invalid amae.runs\n" - 1); bare_exit(64); }
     return n;
 }
 int pf_args(char ***argv) { *argv = args; return argc; }

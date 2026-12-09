@@ -323,6 +323,42 @@ class TheWorld(unittest.TestCase):
         self.assertEqual(res.stdout, "first\n")
         self.assertLess(time.time() - started, 5)
 
+    def test_sigterm_ends_the_world_and_what_it_listens_to(self):
+        """SIGTERM is an event: the world ends with 0 and no process it
+        listens to is left behind."""
+        import signal
+        program, _ = compile_source('written by "tests"\nsoul s\n'
+                                    '    listen to world "echo ready; exec sleep 300"\n'
+                                    '    hear world into line\n    say line\n    hear world into never\n'
+                                    '    say never\nend\n')
+        with tempfile.TemporaryDirectory() as d:
+            child = subprocess.Popen([program], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                     stderr=subprocess.PIPE, env=dict(os.environ, AMAE_HISTORY=os.path.join(d, "h.json")))
+            self.assertEqual(child.stdout.readline(), b"ready\n")
+            listened = subprocess.run(["pgrep", "-P", str(child.pid)], capture_output=True, text=True).stdout.split()
+            self.assertEqual(len(listened), 1)
+            child.send_signal(signal.SIGTERM)
+            out, err = child.communicate(timeout=10)
+            self.assertEqual((child.returncode, out, err), (0, b"", b""))
+            time.sleep(0.2)
+            self.assertFalse(os.path.exists("/proc/" + listened[0]) and
+                             "Z" not in open("/proc/" + listened[0] + "/stat").read().split()[2],
+                             "the listened process is still alive")
+
+    def test_listening_interleaves_with_a_timer(self):
+        src = """written by \"tests\"\nsoul s
+    listen to world "sleep 0.3; echo late"
+    hear world into line
+    say line
+end
+soul t
+    wait 0.1 seconds
+    say "early"
+end
+"""
+        life = run(src, timeout=10)
+        self.assertEqual((life.code, life.lines), (0, ["early", "late"]))
+
     def test_a_soul_that_sleeps_does_not_spin(self):
         """Standard input at its end is always ready; a soul that only sleeps
         must not be woken by it over and over."""

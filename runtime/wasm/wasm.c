@@ -1,0 +1,125 @@
+/* The wasm platform: the platform layer over the imports of design 6.3a and
+ * the C side of the exports amae_init, amae_alloc and amae_step. The
+ * exports themselves are the frameless wrappers of entry.s, which check the
+ * stack pointer around these functions.
+ *
+ * Everything the module knows lies in linear memory between two calls: the
+ * world on the heap, and the few statics below in the data segment. Time is
+ * the time of the latest event; chance is the seed of the start event. */
+#include "../platform.h"
+#include "../core.h"
+#include "../lib/state.h"
+#include "../lib/mem.h"
+#include "alloc.h"
+#include "events.h"
+#include "imports.h"
+
+extern const Program *amae_program(void);
+
+static World *world;
+static int started, ended;
+static WasmStart start;
+static uint64_t start_ns, now_ns;
+static unsigned char *buffer;
+static size_t capacity;
+
+/* ------------------------------------------------------------ the platform */
+
+uint64_t pf_monotonic_ns(void) { return now_ns; }
+double pf_wall_seconds(void) {
+    int64_t since = (int64_t)(now_ns - start_ns);
+    return (double)start.wall_clock_ns / 1e9 + (double)since / 1e9;
+}
+void pf_write(int stream, const char *s, size_t n) {
+    amae_import_console(stream, (int32_t)(uintptr_t)s, (int32_t)n);
+}
+const char *pf_env(const char *name) {
+    for (uint32_t i = start.nenv; i > 0; i--)
+        if (!amae_strcmp(start.names[i - 1], name)) return start.values[i - 1];
+    return NULL;
+}
+int64_t pf_runs(const char key[65]) { (void)key; return start.run_count; }
+int pf_args(char ***argv) { *argv = start.argv; return start.argc; }
+void pf_start(World *w, int argc, char **argv) { (void)w; (void)argc; (void)argv; }
+void pf_end_world(World *w) { (void)w; }
+uint64_t pf_entropy(void) { return start.seed; }
+int pf_timer_set(uint64_t deadline_ns) { return amae_import_timer_set((int64_t)deadline_ns); }
+void pf_finish(int code) { (void)code; }
+/* The runtime has written "amae: out of memory" to stream 2; a host that
+ * sees this trap right after that line reports exit code 1. */
+_Noreturn void pf_out_of_memory(void) { __builtin_trap(); }
+
+/* Letters (PR 3) and the machine's requests (PR 4) use the remaining
+ * imports. They are bound from the first interface version, so the module's
+ * import section is the same list in every version that speaks it. */
+__attribute__((used)) int pf_letter_send(int instance, const void *msg, size_t n) {
+    return amae_import_letter_send(instance, 1, (int32_t)(uintptr_t)msg, (int32_t)n);
+}
+__attribute__((used)) int wasm_lineage_read(uint32_t request, uint32_t generation) {
+    return amae_import_lineage_read((int32_t)request, (int32_t)generation);
+}
+__attribute__((used)) int wasm_lineage_write(uint32_t request, const void *record, size_t n) {
+    return amae_import_lineage_write((int32_t)request, (int32_t)(uintptr_t)record, (int32_t)n);
+}
+__attribute__((used)) int wasm_slot_stop(uint32_t request, uint32_t slot) {
+    return amae_import_slot_stop((int32_t)request, (int32_t)slot);
+}
+__attribute__((used)) int wasm_slot_start(uint32_t request, uint32_t slot, uint32_t generation) {
+    return amae_import_slot_start((int32_t)request, (int32_t)slot, (int32_t)generation);
+}
+
+/* ------------------------------------------------------------- the exports */
+
+int32_t amae_wasm_init(void) {
+    wasm_alloc_init();
+    return 0;
+}
+
+/* The buffer the host copies the next event into; it lives until the next
+ * call of amae_alloc. */
+int32_t amae_wasm_alloc(int32_t len) {
+    if (len < 0) return 0;
+    size_t n = len ? (size_t)len : 1;
+    if (n > capacity) {
+        pf_free(buffer);
+        buffer = oom(pf_alloc(n));
+        capacity = n;
+    }
+    return (int32_t)(uintptr_t)buffer;
+}
+
+static int begin(const AmaeEvent *e) {
+    /* The host refuses a limit below the module's initial pages; memory
+     * grown since, to hold this event, may still exceed it. */
+    if (start.memory_limit_pages && wasm_memory_pages() > start.memory_limit_pages) (void)oom(NULL);
+    wasm_alloc_limit(start.memory_limit_pages);
+    start_ns = now_ns = e->time_ns;
+    int r = amae_world_start(&world, amae_program(), start.argc, start.argv, start.round_budget);
+    if (r != AMAE_MORE) return r;
+    AmaeEvent go = {0};
+    go.kind = AMAE_EVENT_CONTINUE;
+    go.time_ns = e->time_ns;
+    return amae_world_event(world, &go);
+}
+
+int32_t amae_wasm_step(int32_t ptr, int32_t len) {
+    uint64_t end = (uint64_t)(uint32_t)ptr + (uint64_t)(uint32_t)len;
+    if (len < 0 || end > (uint64_t)wasm_memory_pages() * 65536) return AMAE_BAD_EVENT;
+    AmaeEvent e;
+    WasmStart decoded;
+    int bad = amae_decode_event((const unsigned char *)(uintptr_t)(uint32_t)ptr, (size_t)len, &e, &decoded);
+    if (bad) return bad;
+    int r;
+    if (e.kind == AMAE_EVENT_START) {
+        if (started) return AMAE_OUT_OF_ORDER;
+        started = 1;
+        start = decoded;
+        r = begin(&e);
+    } else {
+        if (!started || ended) return AMAE_OUT_OF_ORDER;
+        now_ns = e.time_ns;
+        r = amae_world_event(world, &e);
+    }
+    if (r >= AMAE_EXIT_BASE) ended = 1;
+    return r;
+}

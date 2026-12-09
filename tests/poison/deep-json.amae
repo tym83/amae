@@ -1,0 +1,15 @@
+written by "poison tests"
+soul s
+    let deep = ""
+    let i = 0
+    while i < 1001
+        deep = deep + "["
+        i = i + 1
+    end
+    endure
+        say meaning of deep
+    when it hurts as pain
+        say length of pain
+    end
+    say "after the guard"
+end

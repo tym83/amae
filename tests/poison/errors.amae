@@ -1,0 +1,72 @@
+written by "poison tests"
+soul s
+    let low = 0 - 9223372036854775807 - 1
+    endure
+        say low / -1
+    when it hurts as pain
+        say pain
+    end
+    let n = 5
+    endure
+        say n[1]
+    when it hurts as pain
+        say pain
+    end
+    endure
+        say meaning of "{\"a\": 1 x"
+    when it hurts as pain
+        say pain
+    end
+    endure
+        say meaning of "[1 2]"
+    when it hurts as pain
+        say pain
+    end
+    endure
+        say meaning of "\"ab\\"
+    when it hurts as pain
+        say pain
+    end
+    endure
+        say meaning of "\"\\u12"
+    when it hurts as pain
+        say pain
+    end
+    endure
+        say meaning of "\"abc"
+    when it hurts as pain
+        say pain
+    end
+    endure
+        say meaning of "1-2"
+    when it hurts as pain
+        say pain
+    end
+    endure
+        say fate 0
+    when it hurts as pain
+        say pain
+    end
+    endure
+        wait "soon" seconds
+    when it hurts as pain
+        say pain
+    end
+    endure
+        n[1] = 2
+    when it hurts as pain
+        say pain
+    end
+    let xs = [1, 2]
+    endure
+        remove 5 from xs
+    when it hurts as pain
+        say pain
+    end
+    endure
+        remove 1 from n
+    when it hurts as pain
+        say pain
+    end
+    say xs
+end

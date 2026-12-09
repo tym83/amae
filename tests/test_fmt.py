@@ -69,7 +69,7 @@ class Formatter(unittest.TestCase):
 void *pf_alloc(size_t n) { return malloc(n); }
 void pf_free(void *p) { free(p); }
 void pf_write(int stream, const char *s, size_t n) { (void)stream; (void)s; (void)n; }
-_Noreturn void pf_exit(int code) { exit(code); }
+_Noreturn void pf_out_of_memory(void) { exit(1); }
 int reference_format(char *, size_t, const char *, ...);
 int main(void) {
     double values[4096] = {0.0, -0.0, 0x1p-1074, -0x1p-1074,

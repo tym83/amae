@@ -1,10 +1,18 @@
 #!/bin/sh
 # Select by the base's capability, never by files present in the PR.
 set -eu
+previous=
 base=$1
 subject=$2
 shift 2
-if [ -f "$base/tests/ci/run.py" ]; then
+job=
+for argument in "$@"; do
+    [ "$previous" != --job ] || job=$argument
+    previous=$argument
+done
+# The pull request that introduces the wasm harness is covered by the
+# gate-approved label alone (design section 12); afterwards the base runs it.
+if [ -f "$base/tests/ci/run.py" ] && { [ "$job" != wasm ] || [ -f "$base/tests/wasm/test_wasm.py" ]; }; then
     harness=$base
     echo "CI harness: base $harness"
 else

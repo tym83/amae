@@ -59,6 +59,23 @@ def prepare(root):
         raise RuntimeError('recordings leaked into compilation checkout')
 
 
+def wasm_probe(root, env):
+    """The marker program compiled for wasm and run in the base's wasm3 host."""
+    marker = 'ci-' + secrets.token_hex(16)
+    with tempfile.TemporaryDirectory(prefix='amae-ci-wasm-probe-') as tmp:
+        directory = Path(tmp)
+        source = directory / 'prog.amae'
+        source.write_text(f'written by "ci"\nsoul s\n say "{marker}"\nend\n')
+        module = directory / 'prog.wasm'
+        run([root / 'bin/tc', '--platform=wasm', source, '-o', module], root, env)
+        result = subprocess.run([str(root / 'build/wasm/host-wasm3'), str(module), '--feelings'],
+                                cwd=directory, env=env, capture_output=True, timeout=60)
+        actual = result.stdout, result.stderr, result.returncode
+        if actual != ((marker + '\n').encode(), b'', 0):
+            raise RuntimeError(f'wasm probe output mismatch: {actual!r}')
+    print('trusted wasm compiler probe passed', flush=True)
+
+
 def probe(root, env, bare):
     """A generated value prevents a compiler from substituting a recording."""
     marker = 'ci-' + secrets.token_hex(16)
@@ -87,7 +104,7 @@ def probe(root, env, bare):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('subject', type=Path)
-    parser.add_argument('--job', choices=('hosted', 'musl', 'bare', 'numbers'), required=True)
+    parser.add_argument('--job', choices=('hosted', 'musl', 'bare', 'numbers', 'wasm'), required=True)
     args = parser.parse_args()
     root = args.subject.resolve()
     prepare(root)
@@ -106,6 +123,17 @@ def main():
             raise RuntimeError('numeric limit below 10M')
         run([root / 'build/numcheck', count], root, env)
         run([sys.executable, '-m', 'unittest', 'discover', '-s', BASE / 'tests', '-p', 'test_num.py', '-v'], root, env)
+        return
+    if args.job == 'wasm':
+        # The reference hosts come from the base's sources and pins.
+        run(make + ['all'], root, env)
+        run(['sh', BASE / 'tests/wasm/build.sh', root / 'build/wasm'], root, env)
+        wasm = dict(env, AMAE_REQUIRE_WASM='1', AMAE_WASM_BUILD=str(root / 'build/wasm'))
+        os.environ.update(wasm)
+        wasm_probe(root, wasm)
+        run([sys.executable, '-m', 'unittest', 'discover', '-s', BASE / 'tests', '-p', 'test_wasm_interface.py', '-v'],
+            root, wasm)
+        run([sys.executable, BASE / 'tests/wasm/test_wasm.py'], root, wasm)
         return
     targets = ['all']
     if args.job == 'bare':

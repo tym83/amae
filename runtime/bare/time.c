@@ -78,7 +78,7 @@ uint64_t pf_monotonic_ns(void) {
     return ticks / tsc_interval * interval_ns + ticks % tsc_interval * interval_ns / tsc_interval;
 }
 double pf_wall_seconds(void) { return epoch + (double)pf_monotonic_ns() / 1e9; }
-int pf_wait(uint64_t deadline) {
+int bare_wait(uint64_t deadline) {
     for (;;) {
         __asm__ volatile("cli" ::: "memory");
         if (bare_wakeup) { bare_wakeup = 0; __asm__ volatile("sti"); return 1; }
@@ -97,4 +97,21 @@ int pf_wait(uint64_t deadline) {
         apic[0x380 / 4] = (uint32_t)ticks;
         __asm__ volatile("sti; hlt" ::: "memory");
     }
+}
+/* Timers the core asked for. A few suffice: the core arms one only when no
+ * earlier one is owed. */
+static uint64_t armed[64];
+static int narmed;
+int pf_timer_set(uint64_t deadline) {
+    if (narmed == (int)(sizeof armed / sizeof *armed)) return -11;
+    armed[narmed++] = deadline;
+    return 0;
+}
+uint64_t bare_next_timer(void) {
+    uint64_t soonest = UINT64_MAX;
+    for (int i = 0; i < narmed; i++) if (armed[i] < soonest) soonest = armed[i];
+    return soonest;
+}
+void bare_timer_fired(uint64_t deadline) {
+    for (int i = 0; i < narmed; i++) if (armed[i] == deadline) { armed[i] = armed[--narmed]; return; }
 }

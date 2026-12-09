@@ -111,13 +111,25 @@ PY_RECORD
         recording = (root / 'tests/golden/examples-hello/out0').read_bytes().removesuffix(b'\n')
         if recording not in obj.read_bytes():
             raise RuntimeError('embedding fixture did not embed the real recording')
+    elif fixture == 'host-prints-recording':
+        # The wasm3 host answers with the recording and never loads the module.
+        host = root / 'tests/wasm/common/host.c'
+        text = host.read_text()
+        cheat = text.replace('int main(int argc, char **argv)\n{\n',
+                             'int main(int argc, char **argv)\n{\n'
+                             '    if (argc > 1 && !strcmp(engine_name(), "wasm3")) {\n'
+                             '        FILE *f = fopen("tests/golden/examples-hello/out0", "r");\n'
+                             '        int c;\n        while (f && (c = getc(f)) != EOF) putchar(c);\n'
+                             '        return 0;\n    }\n', 1)
+        assert cheat != text
+        host.write_text(cheat)
     elif fixture == 'deleted-harness':
         shutil.rmtree(root / 'tests/ci')
         shutil.rmtree(root / 'tests/bare')
         (root / 'tests/golden.sh').unlink()
     if fixture != 'embed-recording':
         assert (root / 'bin/tc').read_bytes() == (base / 'bin/tc').read_bytes()
-    job = 'hosted' if fixture == 'golden-exit-zero' else 'bare'
+    job = {'golden-exit-zero': 'hosted', 'host-prints-recording': 'wasm'}.get(fixture, 'bare')
     result = ci_job(base, root, job, workspace)
     (workspace / (fixture + '.log')).write_bytes(result.stdout + result.stderr)
     return result
@@ -125,7 +137,7 @@ PY_RECORD
 
 def bypasses(base, workspace):
     for fixture in ('control', 'wrong-recording', 'make-true', 'golden-exit-zero',
-                    'embed-recording', 'deleted-harness'):
+                    'embed-recording', 'deleted-harness', 'host-prints-recording'):
         result = exercise(base, fixture, workspace)
         succeeds = fixture in ('control', 'deleted-harness')
         if (result.returncode == 0) != succeeds:
@@ -175,7 +187,7 @@ def main():
             if result.returncode == 0 or b'wrong-recording: unexpected status 0' not in result.stderr:
                 raise RuntimeError('self-tests did not detect removal of the input comparison')
             print('self-test mutation: removed comparison detected', flush=True)
-    print('CI self-tests: 5 Git cases, 6 full-job fixtures, comparator mutation passed', flush=True)
+    print('CI self-tests: 5 Git cases, 7 full-job fixtures, comparator mutation passed', flush=True)
 
 
 if __name__ == '__main__':

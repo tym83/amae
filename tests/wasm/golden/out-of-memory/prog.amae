@@ -1,0 +1,9 @@
+written by "tests"
+soul s
+ let xs = []
+ let i = 0
+ while i >= 0
+  put "a list that only grows" into xs
+  i = i + 1
+ end
+end

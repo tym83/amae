@@ -4,5 +4,13 @@
   "numcheck_random_doubles": 10000000,
   "bare_stack_bytes": 262144,
   "bare_cmdline_bytes": 16384,
-  "bare_max_args": 255
+  "bare_max_args": 255,
+  "wasm_call_depth": 1024,
+  "wasm_value_stack_bytes": 65536,
+  "wasm_engine_stack_bytes": 262144,
+  "wasm_memory_limit_pages": 29,
+  "wasm_replay_engine_extra_pages": 16,
+  "wasm_letter_full_calls": 2,
+  "wasm_timeout_seconds": 120,
+  "wasm_snapshot_round_budget": 7
 }

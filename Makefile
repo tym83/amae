@@ -5,6 +5,7 @@
 #   make bootstrap  the compiler compiles itself; the generations must recognize each other
 #   make seed       boot/tc.c from the bootstrap (after a change to the compiler)
 #   make ddc        the seed and the living compiler must remember each other the same
+#   make test-wasm  the wasm reference hosts and every golden program in them (tests/wasm/hosts.mk)
 
 CC ?= cc
 CFLAGS ?= -std=c11 -D_POSIX_C_SOURCE=200809L -D_DEFAULT_SOURCE -O2 -Wall -Wextra -Wno-unused-parameter
@@ -102,7 +103,7 @@ $(BUILD)/parting: kube/parting.amae lib/kube.amae $(BUILD)/tc-core
 # The same core and library sources build without any operating-system ABI.
 BARE_CFLAGS := -std=c11 -O2 -Wall -Wextra -Wno-unused-parameter -ffreestanding -fno-builtin -fno-stack-protector -mno-red-zone -fno-pic -fno-pie -Werror=implicit-function-declaration -Iruntime
 BARE_SOURCES := runtime/core/runtime.c runtime/lib/mem.c runtime/lib/num.c runtime/lib/fmt.c runtime/bare/alloc.c runtime/bare/serial.c runtime/bare/time.c runtime/bare/cmdline.c runtime/bare/exit.c
-BARE_OBJECTS := $(patsubst runtime/%.c,build/bare/%.o,$(BARE_SOURCES)) build/bare/lib/jmp.o
+BARE_OBJECTS := $(patsubst runtime/%.c,build/bare/%.o,$(BARE_SOURCES))
 PROG ?= examples/hello.amae
 BARE_NAME = $(basename $(notdir $(PROG)))
 
@@ -119,6 +120,12 @@ build/bare/libamae.a: $(BARE_OBJECTS)
 
 runtime/bare/kernel.o: build/bare/bare/boot.o build/bare/bare/kernel.o
 	$(CC) -nostdlib -no-pie -Wl,-r $^ -o $@
+
+# ADR-5: force every failure site of the core under the sanitizers and compare
+# the world with the setjmp runtime it replaced.
+.PHONY: test-poison
+test-poison: $(BUILD)/tc-core
+	python3 tests/poison/inject.py --jobs 8
 
 .PHONY: bare run-bare test-bare numcheck
 bare: $(BUILD)/tc-core build/bare/libamae.a runtime/bare/kernel.o
@@ -138,3 +145,5 @@ test-bare: $(BUILD)/tc-core build/bare/libamae.a runtime/bare/kernel.o
 # Use bin/run-bare when the caller needs the program's exit status.
 run-bare:
 	@bin/run-bare $(PROG) $(ARGS); code=$$?; echo "exit $$code"
+
+include tests/wasm/hosts.mk
