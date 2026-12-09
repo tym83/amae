@@ -101,7 +101,7 @@ $(BUILD)/parting: kube/parting.amae lib/kube.amae lib/bonds.amae $(BUILD)/tc-cor
 	AMAE_MEMORY=$(abspath $(BUILD))/compiler-memory.json AMAE_HISTORY=$(HISTORY) bin/tc $< -o $@
 
 # The same core and library sources build without any operating-system ABI.
-BARE_CFLAGS := -std=c11 -O2 -Wall -Wextra -Wno-unused-parameter -ffreestanding -fno-builtin -fno-stack-protector -mno-red-zone -fno-pic -fno-pie -Werror=implicit-function-declaration -Iruntime
+BARE_CFLAGS := -std=c11 -O2 -Wall -Wextra -Wno-unused-parameter -ffreestanding -fno-builtin -fno-stack-protector -mno-red-zone -fno-pic -fno-pie -Werror=implicit-function-declaration -Iruntime -DAMAE_INSTANCE_LOCAL=_Thread_local -ftls-model=local-exec
 BARE_SOURCES := runtime/core/runtime.c runtime/core/elsewhere.c runtime/lib/mem.c runtime/lib/num.c runtime/lib/fmt.c runtime/bare/alloc.c runtime/bare/serial.c runtime/bare/time.c runtime/bare/cmdline.c runtime/bare/exit.c
 BARE_OBJECTS := $(patsubst runtime/%.c,build/bare/%.o,$(BARE_SOURCES))
 PROG ?= examples/hello.amae

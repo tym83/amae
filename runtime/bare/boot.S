@@ -71,6 +71,38 @@ long_entry:
 4:  cli
     hlt
     jmp 4b
+/* An application processor arrives here from the trampoline, in long mode
+ * with the BSP's page tables, and runs its instance on the stack the BSP
+ * chose for it. */
+.globl ap_long
+ap_long:
+    mov $16, %eax
+    mov %ax, %ds
+    mov %ax, %es
+    mov %ax, %ss
+    xor %eax, %eax
+    mov %ax, %fs
+    mov %ax, %gs
+    mov ap_stack(%rip), %rsp
+    fninit
+    ldmxcsr boot_mxcsr(%rip)
+    mov ap_cpu(%rip), %edi
+    call bare_ap_main
+5:  cli
+    hlt
+    jmp 5b
+/* Where the harness sends a CPU to hang (wedge: interrupts still arrive) or
+ * to stop (loss), through QEMU's gdbstub. */
+.globl bare_wedge
+bare_wedge:
+    sti
+6:  jmp 6b
+.globl bare_loss
+bare_loss:
+    cli
+7:  hlt
+    jmp 7b
+.globl stack_pt
 .globl bare_timer_interrupt
 bare_timer_interrupt:
     push %rax
@@ -81,7 +113,7 @@ bare_timer_interrupt:
 .globl bare_ipi_interrupt
 bare_ipi_interrupt:
     push %rax
-    movl $1, bare_wakeup(%rip)
+    movl $1, %fs:bare_wakeup@tpoff
     mov $0xfee000b0, %eax
     movl $0, (%rax)
     pop %rax
@@ -96,10 +128,51 @@ gdt:
 .quad 0
 .quad 0x00af9a000000ffff
 .quad 0x00cf92000000ffff
+.quad 0x00cf9a000000ffff
 gdt_end:
 gdt_ptr:
 .word gdt_end - gdt - 1
 .long gdt
+/* The INIT-SIPI trampoline, copied to 0x8000 before the BSP wakes a CPU:
+ * real mode, then protected mode with the kernel's GDT, then long mode. */
+.section .rodata.trampoline,"a"
+.globl ap_trampoline, ap_trampoline_end
+.code16
+ap_trampoline:
+    cli
+    cld
+    xor %ax, %ax
+    mov %ax, %ds
+    lgdtl (ap_gdt_ptr - ap_trampoline + 0x8000)
+    mov %cr0, %eax
+    or $1, %eax
+    mov %eax, %cr0
+    ljmpl $0x18, $(ap_protected - ap_trampoline + 0x8000)
+.code32
+ap_protected:
+    mov $0x10, %ax
+    mov %ax, %ds
+    mov %ax, %es
+    mov %ax, %ss
+    mov $0x620, %eax
+    mov %eax, %cr4
+    mov $pml4, %eax
+    mov %eax, %cr3
+    mov $0xc0000080, %ecx
+    rdmsr
+    or $0x100, %eax
+    wrmsr
+    mov %cr0, %eax
+    and $~12, %eax
+    or $0x80000023, %eax
+    mov %eax, %cr0
+    ljmp $8, $ap_long
+.align 8
+ap_gdt_ptr:
+.word gdt_end - gdt - 1
+.long gdt
+ap_trampoline_end:
+.code64
 .section .bss,"aw",@nobits
 .align 4096
 pml4: .skip 4096
