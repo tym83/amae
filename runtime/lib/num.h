@@ -1,7 +1,8 @@
 #ifndef AMAE_NUM_H
 #define AMAE_NUM_H
 #include <stdint.h>
-extern int amae_num_range;
+#include "local.h"
+extern AMAE_INSTANCE_LOCAL int amae_num_range;
 double amae_strtod(const char *, char **);
 double amae_floor(double);
 double amae_fmod(double, double);

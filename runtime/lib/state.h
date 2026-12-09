@@ -1,6 +1,7 @@
 #ifndef AMAE_STATE_H
 #define AMAE_STATE_H
 #include "../amae.h"
+#include "local.h"
 #include <stddef.h>
 typedef struct Block { struct Block *next; size_t used, size; char data[]; } Block;
 
@@ -60,11 +61,22 @@ struct Soul {
     Table guarded;      /* notes behind this soul's boundary */
     struct Handler *handlers;   /* the enduring this soul is inside of */
     size_t nhandlers, caphandlers;
+    /* Elsewhere souls (design 6.4): a soul of another instance, known here by
+     * its name, the instance that registered it and that instance's epoch. */
+    int elsewhere;
+    int64_t instance;   /* -1 while nobody has registered the name */
+    uint64_t epoch;
+    int64_t unread;     /* its letters here nobody has read yet, and their bytes */
+    int64_t unread_bytes;
+    /* A local soul whose message to an elsewhere soul waits in the outbox. */
+    int64_t ticket;     /* 0 when none */
+    int64_t ticket_to;
+    int gone_told;      /* its ending has been told to the other instances */
 };
 
 typedef struct Handler { int unit, depth, start, end, to, slot; } Handler;
 
-typedef struct Letter { int from; int64_t arrives; Value v; int read; } Letter;
+typedef struct Letter { int from; int64_t arrives; Value v; int read; int64_t size; } Letter;
 
 /* A source of world lines. The core keeps what it said (buf) and whether it
  * fell silent; the platform keeps how to read it (fd, pid). */
@@ -81,6 +93,9 @@ typedef struct {
     int64_t love, close;   /* the love built so far, and the closeness not yet counted into it */
     int kindled;           /* passion has once been full: building can begin */
     List heard, scars;
+    /* together with an elsewhere soul: blocks counted per pair (design 6.4) */
+    int64_t tg_block, tg_arrive_seen, tg_done_seen, tg_done_sent;
+    int tg_waiting;
 } Rel;
 
 struct World {
@@ -107,6 +122,7 @@ struct World {
     uint64_t *armed;    /* timers the platform owes, by deadline */
     size_t narmed, caparmed;
     int64_t dropped;    /* events nobody here could take: letters, answers */
+    struct Away *away;  /* the other instances and their souls, once there are any */
 };
 
 typedef struct { World *w; const char *s; int64_t n, i; Value text; } Reader;
@@ -120,4 +136,40 @@ Value text_value(Text *);
 void needs_word(World *, const char *, Value);
 void store(Slot *, Value, int64_t);
 void advance(Soul *);
+
+/* Shared between the core's files (runtime.c and elsewhere.c). */
+Value keep(Value);
+void drop(Value);
+void list_push(List *, Value);
+Value printf_value(const char *, ...);
+void text_c(Text *, const char *);
+void json_string(Text *, const char *, int64_t);
+int same(Value, Value);
+Value name_of(Soul *);
+void in_touch(Rel *, Soul *);
+void begin_together(Soul *, Soul *, const Ins *);
+void arm(World *, uint64_t);
+int finish_world(World *, int);
+Soul *find(World *, Value);
+Rel *rel(World *, Soul *, Soul *);
+Rel *rel_if(World *, Soul *, Soul *);
+const Ins *current(World *, Soul *);
+Soul *new_soul(World *, const char *, int64_t, int);
+
+/* Messages to elsewhere souls (runtime/core/elsewhere.c, design 6.4). */
+enum { AWAY_GO = 1, AWAY_WAIT = 0, AWAY_DONE_BEFORE = 2 };
+void away_begin(World *);
+void away_declare(World *);
+void away_meet(World *, Soul *, Soul *);
+void away_face(World *, Soul *, Soul *);
+int away_deed(World *, Soul *, Soul *, int op, Value arg);
+int away_absent(World *, Soul *, Soul *);
+int away_together(World *, Soul *, Soul *, const Ins *);
+int away_together_end(World *, Soul *, const Ins *);
+int away_with(World *, Soul *, Soul *);
+void away_read(World *, Soul *, Letter *);
+void away_ended(World *, Soul *);
+void away_born(World *, Soul *);
+int away_outward(World *, Soul **, size_t);
+int away_event(World *, const struct AmaeEvent *);
 #endif

@@ -5,7 +5,7 @@
 #include "num.h"
 #include "mem.h"
 #include <stddef.h>
-int amae_num_range;
+AMAE_INSTANCE_LOCAL int amae_num_range;
 #define NLIMB 192
 /* At most 1200 retained decimal digits plus a sticky remainder. Every
  * binary64 rounding boundary has fewer than 1100 significant decimal digits. */

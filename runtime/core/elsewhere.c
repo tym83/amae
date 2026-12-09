@@ -1,0 +1,884 @@
+/* Elsewhere souls: messages between instances (design 6.4).
+ *
+ * A soul declared `soul vera is elsewhere`, or registered by another
+ * instance, lives in another instance of the program. The runtime never
+ * touches a ring: it hands every message to pf_letter_send and takes the
+ * messages, space and presence of its neighbours as events. Each message
+ * makes the receiver do on its side what the statement does on the other
+ * side of the pair in one program.
+ *
+ * A message is a header followed by the names and a body, at most 4 KiB:
+ *
+ *   0  u8   version (1)          8  u64  the sender's epoch
+ *   1  u8   kind                16  u64  sequence number, from 1 per receiver
+ *   2  u8   length of the sender soul's name
+ *   3  u8   length of the receiver soul's name
+ *   4  u32  argument: the letter's distance, the feeling, the block
+ *  24  the sender's name, the receiver's name, the body
+ *
+ * Integers are little-endian. HELLO registers the sender's souls (its body
+ * is a list of names, each a length byte and the bytes), LETTER carries a
+ * value as JSON with decimals tagged by their bits, FEEL carries the
+ * statement (and the scar of an apology in its body), ARRIVE and DONE the
+ * `together` block, CLASH tells the later of two instances that the name it
+ * registered already lives elsewhere. */
+#include "../platform.h"
+#include "../core.h"
+#include "../lib/state.h"
+#include "../lib/mem.h"
+#include "../lib/fmt.h"
+
+#define POISONED(w) ((w) && (w)->poisoned)
+#define AW_VERSION 1
+#define AW_HEADER 24
+#define MESSAGE_MAX 4096
+#define UNREAD_LETTERS 1024
+#define UNREAD_BYTES (1 << 20)
+#define AW_DEPTH 64
+#define AW_SECOND 1000000000ULL
+
+enum { M_HELLO = 1, M_LETTER, M_CONSENT, M_WITHDRAW, M_FEEL, M_ARRIVE, M_DONE, M_GONE, M_CLASH, M_LAST = M_CLASH };
+enum { THERE = 1, NOT_YET = 0, ABSENT = -1 };
+
+typedef struct Away Away;
+typedef struct { int64_t ticket; unsigned char *bytes; size_t n; } Out;
+
+typedef struct {
+    uint32_t id;
+    int present;                /* 1 present, 0 absent, -1 nothing heard yet */
+    int rx_known;               /* an epoch of it has been registered */
+    uint64_t rx_epoch, last_seq;
+    uint64_t next_seq;          /* of our messages to it */
+    int answered;               /* our hello has answered its current epoch */
+    uint64_t answered_epoch;
+    int full;                   /* letter_send said the ring is full; space will come */
+    uint64_t full_since;
+    int64_t refused_ticket;     /* the last message the platform refused outright */
+    int refused_code;
+    Out *q;
+    size_t nq, capq;
+    int64_t dropped, unreported;
+    uint64_t reported;
+    int ever_reported;
+} Peer;
+
+struct Away {
+    Peer *peers;
+    size_t npeers, cappeers;
+    int64_t tickets;
+    uint64_t epoch, absence, began;
+    int64_t outward_round;      /* a soul waited outward in this round */
+};
+
+static void *aw_zeroed(size_t n) {
+    void *p = oom(pf_alloc(n ? n : 1));
+    amae_memset(p, 0, n ? n : 1);
+    return p;
+}
+
+void away_begin(World *w) {
+    if (w->away) return;
+    Away *a = aw_zeroed(sizeof *a);
+    a->epoch = pf_epoch();
+    a->absence = pf_absence_ns();
+    if (!a->absence) a->absence = 2 * AW_SECOND;
+    a->began = pf_monotonic_ns();
+    a->outward_round = -1;
+    w->away = a;
+}
+
+static Peer *aw_peer_of(World *w, uint32_t id) {
+    Away *a = w->away;
+    for (size_t i = 0; i < a->npeers; i++) if (a->peers[i].id == id) return &a->peers[i];
+    if (a->npeers == a->cappeers) {
+        a->cappeers = a->cappeers ? a->cappeers * 2 : 4;
+        a->peers = oom(pf_realloc(a->peers, a->cappeers * sizeof(Peer)));
+    }
+    Peer *p = &a->peers[a->npeers++];
+    amae_memset(p, 0, sizeof *p);
+    p->id = id;
+    p->present = -1;
+    p->next_seq = 1;
+    return p;
+}
+
+/* The souls the program declares elsewhere, made at the start after the
+ * local souls have taken their turns, so a program's own order is as it
+ * always was. */
+void away_declare(World *w) {
+    for (int u = 0; u < w->p->nunits; u++) {
+        if (w->p->units[u].decl != D_ELSEWHERE) continue;
+        away_begin(w);
+        Soul *e = new_soul(w, w->p->units[u].name, (int64_t)amae_strlen(w->p->units[u].name), -1);
+        e->elsewhere = 1;
+        e->instance = -1;
+    }
+}
+
+static Soul *aw_registered(World *w, const char *name, int64_t n, uint32_t instance, uint64_t epoch) {
+    Soul *e = new_soul(w, name, n, -1);
+    e->elsewhere = 1;
+    e->instance = instance;
+    e->epoch = epoch;
+    return e;
+}
+
+/* ------------------------------------------------------------ where they are */
+
+static void aw_outward(World *w) { w->away->outward_round = w->round; }
+
+static int aw_where(World *w, Soul *b) {
+    Away *a = w->away;
+    if (b->instance < 0) {
+        if (pf_monotonic_ns() >= a->began + a->absence) return ABSENT;
+        arm(w, a->began + a->absence);
+        return NOT_YET;
+    }
+    Peer *p = aw_peer_of(w, (uint32_t)b->instance);
+    return p->present == 0 ? ABSENT : THERE;
+}
+
+int away_outward(World *w, Soul **alive, size_t n) {
+    (void)alive; (void)n;
+    return w->away && w->away->outward_round == w->round;
+}
+
+/* An elsewhere soul is an acquaintance from the start: nobody can meet it. */
+void away_meet(World *w, Soul *s, Soul *b) {
+    if (!b->elsewhere && !s->elsewhere) return;
+    Rel *mine = rel(w, s, b), *theirs = rel(w, b, s);
+    if (!mine->met) { mine->met = 1; mine->contact = s->step; mine->last_meet = s->step; }
+    theirs->met = 1;
+}
+
+void away_face(World *w, Soul *s, Soul *b) {
+    (void)s;
+    t_fail(w, "%s lives elsewhere; letters and consent reach her, words told face to face do not", b->name);
+    return;
+}
+
+/* --------------------------------------------------------------- the outbox */
+
+static void aw_put32(unsigned char *p, uint32_t v) { for (int i = 0; i < 4; i++) p[i] = (unsigned char)(v >> (8 * i)); }
+static void aw_put64(unsigned char *p, uint64_t v) { for (int i = 0; i < 8; i++) p[i] = (unsigned char)(v >> (8 * i)); }
+static uint32_t aw_get32(const unsigned char *p) { uint32_t v = 0; for (int i = 3; i >= 0; i--) v = v << 8 | p[i]; return v; }
+static uint64_t aw_get64(const unsigned char *p) { uint64_t v = 0; for (int i = 7; i >= 0; i--) v = v << 8 | p[i]; return v; }
+
+static Out *aw_queued(Peer *p, int64_t ticket) {
+    for (size_t i = 0; i < p->nq; i++) if (p->q[i].ticket == ticket) return &p->q[i];
+    return NULL;
+}
+
+static void aw_unqueue(Peer *p, int64_t ticket) {
+    for (size_t i = 0; i < p->nq; i++) {
+        if (p->q[i].ticket != ticket) continue;
+        pf_free(p->q[i].bytes);
+        amae_memmove(&p->q[i], &p->q[i + 1], (p->nq - i - 1) * sizeof(Out));
+        p->nq--;
+        return;
+    }
+}
+
+/* Hand the platform what waits for this instance, in order, until its ring
+ * is full. Sequence numbers are given when a message leaves. */
+static void aw_flush(World *w, Peer *p) {
+    while (p->nq && !p->full) {
+        Out *o = &p->q[0];
+        aw_put64(o->bytes + 16, p->next_seq);
+        int r = pf_letter_send((int)p->id, o->bytes, o->n);
+        if (r == 0) { p->full = 1; p->full_since = pf_monotonic_ns(); return; }
+        if (r > 0) p->next_seq++;
+        else { p->refused_ticket = o->ticket; p->refused_code = r; }
+        aw_unqueue(p, o->ticket);
+    }
+    (void)w;
+}
+
+/* A message for the outbox of the instance; its ticket. */
+static int64_t aw_post(World *w, Peer *p, int kind, uint32_t arg, const char *from, size_t fn,
+                    const char *to, size_t tn, const void *body, size_t bn) {
+    size_t n = AW_HEADER + fn + tn + bn;
+    unsigned char *m = oom(pf_alloc(n));
+    m[0] = AW_VERSION; m[1] = (unsigned char)kind; m[2] = (unsigned char)fn; m[3] = (unsigned char)tn;
+    aw_put32(m + 4, arg);
+    aw_put64(m + 8, w->away->epoch);
+    aw_put64(m + 16, 0);
+    amae_memcpy(m + AW_HEADER, from, fn);
+    amae_memcpy(m + AW_HEADER + fn, to, tn);
+    if (bn) amae_memcpy(m + AW_HEADER + fn + tn, body, bn);
+    if (p->nq == p->capq) {
+        p->capq = p->capq ? p->capq * 2 : 8;
+        p->q = oom(pf_realloc(p->q, p->capq * sizeof(Out)));
+    }
+    int64_t ticket = ++w->away->tickets;
+    p->q[p->nq].ticket = ticket;
+    p->q[p->nq].bytes = m;
+    p->q[p->nq].n = n;
+    p->nq++;
+    aw_flush(w, p);
+    return ticket;
+}
+
+/* Every soul of this instance that lives, in as many hellos as it takes. */
+static void aw_hello(World *w, Peer *p, Soul *only) {
+    unsigned char body[MESSAGE_MAX - AW_HEADER];
+    size_t n = 0;
+    for (size_t i = 0; i < w->nsouls; i++) {
+        Soul *s = only ? only : w->order[i];
+        if (!s->elsewhere && !s->done && s->nlen <= 255) {
+            if (n + 1 + (size_t)s->nlen > sizeof body) { aw_post(w, p, M_HELLO, 0, "", 0, "", 0, body, n); n = 0; }
+            body[n++] = (unsigned char)s->nlen;
+            amae_memcpy(body + n, s->name, (size_t)s->nlen);
+            n += (size_t)s->nlen;
+        }
+        if (only) break;
+    }
+    aw_post(w, p, M_HELLO, 0, "", 0, "", 0, body, n);
+}
+
+void away_born(World *w, Soul *child) {
+    for (size_t i = 0; i < w->away->npeers; i++)
+        if (w->away->peers[i].present != 0) aw_hello(w, &w->away->peers[i], child);
+}
+
+void away_ended(World *w, Soul *s) {
+    if (s->elsewhere || s->gone_told) return;
+    s->gone_told = 1;
+    for (size_t i = 0; i < w->away->npeers; i++)
+        if (w->away->peers[i].present != 0 && w->away->peers[i].rx_known)
+            aw_post(w, &w->away->peers[i], M_GONE, 0, s->name, (size_t)s->nlen, "", 0, NULL, 0);
+}
+
+/* --------------------------------------------------------- values as letters */
+
+static void aw_hex64(Text *t, uint64_t v) {
+    char buf[24];
+    amae_snprintf(buf, sizeof buf, "%016llx", (unsigned long long)v);
+    text_c(t, buf);
+}
+
+/* JSON, with a decimal written as {"amae:decimal": "<its 64 bits>"} so that
+ * it arrives exactly as it left. */
+static void aw_encode(Text *t, Value v) {
+    char buf[32];
+    switch (v.tag) {
+    case T_INT: amae_snprintf(buf, sizeof buf, "%lld", (long long)v.i); text_c(t, buf); break;
+    case T_DEC: {
+        uint64_t bits;
+        amae_memcpy(&bits, &v.d, sizeof bits);
+        text_c(t, "{\"amae:decimal\": \"");
+        aw_hex64(t, bits);
+        text_c(t, "\"}");
+        break;
+    }
+    case T_STR: json_string(t, v.s, v.n); break;
+    case T_LIST:
+        text_c(t, "[");
+        for (size_t i = 0; i < v.o->n; i++) { if (i) text_c(t, ","); aw_encode(t, v.o->v[i]); }
+        text_c(t, "]");
+        break;
+    case T_MAP:
+        text_c(t, "{");
+        for (size_t i = 0; i < v.o->n; i++) {
+            if (i) text_c(t, ",");
+            json_string(t, v.o->keys[i], v.o->klen[i]);
+            text_c(t, ":");
+            aw_encode(t, v.o->v[i]);
+        }
+        text_c(t, "}");
+        break;
+    }
+}
+
+typedef struct { World *w; const unsigned char *s; size_t n, i; } AwIn;
+
+static void aw_blank(AwIn *r) { while (r->i < r->n && (r->s[r->i] == ' ' || r->s[r->i] == '\n' || r->s[r->i] == '\t' || r->s[r->i] == '\r')) r->i++; }
+
+static int aw_hexval(unsigned char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+
+static int aw_utf8(Text *t, uint32_t cp) {
+    char u[4];
+    int k = 0;
+    if (cp < 0x80) u[k++] = (char)cp;
+    else if (cp < 0x800) { u[k++] = (char)(0xC0 | cp >> 6); u[k++] = (char)(0x80 | (cp & 0x3F)); }
+    else if (cp < 0x10000) { u[k++] = (char)(0xE0 | cp >> 12); u[k++] = (char)(0x80 | ((cp >> 6) & 0x3F)); u[k++] = (char)(0x80 | (cp & 0x3F)); }
+    else if (cp < 0x110000) {
+        u[k++] = (char)(0xF0 | cp >> 18); u[k++] = (char)(0x80 | ((cp >> 12) & 0x3F));
+        u[k++] = (char)(0x80 | ((cp >> 6) & 0x3F)); u[k++] = (char)(0x80 | (cp & 0x3F));
+    } else return 0;
+    text_add(t, u, (size_t)k);
+    return 1;
+}
+
+static int aw_unicode(AwIn *r, uint32_t *cp) {
+    if (r->i + 4 > r->n) return 0;
+    uint32_t v = 0;
+    for (int k = 0; k < 4; k++) { int h = aw_hexval(r->s[r->i + (size_t)k]); if (h < 0) return 0; v = v << 4 | (uint32_t)h; }
+    r->i += 4;
+    *cp = v;
+    return 1;
+}
+
+/* 1 and the string on the arena, or 0. */
+static int aw_string(AwIn *r, Value *out) {
+    Text t = {0};
+    r->i++;
+    while (r->i < r->n && r->s[r->i] != '"') {
+        unsigned char c = r->s[r->i++];
+        if (c < 0x20) { pf_free(t.p); return 0; }
+        if (c != '\\') { text_add(&t, (const char *)&c, 1); continue; }
+        if (r->i >= r->n) { pf_free(t.p); return 0; }
+        unsigned char e = r->s[r->i++];
+        uint32_t cp;
+        switch (e) {
+        case '"': case '\\': case '/': text_add(&t, (const char *)&e, 1); break;
+        case 'n': text_c(&t, "\n"); break;
+        case 't': text_c(&t, "\t"); break;
+        case 'r': text_c(&t, "\r"); break;
+        case 'b': text_c(&t, "\b"); break;
+        case 'f': text_c(&t, "\f"); break;
+        case 'u':
+            if (!aw_unicode(r, &cp)) { pf_free(t.p); return 0; }
+            if (cp >= 0xD800 && cp < 0xDC00) {
+                uint32_t lo;
+                if (r->i + 2 > r->n || r->s[r->i] != '\\' || r->s[r->i + 1] != 'u') { pf_free(t.p); return 0; }
+                r->i += 2;
+                if (!aw_unicode(r, &lo) || lo < 0xDC00 || lo >= 0xE000) { pf_free(t.p); return 0; }
+                cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00);
+            }
+            if (!aw_utf8(&t, cp)) { pf_free(t.p); return 0; }
+            break;
+        default: pf_free(t.p); return 0;
+        }
+    }
+    if (r->i >= r->n) { pf_free(t.p); return 0; }
+    r->i++;
+    Value v = fresh(t.p ? t.p : "", (int64_t)t.n);
+    pf_free(t.p);
+    *out = v;
+    return 1;
+}
+
+/* A letter's value, at most AW_DEPTH deep; 0 when it is not one. Lists and maps
+ * are temporary until the caller keeps the value. */
+static int aw_decode(AwIn *r, int depth, Value *out) {
+    if (depth > AW_DEPTH) return 0;
+    aw_blank(r);
+    if (r->i >= r->n) return 0;
+    unsigned char c = r->s[r->i];
+    if (c == '"') return aw_string(r, out);
+    if (c == '[') {
+        Value l = t_list_new(r->w);
+        r->i++;
+        aw_blank(r);
+        if (r->i < r->n && r->s[r->i] == ']') { r->i++; *out = l; return 1; }
+        for (;;) {
+            Value v;
+            if (!aw_decode(r, depth + 1, &v)) return 0;
+            t_list_push(r->w, l, v);
+            aw_blank(r);
+            if (r->i < r->n && r->s[r->i] == ',') { r->i++; continue; }
+            if (r->i < r->n && r->s[r->i] == ']') { r->i++; *out = l; return 1; }
+            return 0;
+        }
+    }
+    if (c == '{') {
+        Value m = t_map_new(r->w);
+        r->i++;
+        aw_blank(r);
+        if (r->i < r->n && r->s[r->i] == '}') { r->i++; *out = m; return 1; }
+        for (;;) {
+            aw_blank(r);
+            Value k, v;
+            if (r->i >= r->n || r->s[r->i] != '"' || !aw_string(r, &k)) return 0;
+            aw_blank(r);
+            if (r->i >= r->n || r->s[r->i] != ':') return 0;
+            r->i++;
+            if (!aw_decode(r, depth + 1, &v)) return 0;
+            t_map_put(r->w, m, k, v);
+            aw_blank(r);
+            if (r->i < r->n && r->s[r->i] == ',') { r->i++; continue; }
+            if (r->i < r->n && r->s[r->i] == '}') { r->i++; break; }
+            return 0;
+        }
+        /* a decimal, carried by its bits */
+        if (m.o->n == 1 && m.o->klen[0] == 12 && !amae_memcmp(m.o->keys[0], "amae:decimal", 12)) {
+            Value bits = m.o->v[0];
+            if (bits.tag != T_STR || bits.n != 16) return 0;
+            uint64_t b = 0;
+            for (int i = 0; i < 16; i++) { int h = aw_hexval((unsigned char)bits.s[i]); if (h < 0) return 0; b = b << 4 | (uint64_t)h; }
+            double d;
+            amae_memcpy(&d, &b, sizeof d);
+            *out = t_dec(d);
+            return 1;
+        }
+        *out = m;
+        return 1;
+    }
+    int neg = 0;
+    if (c == '-') { neg = 1; r->i++; }
+    if (r->i >= r->n || r->s[r->i] < '0' || r->s[r->i] > '9') return 0;
+    uint64_t v = 0;
+    while (r->i < r->n && r->s[r->i] >= '0' && r->s[r->i] <= '9') {
+        uint64_t digit = (uint64_t)(r->s[r->i++] - '0');
+        if (v > (UINT64_C(9223372036854775808) - digit) / 10) return 0;
+        v = v * 10 + digit;
+    }
+    if (!neg && v > UINT64_C(9223372036854775807)) return 0;
+    *out = t_int(neg ? (int64_t)(0 - v) : (int64_t)v);
+    return 1;
+}
+
+/* ---------------------------------------------------------------- statements */
+
+static const char *aw_deed_name(int op) {
+    switch (op) {
+    case OP_WARM: return "warm"; case OP_COOL: return "cool"; case OP_PROMISE: return "promise";
+    case OP_THANK: return "thank"; case OP_HOPE: return "hope"; case OP_WOUND: return "wound";
+    case OP_FORGIVE: return "forgive"; case OP_APOLOGIZE: return "apologize"; case OP_LEAVE: return "leave";
+    default: return "feel";
+    }
+}
+
+/* The message of a statement toward an elsewhere soul. AWAY_GO when it has
+ * left: the caller then does its own half, as in one program. AWAY_WAIT while
+ * the soul waits for the neighbour to register or for room in its ring. */
+int away_deed(World *w, Soul *s, Soul *b, int op, Value arg) {
+    if (POISONED(w)) return AWAY_WAIT;
+    Away *a = w->away;
+    if (s->ticket) {
+        Peer *p = aw_peer_of(w, (uint32_t)s->ticket_to);
+        int64_t ticket = s->ticket;
+        if (!aw_queued(p, ticket)) {
+            s->ticket = 0;
+            if (p->refused_ticket == ticket) {
+                t_fail(w, "the letter to %s was refused by the platform (%d)", b->name, p->refused_code);
+                return AWAY_WAIT;
+            }
+            return AWAY_GO;
+        }
+        if (p->present == 0) {
+            aw_unqueue(p, ticket);
+            s->ticket = 0;
+            t_fail(w, "%s is absent", b->name);
+            return AWAY_WAIT;
+        }
+        if (p->full && pf_monotonic_ns() >= p->full_since + a->absence) {
+            aw_unqueue(p, ticket);
+            s->ticket = 0;
+            t_fail(w, "%s does not read", b->name);
+            return AWAY_WAIT;
+        }
+        if (p->full) arm(w, p->full_since + a->absence);
+        aw_outward(w);
+        return AWAY_WAIT;
+    }
+    int at = aw_where(w, b);
+    if (at == ABSENT) {
+        t_fail(w, "%s is absent", b->name);
+        return AWAY_WAIT;
+    }
+    if (at == NOT_YET) { aw_outward(w); return AWAY_WAIT; }
+    Peer *p = aw_peer_of(w, (uint32_t)b->instance);
+    int kind = M_FEEL;
+    uint32_t number = (uint32_t)op;
+    Text body = {0};
+    unsigned char scar[8];
+    if (op == OP_SEND) {
+        kind = M_LETTER;
+        int64_t distance = rel(w, s, b)->distance;
+        number = distance < 0 ? 0 : distance > 0x7fffffff ? 0x7fffffff : (uint32_t)distance;
+        aw_encode(&body, arg);
+        if (body.n + AW_HEADER + (size_t)s->nlen + (size_t)b->nlen > MESSAGE_MAX) {
+            size_t n = body.n;
+            pf_free(body.p);
+            t_fail(w, "the letter to %s is too long: %lld bytes, and a letter carries at most %d",
+                   b->name, (long long)n, MESSAGE_MAX - AW_HEADER - (int)s->nlen - (int)b->nlen);
+            return AWAY_WAIT;
+        }
+    } else if (op == OP_CONSENT || op == OP_WITHDRAW) {
+        kind = op == OP_CONSENT ? M_CONSENT : M_WITHDRAW;
+    } else if (op == OP_APOLOGIZE) {
+        if (arg.tag != T_INT || arg.i < 1) {
+            t_fail(w, "%s's scar %s is not a wound %s gave", b->name, cs(arg), s->name);
+            return AWAY_WAIT;
+        }
+        aw_put64(scar, (uint64_t)arg.i);
+        text_add(&body, (const char *)scar, sizeof scar);
+    }
+    if (s->nlen > 255 || b->nlen > 255) {
+        pf_free(body.p);
+        t_fail(w, "%s cannot %s %s: a name that travels has at most 255 bytes", s->name, aw_deed_name(op), b->name);
+        return AWAY_WAIT;
+    }
+    int64_t ticket = aw_post(w, p, kind, number, s->name, (size_t)s->nlen, b->name, (size_t)b->nlen, body.p, body.n);
+    pf_free(body.p);
+    if (!aw_queued(p, ticket)) {
+        if (p->refused_ticket == ticket) {
+            t_fail(w, "the letter to %s was refused by the platform (%d)", b->name, p->refused_code);
+            return AWAY_WAIT;
+        }
+        return AWAY_GO;
+    }
+    s->ticket = ticket;
+    s->ticket_to = p->id;
+    if (p->full) arm(w, p->full_since + a->absence);
+    aw_outward(w);
+    return AWAY_WAIT;
+}
+
+/* A soul found nothing to receive. From an absent soul that is an error;
+ * from one that may still write, the soul waits outward. */
+int away_absent(World *w, Soul *s, Soul *from) {
+    if (POISONED(w)) return 0;
+    (void)s;
+    if (from) {
+        if (!from->elsewhere || from->done) return 0;
+        int at = aw_where(w, from);
+        if (at == ABSENT) {
+            t_fail(w, "%s is absent", from->name);
+            return 0;
+        }
+        aw_outward(w);
+        return 0;
+    }
+    for (size_t i = 0; i < w->nsouls; i++) {
+        Soul *e = w->order[i];
+        if (e->elsewhere && !e->done && aw_where(w, e) != ABSENT) { aw_outward(w); break; }
+    }
+    return 0;
+}
+
+/* `together with vera`: ARRIVE b once, then in when both consents hold and
+ * vera's ARRIVE b has come. */
+int away_together(World *w, Soul *s, Soul *b, const Ins *ins) {
+    if (POISONED(w)) return 0;
+    Rel *mine = rel(w, s, b), *theirs = rel(w, b, s);
+    if (b->done) return 0;      /* gone: as in one program, nobody comes */
+    int at = aw_where(w, b);
+    if (at == ABSENT) {
+        t_fail(w, "%s is absent", b->name);
+        return 0;
+    }
+    if (at == NOT_YET) { aw_outward(w); return 0; }
+    if (!mine->tg_waiting) {
+        mine->tg_waiting = 1;
+        mine->tg_block++;
+        aw_post(w, aw_peer_of(w, (uint32_t)b->instance), M_ARRIVE, (uint32_t)mine->tg_block,
+             s->name, (size_t)s->nlen, b->name, (size_t)b->nlen, NULL, 0);
+    }
+    if (mine->consent && theirs->consent && !theirs->left && mine->tg_arrive_seen >= mine->tg_block) {
+        mine->tg_waiting = 0;
+        begin_together(s, b, ins);
+        in_touch(mine, s);
+        return 1;
+    }
+    aw_outward(w);
+    return 0;
+}
+
+int away_together_end(World *w, Soul *s, const Ins *ins) {
+    if (POISONED(w)) return 0;
+    Soul *p = w->order[s->partner];
+    Rel *mine = rel(w, s, p);
+    s->tg_arrived = 1;
+    if (mine->tg_done_sent < mine->tg_block) {
+        mine->tg_done_sent = mine->tg_block;
+        aw_post(w, aw_peer_of(w, (uint32_t)p->instance), M_DONE, (uint32_t)mine->tg_block,
+             s->name, (size_t)s->nlen, p->name, (size_t)p->nlen, NULL, 0);
+    }
+    if (mine->tg_done_seen >= mine->tg_block) {
+        s->pc = ins->jump;
+        s->partner = -1;
+        return 1;
+    }
+    aw_outward(w);
+    return 0;
+}
+
+/* Still together with an elsewhere soul: both consents hold, nobody left,
+ * and it is neither gone nor absent. */
+int away_with(World *w, Soul *s, Soul *p) {
+    Rel *mine = rel(w, s, p), *theirs = rel(w, p, s);
+    return mine->consent && theirs->consent && !mine->left && !theirs->left && !p->done
+        && p->instance >= 0 && aw_peer_of(w, (uint32_t)p->instance)->present != 0;
+}
+
+void away_read(World *w, Soul *writer, Letter *l) {
+    (void)w;
+    writer->unread--;
+    writer->unread_bytes -= l->size;
+}
+
+int amae_world_takes(World *w, uint32_t instance) {
+    if (POISONED(w)) return 0;
+    if (!w->away) return 1;
+    for (size_t i = 0; i < w->nsouls; i++) {
+        Soul *e = w->order[i];
+        if (e->elsewhere && !e->done && e->instance == (int64_t)instance
+            && (e->unread >= UNREAD_LETTERS || e->unread_bytes >= UNREAD_BYTES)) return 0;
+    }
+    return 1;
+}
+
+/* ------------------------------------------------------------------ arrivals */
+
+/* Dropped messages are told on the log stream at most once a second per
+ * neighbour, with how many went untold since. */
+static void aw_dropped(World *w, Peer *p, const char *why) {
+    w->dropped++;
+    p->dropped++;
+    p->unreported++;
+    uint64_t now = pf_monotonic_ns();
+    if (p->ever_reported && now - p->reported < AW_SECOND) return;
+    amae_printf(3, "amae: dropped %lld message(s) from instance %lld, the last because %s\n",
+                (long long)p->unreported, (long long)p->id, why);
+    p->unreported = 0;
+    p->reported = now;
+    p->ever_reported = 1;
+}
+
+/* The souls of an old epoch are gone: their unread letters turn into scars,
+ * and a soul of the new epoch with the same name is a new acquaintance. */
+static void aw_forget(World *w, uint32_t instance) {
+    for (size_t i = 0; i < w->nsouls; i++) {
+        Soul *e = w->order[i];
+        if (!e->elsewhere || e->done || e->instance != (int64_t)instance) continue;
+        e->done = 1;
+        for (size_t k = 0; k < w->nsouls; k++) {
+            Soul *l = w->order[k];
+            if (l->elsewhere) continue;
+            for (size_t j = 0; j < l->nletters; j++) {
+                Letter *x = &l->letters[j];
+                if (x->read || x->from != e->id) continue;
+                x->read = 1;
+                away_read(w, e, x);
+                list_push(&rel(w, l, e)->scars, x->v);
+            }
+        }
+    }
+}
+
+static int aw_clash(World *w, const char *name, int64_t n, uint32_t instance) {
+    char *message = oom(pf_alloc((size_t)n + 96));
+    amae_snprintf(message, (size_t)n + 96, "a soul called %.*s already lives in instance %lld",
+                  (int)n, name, (long long)instance);
+    pf_free(w->error);
+    w->error = message;
+    return finish_world(w, -1);
+}
+
+static int aw_registration(World *w, Peer *p, const char *name, int64_t n) {
+    Value key = t_str(name, n);
+    Soul *e = find(w, key);
+    if (e && !e->elsewhere) {
+        if (e->done) return 0;
+        if (p->rx_epoch > w->away->epoch) {
+            aw_post(w, p, M_CLASH, 0, "", 0, "", 0, name, (size_t)n);
+            aw_dropped(w, p, "it registered a soul that lives here");
+            return 0;
+        }
+        return aw_clash(w, name, n, p->id);
+    }
+    if (e && e->instance >= 0 && e->instance != (int64_t)p->id && !e->done
+        && aw_peer_of(w, (uint32_t)e->instance)->present != 0) {
+        aw_dropped(w, p, "it registered a soul another instance registered first");
+        return 0;
+    }
+    if (e && e->instance == (int64_t)p->id && e->epoch == p->rx_epoch && !e->done) return 0;
+    if (e && e->instance < 0) { e->instance = p->id; e->epoch = p->rx_epoch; return 0; }
+    Soul *fresh_soul = aw_registered(w, name, n, p->id, p->rx_epoch);
+    if (e) {
+        /* the same name again: a new acquaintance, but scars stay where they were written */
+        for (size_t k = 0; k < w->nsouls; k++) {
+            Soul *l = w->order[k];
+            if (l->elsewhere) continue;
+            Rel *old = rel_if(w, l, e);
+            if (!old || !old->scars.n) continue;
+            Rel *now = rel(w, l, fresh_soul);
+            for (size_t j = 0; j < old->scars.n; j++) list_push(&now->scars, old->scars.v[j]);
+        }
+    }
+    return 0;
+}
+
+static Soul *aw_named(World *w, const unsigned char *s, size_t n) {
+    if (!n) return NULL;
+    return find(w, t_str((const char *)s, (int64_t)n));
+}
+
+static void aw_feel(World *w, Peer *p, Soul *a, Soul *b, int op, const unsigned char *body, size_t bn) {
+    Rel *them = rel(w, b, a), *mirror = rel(w, a, b);
+    switch (op) {
+    case OP_WARM: mirror->trust++; break;
+    case OP_COOL: if (mirror->trust > 0) mirror->trust--; break;
+    case OP_PROMISE: mirror->commitment++; break;
+    case OP_HOPE: mirror->hope = 1; break;
+    case OP_FORGIVE: mirror->closed = 0; break;
+    case OP_THANK:
+        mirror->commitment++;
+        if (them->met && !them->resentment) them->intimacy++;
+        break;
+    case OP_WOUND:
+        them->trust = b->style & S_STORGE ? them->trust / 2 : 0;
+        them->intimacy /= 2;
+        list_push(&them->scars, printf_value("wounded by %s", a->name));
+        if (!them->gift && !(b->style & S_AGAPE) && them->love < 3) them->closed = 1;
+        them->resentment = !(b->style & S_AGAPE) && them->love < 6;
+        break;
+    case OP_LEAVE:
+        mirror->left = 1;
+        mirror->commitment = 0;
+        for (size_t i = 0; i < them->heard.n; i++) list_push(&them->scars, them->heard.v[i]);
+        list_push(&them->scars, printf_value("%s left", a->name));
+        them->abandoned = 1;
+        break;
+    case OP_APOLOGIZE: {
+        if (bn != 8) { aw_dropped(w, p, "an apology came without its scar"); return; }
+        uint64_t n = aw_get64(body);
+        Value wound = printf_value("wounded by %s", a->name);
+        if (n < 1 || n > (uint64_t)them->scars.n || !same(them->scars.v[n - 1], wound)) {
+            /* reported back as an error letter from the one who was not wounded */
+            Text t = {0};
+            Value said = printf_value("%s's scar %lld is not a wound %s gave", b->name, (long long)n, a->name);
+            aw_encode(&t, said);
+            aw_post(w, p, M_LETTER, 0, b->name, (size_t)b->nlen, a->name, (size_t)a->nlen, t.p, t.n);
+            pf_free(t.p);
+            return;
+        }
+        them->resentment = 0;
+        them->trust++;
+        if (them->love) them->love++;
+        list_push(&them->scars, printf_value("%s apologized for: wounded by %s", a->name, a->name));
+        break;
+    }
+    default:
+        aw_dropped(w, p, "it carried a feeling this runtime does not know");
+    }
+}
+
+static int aw_letter(World *w, uint32_t instance, const unsigned char *m, size_t n) {
+    Peer *p = aw_peer_of(w, instance);
+    if (n < AW_HEADER) { aw_dropped(w, p, "it was shorter than its header"); return 0; }
+    if (m[0] != AW_VERSION) { aw_dropped(w, p, "it speaks a version this runtime does not"); return 0; }
+    int kind = m[1];
+    size_t fn = m[2], tn = m[3];
+    uint32_t arg = aw_get32(m + 4);
+    uint64_t epoch = aw_get64(m + 8), seq = aw_get64(m + 16);
+    if (kind < M_HELLO || kind > M_LAST) { aw_dropped(w, p, "its kind is unknown"); return 0; }
+    if (AW_HEADER + fn + tn > n) { aw_dropped(w, p, "its names run past its end"); return 0; }
+    const unsigned char *from = m + AW_HEADER, *to = from + fn, *body = to + tn;
+    size_t bn = n - AW_HEADER - fn - tn;
+    if (kind == M_HELLO && (!p->rx_known || epoch > p->rx_epoch)) {
+        if (p->rx_known) aw_forget(w, instance);
+        p->rx_known = 1;
+        p->rx_epoch = epoch;
+        p->last_seq = seq;
+    } else if (!p->rx_known || epoch != p->rx_epoch) {
+        aw_dropped(w, p, "it came from an epoch that is not the sender's current one");
+        return 0;
+    } else if (seq != p->last_seq + 1) {
+        aw_dropped(w, p, "its sequence number was out of order");
+        return 0;
+    } else {
+        p->last_seq = seq;
+    }
+    if (p->present < 0) p->present = 1;
+    if (kind == M_HELLO) {
+        for (size_t i = 0; i < bn;) {
+            size_t k = body[i++];
+            if (!k || i + k > bn) { aw_dropped(w, p, "a name in its hello ran past its end"); break; }
+            int r = aw_registration(w, p, (const char *)body + i, (int64_t)k);
+            if (r) return r;
+            i += k;
+        }
+        if (!p->answered || p->answered_epoch != epoch) {
+            p->answered = 1;
+            p->answered_epoch = epoch;
+            aw_hello(w, p, NULL);
+        }
+        return 0;
+    }
+    if (kind == M_CLASH) {
+        Soul *mine = aw_named(w, body, bn);
+        if (mine && !mine->elsewhere && !mine->done) return aw_clash(w, mine->name, mine->nlen, instance);
+        return 0;
+    }
+    Soul *a = aw_named(w, from, fn);
+    if (!a || !a->elsewhere || a->done || a->instance != (int64_t)instance || a->epoch != epoch) {
+        aw_dropped(w, p, "its sender is not a soul that instance registered");
+        return 0;
+    }
+    if (kind == M_GONE) { a->done = 1; return 0; }
+    Soul *b = aw_named(w, to, tn);
+    if (!b || b->elsewhere) { aw_dropped(w, p, "its receiver is not a soul of this instance"); return 0; }
+    away_meet(w, b, a);
+    switch (kind) {
+    case M_LETTER: {
+        if (a->unread >= UNREAD_LETTERS || a->unread_bytes + (int64_t)bn > UNREAD_BYTES) {
+            aw_dropped(w, p, "its sender has left too many unread letters here");
+            return 0;
+        }
+        AwIn r = {w, body, bn, 0};
+        Value v;
+        int ok = aw_decode(&r, 0, &v);
+        if (ok) { aw_blank(&r); ok = r.i == r.n; }
+        if (!ok) { aw_dropped(w, p, "its letter is not a value"); return 0; }
+        if (b->nletters == b->capletters) {
+            b->capletters = b->capletters ? b->capletters * 2 : 8;
+            b->letters = oom(pf_realloc(b->letters, b->capletters * sizeof(Letter)));
+        }
+        Letter *l = &b->letters[b->nletters++];
+        l->from = a->id;
+        l->arrives = w->round + arg;
+        l->v = keep(v);
+        l->read = 0;
+        l->size = (int64_t)bn;
+        a->unread++;
+        a->unread_bytes += (int64_t)bn;
+        break;
+    }
+    case M_CONSENT: rel(w, a, b)->consent = 1; break;
+    case M_WITHDRAW: rel(w, a, b)->consent = 0; break;
+    case M_FEEL: aw_feel(w, p, a, b, (int)arg, body, bn); break;
+    case M_ARRIVE: { Rel *r = rel(w, b, a); if ((int64_t)arg > r->tg_arrive_seen) r->tg_arrive_seen = arg; break; }
+    case M_DONE: { Rel *r = rel(w, b, a); if ((int64_t)arg > r->tg_done_seen) r->tg_done_seen = arg; break; }
+    }
+    return 0;
+}
+
+/* Letters, space and presence from the platform. 0, or AMAE_EXIT_BASE + code
+ * when the world ends because of what came. */
+int away_event(World *w, const AmaeEvent *e) {
+    if (POISONED(w)) return 0;
+    away_begin(w);
+    if (e->number > 0xffffffffu) return 0;
+    Peer *p = aw_peer_of(w, (uint32_t)e->number);
+    int r = 0;
+    switch (e->kind) {
+    case AMAE_EVENT_LETTER:
+        if (e->state != 1) { aw_dropped(w, p, "it was not an Amae letter"); break; }
+        r = aw_letter(w, (uint32_t)e->number, (const unsigned char *)e->bytes, e->n);
+        break;
+    case AMAE_EVENT_SPACE:
+        p->full = 0;
+        break;
+    case AMAE_EVENT_PRESENCE:
+        if (e->state) {
+            int was = p->present;
+            p->present = 1;
+            if (was != 1) aw_hello(w, p, NULL);
+        } else {
+            p->present = 0;
+        }
+        break;
+    }
+    if (r) return r;
+    for (size_t i = 0; i < w->away->npeers; i++) aw_flush(w, &w->away->peers[i]);
+    return 0;
+}

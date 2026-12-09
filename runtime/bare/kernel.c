@@ -42,3 +42,7 @@ void pf_finish(int code) { finished = code; }
 _Noreturn void pf_out_of_memory(void) { bare_exit(1); }
 void pf_start(World *w, int argc, char **argv) { (void)w; (void)argc; (void)argv; }
 void pf_end_world(World *w) { (void)w; }
+/* One instance alone: no neighbour to write to. */
+int pf_letter_send(int instance, const void *msg, size_t n) { (void)instance; (void)msg; (void)n; return -38; }
+uint64_t pf_epoch(void) { return 1; }
+uint64_t pf_absence_ns(void) { return 2000000000ULL; }

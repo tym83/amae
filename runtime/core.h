@@ -53,4 +53,8 @@ typedef struct AmaeEvent {
 
 int amae_world_start(World **world, const Program *p, int argc, char **argv, uint32_t budget);
 int amae_world_event(World *w, const AmaeEvent *e);
+/* 1 when the world takes letters from this instance now, 0 when one of its
+ * souls has left too many unread here (design 6.4): a platform that drains
+ * rings itself leaves that ring alone, so the pressure reaches the writer. */
+int amae_world_takes(World *w, uint32_t instance);
 #endif

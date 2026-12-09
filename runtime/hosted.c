@@ -14,6 +14,12 @@
 #include <signal.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <sys/mman.h>
+#include <pthread.h>
+#ifdef __linux__
+#include <linux/futex.h>
+#include <sys/syscall.h>
+#endif
 
 #include <time.h>
 static void add_source(World *w, int fd) {
@@ -241,9 +247,11 @@ double pf_wall_seconds(void) {
     struct timeval tv; gettimeofday(&tv, NULL);
     return (double)tv.tv_sec + tv.tv_usec / 1e6;
 }
+static int me;
 void pf_write(int stream, const char *s, size_t n) {
     FILE *f = stream == 1 ? stdout : stderr;
     if (stream != 1) fflush(stdout);
+    if (stream == 3 && me >= 0) fprintf(stderr, "instance %d: ", me);   /* the log, by instance */
     fwrite(s, 1, n, f);
 }
 _Noreturn void pf_out_of_memory(void) { exit(1); }
@@ -275,6 +283,298 @@ void pf_end_world(World *w) {
         while (waitpid(w->src[i].pid, NULL, 0) < 0 && errno == EINTR) {}
     }
     fflush(stdout);
+}
+
+
+/* ------------------------------------------------------------- the machine */
+
+/* Letters between hosted instances (design 6.4): a file mapped by every
+ * instance (AMAE_MACHINE, instance AMAE_INSTANCE), with a ring of 64 KiB for
+ * every ordered pair, written only by its sender and read only by its
+ * receiver, and a progress counter and an epoch per instance. A writer wakes
+ * the reader with a futex on Linux and through a named pipe elsewhere. The
+ * platform drains the rings, notices space and decides absence, and hands the
+ * core what it found as events. */
+#define MACHINE_MAGIC 0x48434d45414d41ULL   /* "AMAEMCH" */
+#define MACHINE_VERSION 1
+#define MACHINE_INSTANCES 8
+#define RING_SIZE 65536
+#define LETTER_MAX 4096
+
+typedef struct {
+    uint64_t head, reset, waiting, pad0[5];     /* written by the sender */
+    uint64_t tail, seen_reset, space, pad1[5];  /* written by the receiver */
+    unsigned char data[RING_SIZE];
+} MachineRing;
+
+typedef struct {
+    uint64_t epoch, progress;
+    uint32_t doorbell, pad;
+    int64_t pid;
+    uint64_t pad1[4];
+} MachineInstance;
+
+typedef struct {
+    uint64_t magic, version, epochs, pad[5];
+    MachineInstance inst[MACHINE_INSTANCES];
+    MachineRing ring[MACHINE_INSTANCES][MACHINE_INSTANCES];   /* [from][to] */
+} Machine;
+
+static Machine *machine;
+static int me = -1;
+static uint64_t my_epoch, absence_ns;
+static char *machine_path;
+static int wake_fifo = -1;
+static struct {
+    uint64_t epoch, progress, changed, space;
+    int state;          /* -1 never seen, 1 present, 0 absent */
+    int full, corrupt;
+} peer[MACHINE_INSTANCES];
+
+#define LOAD(p) __atomic_load_n((p), __ATOMIC_ACQUIRE)
+#define STORE(p, v) __atomic_store_n((p), (v), __ATOMIC_RELEASE)
+
+uint64_t pf_absence_ns(void) {
+    if (absence_ns) return absence_ns;
+    const char *a = getenv("AMAE_ABSENCE");
+    long long ms = a && *a ? atoll(a) : 2000;
+    absence_ns = (uint64_t)(ms > 0 ? ms : 2000) * 1000000ULL;
+    return absence_ns;
+}
+
+uint64_t pf_epoch(void) {
+    if (machine) return my_epoch;
+    struct timespec t; clock_gettime(CLOCK_REALTIME, &t);
+    return (uint64_t)t.tv_sec * 1000000000ULL + (uint64_t)t.tv_nsec;
+}
+
+static void ring_bell(int to) {
+    __atomic_add_fetch(&machine->inst[to].doorbell, 1, __ATOMIC_RELEASE);
+#ifdef __linux__
+    syscall(SYS_futex, &machine->inst[to].doorbell, FUTEX_WAKE, 1 << 30, NULL, NULL, 0);
+#else
+    size_t n = strlen(machine_path) + 32;
+    char *fifo = malloc(n);
+    if (!fifo) return;
+    snprintf(fifo, n, "%s.%d.wake", machine_path, to);
+    int fd = open(fifo, O_WRONLY | O_NONBLOCK);
+    if (fd >= 0) { ssize_t r = write(fd, "", 1); (void)r; close(fd); }
+    free(fifo);
+#endif
+}
+
+#ifdef __linux__
+/* The futex cannot be polled, so a thread waits on it and wakes the loop. */
+static void *doorbell_thread(void *arg) {
+    (void)arg;
+    uint32_t seen = LOAD(&machine->inst[me].doorbell);
+    for (;;) {
+        syscall(SYS_futex, &machine->inst[me].doorbell, FUTEX_WAIT, seen, NULL, NULL, 0);
+        uint32_t now = LOAD(&machine->inst[me].doorbell);
+        if (now != seen) {
+            seen = now;
+            int saved = errno;
+            ssize_t r = write(wake_pipe[1], "", 1);
+            (void)r;
+            errno = saved;
+        }
+    }
+    return NULL;
+}
+#endif
+
+static void machine_fail(const char *what) {
+    fprintf(stderr, "amae: the machine file %s %s\n", machine_path, what);
+    exit(1);
+}
+
+/* Map the machine file, creating it if nobody has, and take the slot. */
+static void machine_open(void) {
+    const char *path = getenv("AMAE_MACHINE");
+    if (!path || !*path) return;
+    const char *which = getenv("AMAE_INSTANCE");
+    machine_path = strdup(path);
+    me = which && *which ? atoi(which) : -1;
+    if (me < 0 || me >= MACHINE_INSTANCES) machine_fail("needs AMAE_INSTANCE from 0 to 7");
+    int created = 1;
+    int fd = open(path, O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (fd < 0 && errno == EEXIST) { created = 0; fd = open(path, O_RDWR | O_NOFOLLOW | O_CLOEXEC); }
+    if (fd < 0) machine_fail(strerror(errno));
+    struct stat st;
+    if (fstat(fd, &st) < 0 || !S_ISREG(st.st_mode)) machine_fail("is not a file");
+    if (st.st_uid != getuid()) machine_fail("belongs to another user");
+    if (st.st_mode & 077) machine_fail("may be read by others; it must have mode 0600");
+    if (created && ftruncate(fd, (off_t)sizeof(Machine)) < 0) machine_fail(strerror(errno));
+    for (int i = 0; i < 1000 && fstat(fd, &st) == 0 && (size_t)st.st_size < sizeof(Machine); i++) usleep(1000);
+    if ((size_t)st.st_size < sizeof(Machine)) machine_fail("is too small");
+    machine = mmap(NULL, sizeof(Machine), PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    close(fd);
+    if (machine == MAP_FAILED) { machine = NULL; machine_fail(strerror(errno)); }
+    if (created) { STORE(&machine->version, MACHINE_VERSION); STORE(&machine->magic, MACHINE_MAGIC); }
+    for (int i = 0; i < 1000 && LOAD(&machine->magic) != MACHINE_MAGIC; i++) usleep(1000);
+    if (LOAD(&machine->magic) != MACHINE_MAGIC || LOAD(&machine->version) != MACHINE_VERSION)
+        machine_fail("has another layout version");
+    MachineInstance *mine = &machine->inst[me];
+    int64_t owner = LOAD(&mine->pid);
+    if (owner && owner != getpid() && kill((pid_t)owner, 0) == 0) machine_fail("has that instance running already");
+    STORE(&mine->pid, (int64_t)getpid());
+    my_epoch = __atomic_add_fetch(&machine->epochs, 1, __ATOMIC_ACQ_REL);
+    /* the starter resets its outgoing rings, and skips what waits for its old self */
+    for (int j = 0; j < MACHINE_INSTANCES; j++) {
+        MachineRing *out = &machine->ring[me][j], *in = &machine->ring[j][me];
+        STORE(&out->waiting, 0);
+        STORE(&out->head, 0);
+        __atomic_add_fetch(&out->reset, 1, __ATOMIC_RELEASE);
+        STORE(&in->seen_reset, LOAD(&in->reset));
+        STORE(&in->tail, LOAD(&in->head));
+        STORE(&in->space, LOAD(&in->space) + 1);
+        peer[j].state = -1;
+        peer[j].space = LOAD(&out->space);
+    }
+    STORE(&mine->epoch, my_epoch);
+#ifdef __linux__
+    pthread_t thread;
+    pthread_attr_t attr;
+    pthread_attr_init(&attr);
+    pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
+    if (pthread_create(&thread, &attr, doorbell_thread, NULL) != 0) machine_fail("cannot be watched");
+#else
+    size_t n = strlen(path) + 32;
+    char *fifo = oom(malloc(n));
+    snprintf(fifo, n, "%s.%d.wake", path, me);
+    unlink(fifo);
+    if (mkfifo(fifo, 0600) < 0) machine_fail("cannot get a wake-up pipe");
+    wake_fifo = open(fifo, O_RDWR | O_NONBLOCK | O_CLOEXEC);
+    free(fifo);
+#endif
+}
+
+static void machine_progress(void) {
+    if (machine) __atomic_add_fetch(&machine->inst[me].progress, 1, __ATOMIC_RELEASE);
+}
+
+int pf_letter_send(int to, const void *msg, size_t n) {
+    if (!machine) return -38;
+    if (to < 0 || to >= MACHINE_INSTANCES || to == me || n > LETTER_MAX) return -22;
+    MachineRing *r = &machine->ring[me][to];
+    size_t rec = (4 + n + 7) & ~(size_t)7;
+    uint64_t head = r->head;
+    if (head - LOAD(&r->tail) + rec > RING_SIZE) {
+        STORE(&r->waiting, 1);
+        if (head - LOAD(&r->tail) + rec > RING_SIZE) { peer[to].full = 1; return 0; }
+        STORE(&r->waiting, 0);
+    }
+    unsigned char record[4 + LETTER_MAX];
+    uint32_t len = (uint32_t)n;
+    memcpy(record, &len, 4);
+    memcpy(record + 4, msg, n);
+    size_t at = (size_t)(head % RING_SIZE), first = RING_SIZE - at < 4 + n ? RING_SIZE - at : 4 + n;
+    memcpy(r->data + at, record, first);
+    memcpy(r->data, record + first, 4 + n - first);
+    STORE(&r->head, head + rec);
+    ring_bell(to);
+    return 1;
+}
+
+static int machine_event(World *w, int kind, int from, uint32_t state, const char *bytes, size_t n) {
+    AmaeEvent e = {0};
+    e.kind = (uint32_t)kind;
+    e.time_ns = pf_monotonic_ns();
+    e.number = (uint64_t)from;
+    e.state = state;
+    e.bytes = bytes;
+    e.n = n;
+    int r = amae_world_event(w, &e);
+    machine_progress();
+    return r;
+}
+
+/* Everything the machine has for the core: presence, space and letters. The
+ * last return code of the core, or -1 when there was nothing. */
+static int machine_events(World *w) {
+    if (!machine) return -1;
+    int last = -1;
+    uint64_t now = pf_monotonic_ns();
+    for (int j = 0; j < MACHINE_INSTANCES && last < AMAE_EXIT_BASE; j++) {
+        if (j == me) continue;
+        uint64_t epoch = LOAD(&machine->inst[j].epoch);
+        if (!epoch) continue;
+        uint64_t progress = LOAD(&machine->inst[j].progress);
+        if (epoch != peer[j].epoch) {
+            if (peer[j].epoch) {
+                /* a new start of that instance: this writer resets its ring to it */
+                MachineRing *out = &machine->ring[me][j];
+                STORE(&out->waiting, 0);
+                STORE(&out->head, 0);
+                __atomic_add_fetch(&out->reset, 1, __ATOMIC_RELEASE);
+                if (peer[j].full) { peer[j].full = 0; last = machine_event(w, AMAE_EVENT_SPACE, j, 0, NULL, 0); }
+            }
+            peer[j].epoch = epoch;
+            peer[j].progress = progress;
+            peer[j].changed = now;
+            peer[j].corrupt = 0;
+            peer[j].state = 1;
+            if (last < AMAE_EXIT_BASE) last = machine_event(w, AMAE_EVENT_PRESENCE, j, 1, NULL, 0);
+            continue;
+        }
+        if (progress != peer[j].progress) {
+            peer[j].progress = progress;
+            peer[j].changed = now;
+            if (peer[j].state != 1 && !peer[j].corrupt) {
+                peer[j].state = 1;
+                last = machine_event(w, AMAE_EVENT_PRESENCE, j, 1, NULL, 0);
+            }
+        } else if (peer[j].state == 1 && now - peer[j].changed > pf_absence_ns()) {
+            peer[j].state = 0;
+            last = machine_event(w, AMAE_EVENT_PRESENCE, j, 0, NULL, 0);
+        }
+    }
+    for (int j = 0; j < MACHINE_INSTANCES && last < AMAE_EXIT_BASE; j++) {
+        if (j == me) continue;
+        /* space: the reader drained and saw that this writer waited */
+        MachineRing *out = &machine->ring[me][j];
+        uint64_t space = LOAD(&out->space);
+        if (space != peer[j].space) {
+            peer[j].space = space;
+            if (peer[j].full) {
+                peer[j].full = 0;
+                STORE(&out->waiting, 0);
+                last = machine_event(w, AMAE_EVENT_SPACE, j, 0, NULL, 0);
+            }
+        }
+        MachineRing *in = &machine->ring[j][me];
+        int took = 0;
+        while (last < AMAE_EXIT_BASE && !peer[j].corrupt && amae_world_takes(w, (uint32_t)j)) {
+            uint64_t reset = LOAD(&in->reset);
+            if (reset != in->seen_reset) { STORE(&in->tail, 0); STORE(&in->seen_reset, reset); }
+            uint64_t tail = in->tail, head = LOAD(&in->head);
+            if (tail >= head) break;
+            unsigned char record[4 + LETTER_MAX];
+            size_t at = (size_t)(tail % RING_SIZE);
+            uint32_t len = 0;
+            for (int k = 0; k < 4; k++) ((unsigned char *)&len)[k] = in->data[(at + (size_t)k) % RING_SIZE];
+            size_t rec = (4 + (size_t)len + 7) & ~(size_t)7;
+            if (len > LETTER_MAX || rec > head - tail) {
+                /* a corrupted ring: its writer is treated as absent */
+                peer[j].corrupt = 1;
+                STORE(&in->tail, head);
+                if (peer[j].state == 1) { peer[j].state = 0; last = machine_event(w, AMAE_EVENT_PRESENCE, j, 0, NULL, 0); }
+                break;
+            }
+            size_t first = RING_SIZE - at < 4 + (size_t)len ? RING_SIZE - at : 4 + (size_t)len;
+            memcpy(record, in->data + at, first);
+            memcpy(record + first, in->data, 4 + len - first);
+            if (LOAD(&in->reset) != reset) continue;    /* reset while it was read */
+            STORE(&in->tail, tail + rec);
+            took = 1;
+            last = machine_event(w, AMAE_EVENT_LETTER, j, 1, (const char *)record + 4, len);
+        }
+        if (took && LOAD(&in->waiting)) {
+            __atomic_add_fetch(&in->space, 1, __ATOMIC_RELEASE);
+            ring_bell(j);
+        }
+    }
+    return last;
 }
 
 /* Hand the core what the open sources have said, without waiting: from each
@@ -319,13 +619,26 @@ static void await_world(World *w) {
         uint64_t wait = soonest > now ? (soonest - now + 999999) / 1000000 : 0;
         ms = wait > 2147483647 ? 2147483647 : (int)wait;
     }
-    struct pollfd *fds = oom(malloc((w->nsrc + 1) * sizeof *fds));
+    if (machine) {
+        /* the heartbeat: wake at a quarter of the absence period and count */
+        int beat = (int)(pf_absence_ns() / 4000000);
+        if (beat < 1) beat = 1;
+        if (ms < 0 || ms > beat) ms = beat;
+    }
+    struct pollfd *fds = oom(malloc((w->nsrc + 2) * sizeof *fds));
     nfds_t n = 0;
     if (wake_pipe[0] >= 0) fds[n++] = (struct pollfd){wake_pipe[0], POLLIN, 0};
+    if (wake_fifo >= 0) fds[n++] = (struct pollfd){wake_fifo, POLLIN, 0};
     if (w->hearing) for (size_t i = 0; i < w->nsrc; i++) if (!w->src[i].closed)
         fds[n++] = (struct pollfd){w->src[i].fd, POLLIN, 0};
     if (!asked_to_go) poll(fds, n, ms);
     free(fds);
+    if (machine) {
+        char drain[64];
+        if (wake_pipe[0] >= 0) while (read(wake_pipe[0], drain, sizeof drain) > 0) {}
+        if (wake_fifo >= 0) while (read(wake_fifo, drain, sizeof drain) > 0) {}
+        machine_progress();
+    }
 }
 
 /* The next event after the core returned code: a signal, a due timer, or
@@ -353,6 +666,7 @@ static AmaeEvent next_event(int code) {
 
 int amae_main(const Program *program, int argc, char **argv) {
     World *w;
+    machine_open();
     int r = amae_world_start(&w, program, argc, argv, 1);
     while (r < AMAE_EXIT_BASE) {
         if (r != AMAE_WAIT && r != AMAE_MORE) {
@@ -361,6 +675,8 @@ int amae_main(const Program *program, int argc, char **argv) {
         }
         int handed = hand_over_world(w);
         if (handed != AMAE_MORE) { r = handed; continue; }
+        int got = machine_events(w);
+        if (got >= 0) { r = got; continue; }
         if (r == AMAE_WAIT) await_world(w);
         if (r == AMAE_WAIT && !asked_to_go) {
             handed = hand_over_world(w);
@@ -368,6 +684,7 @@ int amae_main(const Program *program, int argc, char **argv) {
         }
         AmaeEvent e = next_event(r);
         r = amae_world_event(w, &e);
+        machine_progress();
     }
     return finished_code;
 }

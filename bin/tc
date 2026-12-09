@@ -72,7 +72,7 @@ if [ "$platform" = wasm ]; then
     wflags="--target=wasm32-unknown-unknown -mcpu=mvp -mbulk-memory -mmutable-globals -ffreestanding -nostdlib -fno-builtin -fno-stack-protector ${AMAE_WASM_OPT:--O2}"
     rt=$home/runtime
     objects=
-    for src in "$work/program.c" "$rt/core/runtime.c" "$rt/lib/mem.c" "$rt/lib/num.c" "$rt/lib/fmt.c" \
+    for src in "$work/program.c" "$rt/core/runtime.c" "$rt/core/elsewhere.c" "$rt/lib/mem.c" "$rt/lib/num.c" "$rt/lib/fmt.c" \
                "$rt/lib/builtins.c" "$rt/wasm/wasm.c" "$rt/wasm/events.c" "$rt/wasm/alloc.c"; do
         obj=$work/$(basename "$(dirname "$src")")-$(basename "$src" .c).o
         "$wcc" -std=c11 $wflags -w -I"$rt" -c "$src" -o "$obj"

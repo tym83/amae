@@ -23,11 +23,11 @@ static int64_t amae_atoll(const char *s) { return amae_strtoll(s, NULL, 10); }
 /* ------------------------------------------------------------ memory */
 
 
-static Block *arena;
-static Value *doomed;
-static size_t ndoomed, capdoomed;
-static Obj **temps;
-static size_t ntemps, captemps;
+static AMAE_INSTANCE_LOCAL Block *arena;
+static AMAE_INSTANCE_LOCAL Value *doomed;
+static AMAE_INSTANCE_LOCAL size_t ndoomed, capdoomed;
+static AMAE_INSTANCE_LOCAL Obj **temps;
+static AMAE_INSTANCE_LOCAL size_t ntemps, captemps;
 
 void *oom(void *p) {
     if (!p) { amae_puts(2, "amae: out of memory\n"); pf_out_of_memory(); }
@@ -54,7 +54,6 @@ void *scratch(size_t n) {
     return p;
 }
 
-static Value keep(Value v);
 
 /* ------------------------------------------------------------- tables */
 
@@ -106,7 +105,7 @@ static void table_put(Table *t, const char *k, int64_t n, int val) {
 
 
 
-static void list_push(List *l, Value v) {
+void list_push(List *l, Value v) {
     if (l->n == l->cap) {
         l->cap = l->cap ? l->cap * 2 : 4;
         l->v = oom(pf_realloc(l->v, l->cap * sizeof(Value)));
@@ -150,7 +149,7 @@ static void step_over(void) {
     ntemps = 0;
 }
 
-static void drop(Value v) {
+void drop(Value v) {
     if (v.tag != T_STR && v.tag != T_LIST && v.tag != T_MAP) return;
     if (ndoomed == capdoomed) {
         capdoomed = capdoomed ? capdoomed * 2 : 64;
@@ -184,7 +183,7 @@ static void grow(Obj *o) {
 
 /* A copy that belongs to whoever keeps it: strings, lists and maps are
  * copied all the way down. */
-static Value keep(Value v) {
+Value keep(Value v) {
     if (v.tag == T_STR) {
         char *p = oom(pf_alloc((size_t)v.n + 1));
         amae_memcpy(p, v.s, (size_t)v.n);
@@ -229,7 +228,7 @@ Value fresh(const char *s, int64_t n) {
     return t_str(p, n);
 }
 
-static Value printf_value(const char *fmt, ...) {
+Value printf_value(const char *fmt, ...) {
     va_list ap; va_start(ap, fmt);
     int n = amae_vsnprintf(NULL, 0, fmt, ap); va_end(ap);
     char *p = scratch((size_t)n + 1);
@@ -263,7 +262,7 @@ static void decimal_text(double d, char out[40]) { amae_decimal_text(d, out); }
 
 static void json_text(Text *t, Value v, int quoted);
 
-static void json_string(Text *t, const char *s, int64_t n) {
+void json_string(Text *t, const char *s, int64_t n) {
     text_c(t, "\"");
     for (int64_t i = 0; i < n; i++) {
         unsigned char c = (unsigned char)s[i];
@@ -325,7 +324,7 @@ const char *cs(Value v) {      /* show, terminated, for messages */
 static int numeric(Value v) { return v.tag == T_INT || v.tag == T_DEC; }
 static double as_double(Value v) { return v.tag == T_INT ? (double)v.i : v.d; }
 
-static int same(Value a, Value b) {
+int same(Value a, Value b) {
     if (numeric(a) && numeric(b)) {
         if (a.tag == T_INT && b.tag == T_INT) return a.i == b.i;
         return as_double(a) == as_double(b);
@@ -392,7 +391,8 @@ static int world_line(World *w, Value *line);
 
 static const Unit *unit_of(World *w, Soul *s) { return &w->p->units[s->unit]; }
 
-static const Ins *current(World *w, Soul *s) {
+const Ins *current(World *w, Soul *s) {
+    if (s->elsewhere) return NULL;
     const Unit *u = unit_of(w, s);
     return s->pc < u->nins ? &u->ins[s->pc] : NULL;
 }
@@ -411,7 +411,8 @@ static Slot *new_mem(const Unit *u) {
     return oom(amae_calloc(u->nslots ? (size_t)u->nslots : 1, sizeof(Slot)));
 }
 
-static Soul *new_soul(World *w, const char *name, int64_t n, int unit) {
+/* A soul of a unit, or with unit -1 a soul that lives elsewhere. */
+Soul *new_soul(World *w, const char *name, int64_t n, int unit) {
     Soul *s = oom(amae_calloc(1, sizeof(Soul)));
     s->name = oom(pf_alloc((size_t)n + 1));
     amae_memcpy(s->name, name, (size_t)n);
@@ -419,9 +420,9 @@ static Soul *new_soul(World *w, const char *name, int64_t n, int unit) {
     s->nlen = n;
     s->unit = unit;
     s->partner = -1;
-    s->style = w->p->units[unit].style;
+    s->style = unit >= 0 ? w->p->units[unit].style : 0;
     if (s->style & S_MANIA) w->mania = 1;
-    s->mem = new_mem(&w->p->units[unit]);
+    s->mem = unit >= 0 ? new_mem(&w->p->units[unit]) : NULL;
     if (w->nsouls == w->capsouls) {
         w->capsouls = w->capsouls ? w->capsouls * 2 : 8;
         w->order = oom(pf_realloc(w->order, w->capsouls * sizeof(Soul *)));
@@ -432,12 +433,12 @@ static Soul *new_soul(World *w, const char *name, int64_t n, int unit) {
     return s;
 }
 
-static Soul *find(World *w, Value name) {
+Soul *find(World *w, Value name) {
     int id = table_get(&w->names, name.s, name.n);
     return id < 0 ? NULL : w->order[id];
 }
 
-static Value name_of(Soul *s) { return t_str(s->name, s->nlen); }
+Value name_of(Soul *s) { return t_str(s->name, s->nlen); }
 
 /* ------------------------------------------------------ relationships */
 
@@ -465,7 +466,7 @@ static void settle(Rel *r, Soul *owner) {
  * nothing is built. After that, every BUILDING steps the two spend in touch,
  * with no resentment between them, add to it, and the more love there is the
  * more each such stretch adds: it grows stronger with time. */
-static void in_touch(Rel *r, Soul *owner) {
+void in_touch(Rel *r, Soul *owner) {
     settle(r, owner);
     int64_t gap = owner->step - r->contact;
     if (r->met && r->kindled && gap < FADE && !r->resentment) {
@@ -494,7 +495,7 @@ static void cool_down(Rel *r, Soul *owner) {
     }
 }
 
-static Rel *rel(World *w, Soul *a, Soul *b) {
+Rel *rel(World *w, Soul *a, Soul *b) {
     char key[16];
     amae_memcpy(key, &a->id, sizeof(int));
     amae_memcpy(key + sizeof(int), &b->id, sizeof(int));
@@ -515,7 +516,7 @@ static Rel *rel(World *w, Soul *a, Soul *b) {
     return r;
 }
 
-static Rel *rel_if(World *w, Soul *a, Soul *b) {
+Rel *rel_if(World *w, Soul *a, Soul *b) {
     char key[16];
     amae_memcpy(key, &a->id, sizeof(int));
     amae_memcpy(key + sizeof(int), &b->id, sizeof(int));
@@ -1301,7 +1302,7 @@ Value t_lines(World *w, Value text) {
     return l;
 }
 
-static uint64_t fate_state;
+static AMAE_INSTANCE_LOCAL uint64_t fate_state;
 
 Value t_fate(World *w, Value n) {
     if (POISONED(w)) return NEUTRAL;
@@ -1414,6 +1415,7 @@ int t_bring(World *w, Soul *s, const Ins *ins) {
     if (find(w, name)) { t_fail(w, "there is already a soul called %s", cs(name)); return 0; }
     Soul *child = new_soul(w, name.s, name.n, ins->unit);
     child->arrived = w->round;
+    if (w->away) away_born(w, child);
     advance(s);
     return 1;
 }
@@ -1537,6 +1539,7 @@ int t_meet(World *w, Soul *s, const Ins *ins) {
     if (POISONED(w)) return 0;
     Soul *b = resolve(w, s, who);
     if (POISONED(w)) return 0;
+    if (b->elsewhere) { away_face(w, s, b); if (POISONED(w)) return 0; }
     if (rel(w, s, b)->left) { t_fail(w, "%s left %s; there is nothing more to do", s->name, b->name); return 0; }
     int wants = wants_to_meet(w, b, s, 1);
     if (POISONED(w)) return 0;
@@ -1561,8 +1564,20 @@ int t_send(World *w, Soul *s, const Ins *ins) {
     if (POISONED(w)) return 0;
     Soul *b = resolve(w, s, who);
     if (POISONED(w)) return 0;
+    if (b->elsewhere) away_meet(w, s, b);
     Rel *r = known(w, s, b);
     if (POISONED(w)) return 0;
+    if (b->elsewhere) {
+        /* the value is taken once, when the letter is written */
+        Value letter = s->ticket ? t_int(0) : ins->a(w, s);
+        if (POISONED(w)) return 0;
+        int go = away_deed(w, s, b, OP_SEND, letter);
+        if (POISONED(w)) return 0;
+        if (go != AWAY_GO) return 0;
+        in_touch(r, s);
+        advance(s);
+        return 1;
+    }
     Value v = ins->a(w, s);
     if (POISONED(w)) return 0;
     if (b->nletters == b->capletters) {
@@ -1587,6 +1602,7 @@ int t_receive(World *w, Soul *s, const Ins *ins) {
         if (POISONED(w)) return 0;
         from = resolve(w, s, who);
         if (POISONED(w)) return 0;
+        if (from->elsewhere) away_meet(w, s, from);
         known(w, s, from);
         if (POISONED(w)) return 0;
     }
@@ -1598,6 +1614,7 @@ int t_receive(World *w, Soul *s, const Ins *ins) {
         Rel *r = rel(w, s, writer);
         if (r->closed) continue;
         l->read = 1;
+        if (writer->elsewhere) away_read(w, writer, l);
         store(&s->mem[ins->var], l->v, s->step);
         if (ins->var2 >= 0) store(&s->mem[ins->var2], name_of(writer), s->step);
         list_push(&r->heard, l->v);
@@ -1605,6 +1622,10 @@ int t_receive(World *w, Soul *s, const Ins *ins) {
         in_touch(r, s);
         advance(s);
         return 1;
+    }
+    if (w->away) {
+        away_absent(w, s, from);
+        if (POISONED(w)) return 0;
     }
     return 0;
 }
@@ -1616,6 +1637,7 @@ static void grieve(World *w, Soul *s) {
         Letter *l = &s->letters[i];
         if (l->read || !w->order[l->from]->done) continue;
         l->read = 1;
+        if (w->order[l->from]->elsewhere) away_read(w, w->order[l->from], l);
         list_push(&rel(w, s, w->order[l->from])->scars, l->v);
     }
 }
@@ -1626,8 +1648,19 @@ int t_apologize(World *w, Soul *s, const Ins *ins, Value scar) {
     if (POISONED(w)) return 0;
     Soul *b = resolve(w, s, who);
     if (POISONED(w)) return 0;
+    if (b->elsewhere) away_meet(w, s, b);
     Rel *mine = known(w, s, b);
     if (POISONED(w)) return 0;
+    if (b->elsewhere) {
+        /* the scar is checked where it was written; a wrong one comes back as a letter */
+        int go = away_deed(w, s, b, OP_APOLOGIZE, scar);
+        if (POISONED(w)) return 0;
+        if (go != AWAY_GO) return 0;
+        mine->shame = 0;
+        if (mine->love) mine->love++;
+        advance(s);
+        return 1;
+    }
     Rel *them = rel(w, b, s);
     Value wound = printf_value("wounded by %s", s->name);
     if (scar.tag != T_INT || scar.i < 1 || scar.i > (int64_t)them->scars.n || !same(them->scars.v[scar.i - 1], wound)) {
@@ -1660,7 +1693,7 @@ static void pull_up(World *w, Soul *s, int depth) {
     }
 }
 
-static void begin_together(Soul *s, Soul *p, const Ins *ins) {
+void begin_together(Soul *s, Soul *p, const Ins *ins) {
     s->partner = p->id;
     s->tg_unit = s->unit;
     s->tg_depth = (int)s->nframes;
@@ -1677,8 +1710,10 @@ int t_together(World *w, Soul *s, const Ins *ins) {
     if (POISONED(w)) return 0;
     Soul *b = resolve(w, s, who);
     if (POISONED(w)) return 0;
+    if (b->elsewhere) away_meet(w, s, b);
     Rel *mine = known(w, s, b);
     if (POISONED(w)) return 0;
+    if (b->elsewhere) return away_together(w, s, b, ins);
     Rel *theirs = rel(w, b, s);
     if (!mine->consent || !theirs->consent || theirs->left) return 0;
     const Ins *bi = current(w, b);
@@ -1696,6 +1731,7 @@ int t_together(World *w, Soul *s, const Ins *ins) {
 int t_together_end(World *w, Soul *s, const Ins *ins) {
     if (POISONED(w)) return 0;
     Soul *p = w->order[s->partner];
+    if (p->elsewhere) return away_together_end(w, s, ins);
     s->tg_arrived = 1;
     const Ins *pi = current(w, p);
     if (!p->tg_arrived || p->partner != s->id || !pi || pi->op != OP_TOGETHER_END) return 0;
@@ -1718,7 +1754,8 @@ static int still_together(World *w, Soul *s) {
         s->partner = -1;        /* it left the block some other way */
         return 1;
     }
-    if (mine->consent && theirs->consent && !mine->left && !theirs->left && !p->done && p->partner == s->id)
+    if (p->elsewhere ? away_with(w, s, p)
+                     : mine->consent && theirs->consent && !mine->left && !theirs->left && !p->done && p->partner == s->id)
         return 1;
     pull_up(w, s, s->tg_depth);
     s->pc = s->tg_apart;
@@ -1738,6 +1775,7 @@ Value t_note_of(World *w, Soul *s, Value key, Value who) {
     if (POISONED(w)) return NEUTRAL;
     Soul *b = resolve(w, s, who);
     if (POISONED(w)) return NEUTRAL;
+    if (b->elsewhere) { away_face(w, s, b); if (POISONED(w)) return NEUTRAL; }
     Rel *mine = known(w, s, b);
     if (POISONED(w)) return NEUTRAL;
     Rel *theirs = rel(w, b, s);
@@ -1944,6 +1982,7 @@ int t_tell(World *w, Soul *s, const Ins *ins) {
     if (POISONED(w)) return 0;
     Soul *b = resolve(w, s, who);
     if (POISONED(w)) return 0;
+    if (b->elsewhere) { away_face(w, s, b); if (POISONED(w)) return 0; }
     Rel *r = known(w, s, b);
     if (POISONED(w)) return 0;
     if (ins->op == OP_CONFIDE && !r->gift) {
@@ -1968,6 +2007,7 @@ int t_hear(World *w, Soul *s, const Ins *ins) {
         if (POISONED(w)) return 0;
         Soul *b = resolve(w, s, who);
         if (POISONED(w)) return 0;
+        if (b->elsewhere) { away_face(w, s, b); if (POISONED(w)) return 0; }
         known(w, s, b);
         if (POISONED(w)) return 0;
         return try_transfer(w, b, s);
@@ -1988,8 +2028,16 @@ int t_feel(World *w, Soul *s, const Ins *ins) {
     if (POISONED(w)) return 0;
     Soul *b = resolve(w, s, who);
     if (POISONED(w)) return 0;
+    if (b->elsewhere && ins->op == OP_GIVE) { away_face(w, s, b); if (POISONED(w)) return 0; }
+    if (b->elsewhere) away_meet(w, s, b);
     Rel *mine = known(w, s, b);
     if (POISONED(w)) return 0;
+    if (b->elsewhere && ins->op != OP_TAKE_BACK && ins->op != OP_ADMIT) {
+        /* the other half happens where vera lives, when the message has left */
+        int go = away_deed(w, s, b, ins->op, t_int(0));
+        if (POISONED(w)) return 0;
+        if (go != AWAY_GO) return 0;
+    }
     switch (ins->op) {
     case OP_WARM:
         if (s->style & S_STORGE) { if (++s->warmth_owed % 2 == 0) mine->trust++; }
@@ -2084,7 +2132,7 @@ static void lament(World *w) {
     amae_puts(2, "the end.\n");
     for (size_t i = 0; i < w->nsouls; i++) {
         Soul *s = w->order[i];
-        if (s->done) continue;
+        if (s->done || s->elsewhere) continue;
         const Ins *ins = current(w, s);
         Value who = {0};
         int has = 0;
@@ -2116,7 +2164,7 @@ static void lament(World *w) {
 static void feelings(World *w) {
     for (size_t i = 0; i < w->nrels; i++) {
         Rel *r = w->rels[i];
-        if (!r->met) continue;
+        if (!r->met || w->order[r->a]->elsewhere) continue;   /* their side is told where they live */
         Soul *a = w->order[r->a], *b = w->order[r->b];
         cool_down(r, a);
         amae_printf(2, "%s -> %s: %s; trust %lld, intimacy %lld, passion %lld, commitment %lld, scars %zu",
@@ -2217,7 +2265,7 @@ static uint64_t seconds_ns(double seconds) {
 
 /* Ask the platform for a timer event at the deadline, unless one it already
  * owes comes as early (within a millisecond, the slack every wait has). */
-static void arm(World *w, uint64_t deadline) {
+void arm(World *w, uint64_t deadline) {
     for (size_t i = 0; i < w->narmed; i++) if (w->armed[i] <= deadline + 1000000) return;
     if (pf_timer_set(deadline) < 0) return;
     if (w->narmed == w->caparmed) {
@@ -2233,7 +2281,7 @@ static void fired(World *w, uint64_t deadline) {
 }
 
 /* The end of the world: code, or -1 with the error in w->error. */
-static int finish_world(World *w, int code) {
+int finish_world(World *w, int code) {
     pf_end_world(w);
     if (code < 0) { amae_printf(2, "amae: %s\n", w->error); code = 1; }
     if (w->show_feelings) feelings(w);
@@ -2252,7 +2300,7 @@ enum { ROUND_ENDED = -1, ROUND_WAITS = 0, ROUND_ON = 1 };
 static int one_round(World *w) {
     size_t nalive = 0;
     Soul **alive = scratch(sizeof(Soul *) * (w->nsouls ? w->nsouls : 1));
-    for (size_t i = 0; i < w->nsouls; i++) if (!w->order[i]->done) alive[nalive++] = w->order[i];
+    for (size_t i = 0; i < w->nsouls; i++) if (!w->order[i]->done && !w->order[i]->elsewhere) alive[nalive++] = w->order[i];
     if (!nalive) { finish_world(w, w->ending); return ROUND_ENDED; }
     Soul **list = oom(pf_alloc(sizeof(Soul *) * nalive));
     amae_memcpy(list, alive, sizeof(Soul *) * nalive);
@@ -2291,6 +2339,7 @@ static int one_round(World *w) {
         int r = attempt(w, s);
         if (r < 0) { pf_free(list); step_over(); finish_world(w, -1); return ROUND_ENDED; }
         if (r) moved = 1;
+        if (s->done && w->away) away_ended(w, s);
         if (s->pc != pc) s->arrived = w->round;
         for (size_t f = 0; f < s->nfears;) {
             s->fears[f].left--;
@@ -2303,7 +2352,8 @@ static int one_round(World *w) {
     if (!moved && w->in_transit) { pf_free(list); return ROUND_ON; }
     if (!moved) {
         double wait = waiting_for_world(w, list, nalive);
-        if (wait > -2) {
+        /* a soul that waits for another instance is not stuck either */
+        if (wait > -2 || away_outward(w, list, nalive)) {
             if (wait >= 0) arm(w, pf_monotonic_ns() + seconds_ns(wait) + 1000000);
             pf_free(list);
             return ROUND_WAITS;
@@ -2381,13 +2431,19 @@ int amae_world_event(World *w, const AmaeEvent *e) {
     if (POISONED(w)) return AMAE_FAULT;
     if (!w || w->ended) return AMAE_OUT_OF_ORDER;
     switch (e->kind) {
-    case AMAE_EVENT_CONTINUE: case AMAE_EVENT_SPACE: case AMAE_EVENT_PRESENCE:
-        break;      /* letters between instances arrive with PR 3 */
+    case AMAE_EVENT_CONTINUE:
+        break;
+    case AMAE_EVENT_LETTER: case AMAE_EVENT_SPACE: case AMAE_EVENT_PRESENCE: {
+        int r = away_event(w, e);
+        if (POISONED(w)) return AMAE_FAULT;
+        if (r) return r;
+        break;
+    }
     case AMAE_EVENT_TIMER:
         fired(w, e->number);
         break;
-    case AMAE_EVENT_LETTER: case AMAE_EVENT_ANSWER:
-        w->dropped++;   /* no soul here lives elsewhere, and no request is outstanding */
+    case AMAE_EVENT_ANSWER:
+        w->dropped++;   /* no request is outstanding */
         break;
     case AMAE_EVENT_WORLD:
         if (!world_said(w, e->number, e->bytes, e->n)) return AMAE_BAD_EVENT;
@@ -2511,6 +2567,7 @@ int amae_world_start(World **world, const Program *p, int argc, char **argv, uin
             table_put(&w->names, w->order[i]->name, w->order[i]->nlen, (int)i);
         }
     }
+    away_declare(w);
     *world = w;
     return AMAE_MORE;
 }

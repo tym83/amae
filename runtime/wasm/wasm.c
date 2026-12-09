@@ -49,12 +49,19 @@ void pf_finish(int code) { (void)code; }
  * sees this trap right after that line reports exit code 1. */
 _Noreturn void pf_out_of_memory(void) { __builtin_trap(); }
 
-/* Letters (PR 3) and the machine's requests (PR 4) use the remaining
- * imports. They are bound from the first interface version, so the module's
- * import section is the same list in every version that speaks it. */
-__attribute__((used)) int pf_letter_send(int instance, const void *msg, size_t n) {
+/* Letters go out through the import letter_send with kind 1 (Amae); the
+ * host hands letters, space and presence back as events (design 6.4). */
+int pf_letter_send(int instance, const void *msg, size_t n) {
     return amae_import_letter_send(instance, 1, (int32_t)(uintptr_t)msg, (int32_t)n);
 }
+/* A start's epoch: its wall-clock time, so a later start has a larger one;
+ * the seed when the host gives no clock. */
+uint64_t pf_epoch(void) { return start.wall_clock_ns ? start.wall_clock_ns : start.seed | 1; }
+uint64_t pf_absence_ns(void) { return start.absence_ns; }
+
+/* The machine's requests (PR 4) use the remaining imports. They are bound
+ * from the first interface version, so the module's import section is the
+ * same list in every version that speaks it. */
 __attribute__((used)) int wasm_lineage_read(uint32_t request, uint32_t generation) {
     return amae_import_lineage_read((int32_t)request, (int32_t)generation);
 }
