@@ -1,0 +1,60 @@
+# bench-wasm: one turn of the relations kernel's matching for 64 modules.
+# Sixty-four modules propose to four processors of sixteen slices each. A
+# module ranks the processors in a rotation that depends on its number; a
+# processor ranks the modules in a stride through them that depends on its
+# own, so each processor has a different first choice. The matching runs
+# GS_REPEAT times (an --env pair), so bench-wasm subtracts the cost of
+# building the input and keeps that of gs_match alone.
+
+written by "bench"
+learn "bonds.amae"
+
+soul kernel
+    durable repeat = number of world "GS_REPEAT"
+    durable modules = ""
+    durable processors = "p1 p2 p3 p4"
+    durable likes = {}
+    durable seats = {"p1": 16, "p2": 16, "p3": 16, "p4": 16}
+    durable i = 1
+    durable j = 0
+    durable order = ""
+    durable homes = {}
+    durable placed = 0
+    while i <= 64
+        modules = modules + " m" + i
+        order = ""
+        j = 0
+        while j < 4
+            order = order + " p" + ((i * 3 + j) % 4 + 1)
+            j = j + 1
+        end
+        likes["m" + i] = order
+        i = i + 1
+    end
+    i = 1
+    while i <= 4
+        order = ""
+        j = 0
+        while j < 64
+            # 37 is prime to 64, so the stride visits every module once
+            order = order + " m" + ((j * 37 + i * 11) % 64 + 1)
+            j = j + 1
+        end
+        likes["p" + i] = order
+        i = i + 1
+    end
+    i = 0
+    while i < repeat
+        perform gs_match with modules, processors, likes, seats into homes
+        i = i + 1
+    end
+    placed = 0
+    i = 1
+    while i <= 64 and repeat > 0
+        if homes["m" + i] != "nowhere"
+            placed = placed + 1
+        end
+        i = i + 1
+    end
+    say "gs_match: " + placed + " of 64 modules placed, " + repeat + " passes"
+end

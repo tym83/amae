@@ -1,0 +1,15 @@
+# bench-wasm: a shell that answers every line the user sends it as a letter.
+# Each letter is one event, one amae_step through the interpreter.
+
+written by "bench"
+soul user is elsewhere
+
+soul shell
+    durable k = 0
+    durable line = ""
+    while k < 15
+        receive from user into line
+        say "shell: " + line
+        k = k + 1
+    end
+end
