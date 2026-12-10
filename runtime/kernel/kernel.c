@@ -197,7 +197,7 @@ static __attribute__((used, noinline, noclone)) void isr(uint64_t *f) {
         if (c->stamped && c->ticks - c->stamp <= WEDGE_TICKS) {
             __atomic_add_fetch(K.beat, 1, __ATOMIC_RELEASE);
             c->wedged = 0;
-        } else if (!c->wedged) {
+        } else if (c->stamped && !c->wedged) {
             char b[80];
             c->wedged = 1;
             line(b, (size_t)amae_snprintf(b, sizeof b, "WEDGE cpu=0 since=%llu\n",

@@ -1583,6 +1583,76 @@ snapshot and continued by wasm3 or WAMR in another kernel. The
 [reference](reference.md#libwasmamae) lists the rest: imports, the events of
 the operating system's contract and the snapshots.
 
+## 27. A kernel of two processors
+
+The relations kernel is an Amae program that runs without an operating
+system beneath it, on two processors of its own. Each processor runs its own
+world of souls, and a declaration says where a soul lives. A soul `on entry`
+runs alone before any other soul and prepares the machine, and a soul `on cpu
+1` lives in the world of the second processor, which the first world reaches
+only by letters:
+
+```amae
+written by "ana"
+
+soul opening is on entry
+    say "opening runs alone, on processor " + cpu
+end
+
+soul ana
+    say "ana starts after opening, on processor " + cpu
+end
+
+soul vera is on cpu 1
+    say "vera lives on processor 1"
+end
+```
+
+Built as an ordinary program, it shows the order the kernel keeps. There is
+only the world of processor 0 here, so vera never runs:
+
+```output
+opening runs alone, on processor 0
+ana starts after opening, on processor 0
+```
+
+In the kernel, the soul on entry writes the page tables into region `"page
+tables"`, and when it ends the kernel checks every mapping against what the
+partition table grants, loads the tables and starts the second processor.
+`kernel/relations.amae` does exactly that with `lib/kernel/paging.amae`.
+
+A kernel also has to answer the hardware. `when interrupt "timer"` waits for
+the next tick of the processor's timer and runs its body once for each tick,
+for as long as the soul lives; ticks that arrive while the body is still
+running are counted, and `interrupts "timer"` tells how many there have been.
+This is how the relations kernel keeps its heartbeat:
+
+```
+soul heartbeat
+    when interrupt "timer"
+        let second = (interrupts "timer") / 10
+        say "tick " + second
+    end
+end
+```
+
+Interrupts reach only a kernel, so the same program built for hosted or bare
+compiles and then stops with `no interrupt "timer" reaches this program`,
+and a WebAssembly build refuses it at once.
+
+`make kernel` builds the image, and `make test-kernel` boots it in QEMU
+beside the operating system's two other kernels. The relations kernel
+builds its page tables, opens its rings, sends each neighbour its boot
+letter and a heartbeat every second, and reads the thousand data letters
+time sends it, checking every CRC in Amae:
+
+```
+PAGING kernel=relations grants=31 tables=11 pages
+CPU kernel=relations cpu=1 apic=6 timer=62496280
+HB kernel=relations t=2 beat=1 hears=relations,time,graph
+LETTERS from=time to=relations data=1000 bad=0
+```
+
 ## Where to go next
 
 - The [reference](reference.md): every statement, every rule of feeling,

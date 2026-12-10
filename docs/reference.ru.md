@@ -1226,6 +1226,8 @@ build it without --platform=bare, or pass values on the kernel command line and 
 24 сверяются с записанными ошибками компилятора, а ещё 19 программам нужна
 операционная система.
 
+<!-- TODO ru: Kernel platform -->
+
 ## Компилятор
 
 `compiler.amae` — это компилятор. Он и сам программа на Amae: слышит

@@ -19,7 +19,8 @@ service. The test passes when
      only its own partition and the regions the partition table grants it,
      with the writer's rights, never the local APIC, nothing for user mode,
      and code only in the image's text (ADR-K2);
-  4. no FAULT, STOP or WEDGE line appears on COM3.
+  4. the three still hear each other after thirty seconds;
+  5. no FAULT, STOP, WEDGE, CORRUPT or SILENT line appears on COM3.
 """
 import os
 import re
@@ -176,6 +177,11 @@ def main():
         check("the relations kernel hears both", hb_r is not None, hb_r or "no HB line hearing time and graph")
         letters = line(m.com[3].wait(r"^LETTERS from=time to=relations data=\d+ bad=0", 600)[1])
         check("data letters from time", letters is not None, letters or "time's data letters did not all arrive")
+        start = len(m.com[1].lines())
+        steady = line(m.com[3].wait(r"^HB kernel=relations t=(3\d|[4-9]\d) .*hears=relations,time,graph", 600)[1])
+        later = line(m.com[1].wait(r"^HB kernel=time .*hears=time.*graph-b", 60, start)[1])
+        check("thirty seconds in the rounds", bool(steady and later), f"{steady}; {later}" if steady and later
+              else "the relations kernel or time stopped hearing the other within thirty seconds")
         try:
             check("page tables (ADR-K2)", True, page_tables(m.qmp, text))
         except AssertionError as e:

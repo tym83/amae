@@ -1607,6 +1607,8 @@ spin: status 1 after 3 runs of 200 instructions, result 7
 договора операционной системы и снимки — описано в
 [справочнике](reference.ru.md#libwasmamae).
 
+<!-- TODO ru: 27. A kernel of two processors -->
+
 ## Куда двигаться дальше
 
 - [Справочник](reference.ru.md): каждая инструкция, каждое правило чувств,
