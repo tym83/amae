@@ -82,12 +82,12 @@ class Lineage:
                 return r
         return None
 
-    def read(self, g):
-        if g < 0:
+    def read(self, i):
+        """Record i, or the newest for -1 (LINEAGE_HEAD)."""
+        if i < 0:
             return (0, self.records[-1][0].encode()) if self.records else (ENOENT, b'')
-        for text, r in self.records:
-            if r['kind'] in ('genesis', 'generation') and r.get('generation') == g:
-                return 0, text.encode()
+        if i < len(self.records):
+            return 0, self.records[i][0].encode()
         return ENOENT, b''
 
     def write(self, text):
@@ -309,7 +309,7 @@ class Machine:
             return answer(EINVAL)
         op = c['do']
         if op == 'lineage':
-            status, body = self.lineage.read(c['gen'])
+            status, body = self.lineage.read(c['index'])
             return answer(status, body)
         if op == 'record':
             status, index = self.lineage.write(c['record'])

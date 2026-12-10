@@ -5,7 +5,7 @@
 written by "tests"
 soul asker
     endure
-        ask machine {"do": "lineage", "gen": 1} into r
+        ask machine {"do": "lineage", "index": 0} into r
         say "asker: the machine answered"
     when it hurts as pain
         say "asker: " + pain

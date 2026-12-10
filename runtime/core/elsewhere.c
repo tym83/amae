@@ -913,7 +913,7 @@ int away_event(World *w, const AmaeEvent *e) {
  * checked strictly here so that every platform hands its kernel the same
  * canonical JSON:
  *
- *   {"do":"lineage","gen":g}              the lineage record of generation g (-1: the newest record)
+ *   {"do":"lineage","index":i}            lineage record i (-1, LINEAGE_HEAD: the newest record)
  *   {"do":"record", field: value, ...}    append a lineage record; its fields are the kernel's
  *   {"do":"stop","slot":s}                stop a slot ("reset":1 asks for the machine rollback)
  *   {"do":"start","slot":s,"gen":g}       start generation g in slot s
@@ -1040,7 +1040,7 @@ static int mc_command(World *w, Value c, Text *t, char what[MC_WHAT]) {
         t_fail(w, "a command to the machine needs \"do\": \"lineage\", \"record\", \"stop\" or \"start\"");
         return 0;
     }
-    static const char *const allowed[][3] = {{0}, {"gen", 0, 0}, {0}, {"slot", "reset", 0}, {"slot", "gen", 0}};
+    static const char *const allowed[][3] = {{0}, {"index", 0, 0}, {0}, {"slot", "reset", 0}, {"slot", "gen", 0}};
     text_c(t, "{\"do\":\"");
     text_c(t, ops[op]);
     text_c(t, "\"");
@@ -1077,10 +1077,10 @@ static int mc_command(World *w, Value c, Text *t, char what[MC_WHAT]) {
     int64_t slot = 0, gen = 0;
     switch (op) {
     case MC_LINEAGE:
-        gen = mc_number(w, c, "gen", "read the lineage of", -1, 2147483647, t);
+        gen = mc_number(w, c, "index", "read the lineage of", -1, 2147483647, t);
         if (POISONED(w)) return 0;
         if (gen < 0) amae_snprintf(what, MC_WHAT, "read the newest lineage record");
-        else amae_snprintf(what, MC_WHAT, "read the lineage record of generation %lld", (long long)gen);
+        else amae_snprintf(what, MC_WHAT, "read lineage record %lld", (long long)gen);
         break;
     case MC_RECORD:
         if (c.o->n < 2) {

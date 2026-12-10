@@ -718,8 +718,9 @@ static void serve(int k, const Mail *m) {
     switch (c.op) {
     case AMAE_MC_LINEAGE: {
         Record *r = NULL;
-        if (c.gen < 0 && shared->nrecords) r = &shared->record[shared->nrecords - 1];
-        else if (c.gen >= 0) r = generation_record(c.gen);
+        /* record c.index, or the newest for -1 (LINEAGE_HEAD) */
+        if (c.index < 0 && shared->nrecords) r = &shared->record[shared->nrecords - 1];
+        else if (c.index >= 0 && (uint64_t)c.index < shared->nrecords) r = &shared->record[c.index];
         if (!r) answer(k, m->id, -2, NULL, 0);
         else answer(k, m->id, 0, r->json, r->len);
         return;

@@ -15,6 +15,6 @@ ritual decide name, slot, saw
     when it hurts as pain
         let refused = pain
     end
-    ask machine {"do": "lineage", "gen": -1} into h
+    ask machine {"do": "lineage", "index": -1} into h
     say name + ": the lineage says " + h["verdict"]
 end

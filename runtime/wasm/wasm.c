@@ -66,7 +66,7 @@ uint64_t pf_absence_ns(void) { return start.absence_ns; }
 /* `ask machine` (design 6.5): the core's canonical command becomes one of
  * the four asynchronous imports; the answer comes as an answer event. A
  * lineage record travels as its JSON, {FIELDS} of the command; the newest
- * record is generation -1, which the kernel reads as LINEAGE_HEAD. Kept
+ * record is index -1, which the kernel reads as LINEAGE_HEAD. Kept
  * when no program asks, so every module imports all seven functions. */
 __attribute__((used)) int pf_machine(uint32_t request_id, const char *json, size_t n) {
     AmaeMachineCommand c;
@@ -74,7 +74,7 @@ __attribute__((used)) int pf_machine(uint32_t request_id, const char *json, size
     int32_t id = (int32_t)request_id;
     switch (c.op) {
     case AMAE_MC_LINEAGE:
-        return amae_import_lineage_read(id, (int32_t)c.gen);
+        return amae_import_lineage_read(id, (int32_t)c.index);   /* -1 is LINEAGE_HEAD */
     case AMAE_MC_RECORD: {
         size_t m = c.nfields + 2;
         char *record = oom(pf_alloc(m));

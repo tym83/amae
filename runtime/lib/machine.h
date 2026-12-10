@@ -2,7 +2,7 @@
  * them to pf_machine, read back by the platforms that turn them into their
  * own calls (wasm imports, the bare test kernel):
  *
- *   {"do":"lineage","gen":G}
+ *   {"do":"lineage","index":I}            I = -1 is LINEAGE_HEAD, the newest record
  *   {"do":"record",FIELDS}                 the record is {FIELDS}
  *   {"do":"stop","slot":S}  or  {"do":"stop","slot":S,"reset":1}
  *   {"do":"start","slot":S,"gen":G}
@@ -18,7 +18,7 @@ enum { AMAE_MC_LINEAGE = 1, AMAE_MC_RECORD, AMAE_MC_STOP, AMAE_MC_START };
 
 typedef struct {
     int op;
-    int64_t slot, gen, reset;
+    int64_t slot, gen, reset, index;   /* index: lineage; gen: start */
     const char *fields;     /* record: the fields after "do", without the braces */
     size_t nfields;
 } AmaeMachineCommand;
@@ -50,11 +50,11 @@ static inline int amae_mc_number(const char *s, size_t n, size_t *at, int64_t *o
 static inline int amae_machine_command(const char *s, size_t n, AmaeMachineCommand *c) {
     size_t at = 0;
     c->op = 0;
-    c->slot = c->gen = c->reset = 0;
+    c->slot = c->gen = c->reset = c->index = 0;
     c->fields = NULL;
     c->nfields = 0;
-    if (amae_mc_prefix(s, n, &at, "{\"do\":\"lineage\",\"gen\":")) {
-        if (!amae_mc_number(s, n, &at, &c->gen)) return 0;
+    if (amae_mc_prefix(s, n, &at, "{\"do\":\"lineage\",\"index\":")) {
+        if (!amae_mc_number(s, n, &at, &c->index)) return 0;
         c->op = AMAE_MC_LINEAGE;
     } else if (amae_mc_prefix(s, n, &at, "{\"do\":\"record\",")) {
         if (n < at + 1 || s[n - 1] != '}') return 0;

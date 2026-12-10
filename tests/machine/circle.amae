@@ -13,7 +13,7 @@
 
 # The newest record of the lineage.
 ritual head
-    ask machine {"do": "lineage", "gen": -1} into h
+    ask machine {"do": "lineage", "index": -1} into h
     give back h
 end
 
@@ -97,6 +97,10 @@ end
 ritual keep me_slot
     let g = number of (world "AMAE_GENERATION")
     say "keeper" + me_slot + ": generation " + g + " begins"
+    ask machine {"do": "lineage", "index": me_slot} into own
+    if own["kind"] != "genesis" or own["slot"] != me_slot
+        say "keeper" + me_slot + ": record " + me_slot + " is not the genesis of slot " + me_slot
+    end
     let judged = 0
     let r = 0
     while r <= 3

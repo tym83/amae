@@ -220,7 +220,7 @@ def s_split(platform, host):
           f'the lineage is {records!r}')
 
 
-SLOW_OUT = ['asker: the machine did not answer in time when asked to read the lineage record of generation 1',
+SLOW_OUT = ['asker: the machine did not answer in time when asked to read lineage record 0',
             'asker: done']
 SLOW_ERR = "amae: dropped the machine's answer to request 1: nobody waits for it"
 
