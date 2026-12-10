@@ -518,6 +518,176 @@ int pf_machine(uint32_t request_id, const char *json, size_t n) {
     return 0;
 }
 
+/* ------------------------------------------------- regions and port ranges */
+
+/* Hosted, regions and port ranges come from the file AMAE_REGIONS names
+ * (kernel.md 6.4), so ring and table code runs in ordinary tests. One grant
+ * a line, its fields separated by commas; `#` begins a comment:
+ *
+ *   status page, 4096, rw, status.bin          a region: name, size, rights, backing file
+ *   storage, 4096, rw mmio, storage.bin        a device's registers: aligned u32 accesses only
+ *   port com3, 1000, 8, rw, com3.bin           a port range: port NAME, first port, count, rights, file
+ *
+ * Rights are r or rw. A backing file is named relative to the directory of
+ * AMAE_REGIONS and must hold at least the bytes of the region (one byte a
+ * port); it is mapped shared, so a store through a region reaches the file,
+ * and in and out read and write the byte of their port in it. */
+static PfGrant *granted;
+static int ngranted = -2;               /* -2 until AMAE_REGIONS is read */
+static char grant_error[600];
+
+static char *grant_trim(char *s) {
+    while (*s == ' ' || *s == '\t') s++;
+    size_t n = strlen(s);
+    while (n && (s[n - 1] == ' ' || s[n - 1] == '\t' || s[n - 1] == '\r' || s[n - 1] == '\n')) s[--n] = 0;
+    return s;
+}
+
+static int grant_number(const char *s, uint64_t *out) {
+    char *end = NULL;
+    if (!*s || *s == '-' || *s == '+') return 0;
+    errno = 0;
+    unsigned long long v = strtoull(s, &end, 0);
+    if (errno || *end) return 0;
+    *out = v;
+    return 1;
+}
+
+static int grant_refuse(const char *path, int line, const char *fmt, ...) {
+    char why[400];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(why, sizeof why, fmt, ap);
+    va_end(ap);
+    if (line) snprintf(grant_error, sizeof grant_error, "AMAE_REGIONS %s, line %d: %s", path, line, why);
+    else snprintf(grant_error, sizeof grant_error, "AMAE_REGIONS %s: %s", path, why);
+    ngranted = -1;
+    return -1;
+}
+
+/* Maps `length` bytes of the backing file `file`, relative to `dir`. */
+static unsigned char *grant_map(const char *path, int line, const char *dir, const char *file, uint64_t length,
+                                int writable) {
+    char full[4096];
+    int made = file[0] == '/' ? snprintf(full, sizeof full, "%s", file)
+                              : snprintf(full, sizeof full, "%.2000s/%.2000s", dir, file);
+    if (made < 0 || (size_t)made >= sizeof full) { grant_refuse(path, line, "the name of %s is too long", file); return NULL; }
+    int fd = open(full, writable ? O_RDWR : O_RDONLY);
+    if (fd < 0) { grant_refuse(path, line, "cannot open %s: %s", full, strerror(errno)); return NULL; }
+    struct stat st;
+    if (fstat(fd, &st) < 0 || (uint64_t)st.st_size < length) {
+        grant_refuse(path, line, "%s holds %lld bytes, fewer than the %llu granted", full,
+                     (long long)st.st_size, (unsigned long long)length);
+        close(fd);
+        return NULL;
+    }
+    void *p = mmap(NULL, (size_t)length, PROT_READ | (writable ? PROT_WRITE : 0), MAP_SHARED, fd, 0);
+    close(fd);
+    if (p == MAP_FAILED) { grant_refuse(path, line, "cannot map %s: %s", full, strerror(errno)); return NULL; }
+    return p;
+}
+
+static void read_grants(void) {
+    ngranted = 0;
+    const char *path = getenv("AMAE_REGIONS");
+    if (!path || !*path) return;
+    FILE *f = fopen(path, "r");
+    if (!f) { grant_refuse(path, 0, "cannot read it: %s", strerror(errno)); return; }
+    char dir[4096];
+    snprintf(dir, sizeof dir, "%s", path);
+    char *slash = strrchr(dir, '/');
+    if (slash) *slash = 0; else snprintf(dir, sizeof dir, ".");
+    char *text = NULL;
+    size_t cap = 0;
+    int line = 0, n = 0;
+    while (getline(&text, &cap, f) >= 0) {
+        line++;
+        char *hash = strchr(text, '#');
+        if (hash) *hash = 0;
+        char *rest = grant_trim(text);
+        if (!*rest) continue;
+        char *field[6];
+        int nfields = 0;
+        for (char *p = rest; nfields < 6; ) {
+            char *comma = strchr(p, ',');
+            if (comma) *comma = 0;
+            field[nfields++] = grant_trim(p);
+            if (!comma) break;
+            p = comma + 1;
+        }
+        int ports = strncmp(field[0], "port ", 5) == 0 || !strcmp(field[0], "port");
+        if (nfields != (ports ? 5 : 4)) {
+            grant_refuse(path, line, ports ? "a port range takes five fields: port NAME, first port, count, rights, file"
+                                           : "a region takes four fields: name, size, rights, file");
+            break;
+        }
+        PfGrant g = {0};
+        const char *name = ports ? grant_trim(field[0] + 4) : field[0];
+        if (!*name) { grant_refuse(path, line, "the grant has no name"); break; }
+        for (int i = 0; i < n; i++)
+            if ((granted[i].flags & PF_PORTS) == (ports ? PF_PORTS : 0u) && !strcmp(granted[i].name, name)) {
+                grant_refuse(path, line, "%s \"%s\" is granted twice", ports ? "port range" : "region", name);
+                break;
+            }
+        if (ngranted < 0) break;
+        const char *rights = ports ? field[3] : field[2];
+        if (!strcmp(rights, "r")) g.flags = PF_READ;
+        else if (!strcmp(rights, "rw")) g.flags = PF_READ | PF_WRITE;
+        else if (!ports && !strcmp(rights, "r mmio")) g.flags = PF_READ | PF_MMIO;
+        else if (!ports && !strcmp(rights, "rw mmio")) g.flags = PF_READ | PF_WRITE | PF_MMIO;
+        else {
+            grant_refuse(path, line, ports ? "rights are r or rw, not \"%s\"" : "rights are r or rw, or r mmio or rw mmio, not \"%s\"",
+                         rights);
+            break;
+        }
+        if (ports) {
+            g.flags |= PF_PORTS;
+            if (!grant_number(field[1], &g.first) || g.first > 65535) {
+                grant_refuse(path, line, "the first port is a number from 0 to 65535, not \"%s\"", field[1]);
+                break;
+            }
+            if (!grant_number(field[2], &g.length) || g.length == 0 || g.first + g.length > 65536) {
+                grant_refuse(path, line, "the count of ports is a number from 1 that ends the range by port 65535, not \"%s\"",
+                             field[2]);
+                break;
+            }
+        } else if (!grant_number(field[1], &g.length) || g.length == 0 || g.length > ((uint64_t)1 << 40)) {
+            grant_refuse(path, line, "the size is a number of bytes from 1, not \"%s\"", field[1]);
+            break;
+        }
+        g.base = grant_map(path, line, dir, ports ? field[4] : field[3], g.length, (g.flags & PF_WRITE) != 0);
+        if (!g.base) break;
+        g.name = oom(strdup(name));
+        g.nlen = strlen(name);
+        granted = oom(realloc(granted, sizeof *granted * (size_t)(n + 1)));
+        granted[n++] = g;
+    }
+    free(text);
+    fclose(f);
+    if (ngranted == 0) ngranted = n;
+}
+
+int pf_grants(const PfGrant **table, const char **error) {
+    if (ngranted == -2) read_grants();
+    *table = granted;
+    if (ngranted < 0) *error = grant_error;
+    return ngranted;
+}
+
+/* A port of a granted range is its byte in the backing file; wider accesses
+ * take the next ports, little-endian, as the I/O instructions do. */
+uint32_t pf_port_in(const PfGrant *range, uint64_t port, int size) {
+    const volatile unsigned char *p = range->base + (port - range->first);
+    uint32_t x = 0;
+    for (int k = size - 1; k >= 0; k--) x = x << 8 | p[k];
+    return x;
+}
+
+void pf_port_out(const PfGrant *range, uint64_t port, int size, uint32_t x) {
+    volatile unsigned char *p = range->base + (port - range->first);
+    for (int k = 0; k < size; k++) { p[k] = (unsigned char)x; x >>= 8; }
+}
+
 static int machine_event(World *w, int kind, int from, uint32_t state, const char *bytes, size_t n) {
     AmaeEvent e = {0};
     e.kind = (uint32_t)kind;

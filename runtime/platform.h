@@ -30,4 +30,22 @@ uint64_t pf_absence_ns(void);                        /* how long a silent neighb
  * answer comes later as an answer event with the same request; negative when
  * refused at once (-38: there is no machine here) */
 int      pf_machine(uint32_t request_id, const char *json, size_t n);
+/* memory regions and port ranges granted to the program (kernel.md 6.4).
+ * Hosted reads them from the file AMAE_REGIONS names, the kernel platform
+ * from its partition record; bare and wasm grant none. The table lives as
+ * long as the program; pf_grants returns how many grants it holds, or -1
+ * with a message when the grants cannot be read. The runtime checks every
+ * port against the grants before it calls pf_port_in or pf_port_out. */
+enum { PF_READ = 1, PF_WRITE = 2, PF_MMIO = 4, PF_PORTS = 8 };
+typedef struct PfGrant {
+    const char *name;
+    size_t nlen;
+    unsigned char *base;    /* a region: where its memory is mapped */
+    uint64_t first;         /* a port range: its first port */
+    uint64_t length;        /* bytes of a region, ports of a range */
+    unsigned flags;         /* PF_ rights, PF_MMIO for a device's registers, PF_PORTS for a port range */
+} PfGrant;
+int      pf_grants(const PfGrant **table, const char **error);
+uint32_t pf_port_in(const PfGrant *range, uint64_t port, int size);
+void     pf_port_out(const PfGrant *range, uint64_t port, int size, uint32_t x);
 #endif

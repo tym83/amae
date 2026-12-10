@@ -194,6 +194,13 @@ static void join(int k) {
 
 /* ---------------------------------------------------------- ask machine */
 
+/* Regions and port ranges (kernel.md 6.4) are granted by a partition
+ * record, which the bare test kernel does not have: it grants none, so
+ * `region`, `port`, `in` and `out` fail with the error that names them. */
+int pf_grants(const PfGrant **table, const char **error) { (void)error; *table = 0; return 0; }
+uint32_t pf_port_in(const PfGrant *range, uint64_t port, int size) { (void)range; (void)port; (void)size; return 0; }
+void pf_port_out(const PfGrant *range, uint64_t port, int size, uint32_t x) { (void)range; (void)port; (void)size; (void)x; }
+
 /* A command goes into this slot's box for the boot CPU, which plays the
  * kernel; the answer comes back through the box with an IPI. */
 int pf_machine(uint32_t request_id, const char *json, size_t n) {

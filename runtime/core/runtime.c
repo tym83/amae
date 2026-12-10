@@ -133,6 +133,7 @@ static void free_obj(Obj *o) {
 }
 
 static void free_value(Value v) {
+    if (v.tag == T_BYTES && v.i) return;    /* a region's memory is granted, never the world's */
     if (v.tag == T_STR || v.tag == T_BYTES) pf_free((void *)v.s);
     else if (v.tag == T_LIST || v.tag == T_MAP) free_obj(v.o);
 }
@@ -151,6 +152,7 @@ static void step_over(void) {
 
 void drop(Value v) {
     if (v.tag != T_STR && v.tag != T_LIST && v.tag != T_MAP && v.tag != T_BYTES) return;
+    if (v.tag == T_BYTES && v.i) return;
     if (ndoomed == capdoomed) {
         capdoomed = capdoomed ? capdoomed * 2 : 64;
         doomed = oom(pf_realloc(doomed, capdoomed * sizeof *doomed));
@@ -182,8 +184,10 @@ static void grow(Obj *o) {
 }
 
 /* A copy that belongs to whoever keeps it: strings, lists and maps are
- * copied all the way down. */
+ * copied all the way down. A region is a view: whoever keeps it binds the
+ * same memory (kernel.md 6.1). */
 Value keep(Value v) {
+    if (v.tag == T_BYTES && v.i) return v;
     if (v.tag == T_STR) {
         char *p = oom(pf_alloc((size_t)v.n + 1));
         amae_memcpy(p, v.s, (size_t)v.n);
@@ -293,6 +297,11 @@ static void json_text(Text *t, Value v, int quoted) {
         if (quoted) json_string(t, v.s, v.n); else text_add(t, v.s, (size_t)v.n);
         break;
     case T_BYTES:
+        if (v.i) {      /* a region is shown by its name: copy takes its bytes */
+            Value name = region_shown(v);
+            if (quoted) json_string(t, name.s, name.n); else text_add(t, name.s, (size_t)name.n);
+            break;
+        }
         /* bytes are shown as hex, two digits a byte, lowest offset first */
         if (quoted) text_c(t, "\"");
         for (int64_t i = 0; i < v.n; i++) {
@@ -330,6 +339,7 @@ Value show(Value v) {
 }
 
 const char *cs(Value v) {      /* show, terminated, for messages */
+    if (v.tag == T_BYTES && v.i) return region_shown(v).s;
     if (v.tag == T_BYTES) return printf_value("bytes of length %lld", (long long)v.n).s;
     Value t = show(v);
     char *p = scratch((size_t)t.n + 1);
@@ -347,6 +357,7 @@ int same(Value a, Value b) {
         return as_double(a) == as_double(b);
     }
     if (a.tag != b.tag) return 0;
+    if (a.tag == T_BYTES && (a.i || b.i)) return a.i == b.i;   /* a region equals only itself */
     if (a.tag == T_STR || a.tag == T_BYTES) return a.n == b.n && amae_memcmp(a.s, b.s, (size_t)a.n) == 0;
     if (a.o->n != b.o->n) return 0;
     for (size_t i = 0; i < a.o->n; i++) {
@@ -1300,7 +1311,8 @@ Value t_source(World *w) { if (POISONED(w)) return NEUTRAL; return t_cstr(w->p->
 
 Value t_hash(World *w, Value text) {
     if (POISONED(w)) return NEUTRAL;
-    Value t = text.tag == T_BYTES ? text : show(text);   /* bytes are hashed as they are */
+    /* bytes are hashed as they are; a region by its name, as it is shown */
+    Value t = text.tag == T_BYTES && !text.i ? text : show(text);
     char *out = scratch(65);
     sha256((const unsigned char *)t.s, (size_t)t.n, out);
     (void)w;
@@ -1960,10 +1972,17 @@ Value t_bytes(World *w, Value n) {
 }
 
 /* Poisons the world, with an error that says where the access was, unless
- * `size` bytes at `at` lie inside `b`. */
-static void within(World *w, const char *what, Value at, int64_t size, Value b) {
+ * `size` bytes at `at` lie inside `b`. A region checks its grant as well:
+ * `access` says whether the deed writes (ACCESS_WRITE) and whether it moves
+ * many bytes at once (ACCESS_BULK). */
+static void within(World *w, const char *what, Value at, int64_t size, Value b, int access) {
     if (b.tag != T_BYTES) { t_fail(w, "%s works on bytes, not %s", what, cs(b)); return; }
     if (at.tag != T_INT) { t_fail(w, "%s needs an offset that is a whole number, not %s", what, cs(at)); return; }
+    if (b.i) {
+        region_within(w, what, at, size, b, access);
+        if (POISONED(w)) return;
+        return;
+    }
     if (at.i < 0 || at.i > b.n || size > b.n - at.i) {
         t_fail(w, "%s at offset %lld does not fit in bytes of length %lld", what, (long long)at.i, (long long)b.n);
         return;
@@ -1984,12 +2003,14 @@ Value t_load(World *w, int width, int acquire, Value at, Value b) {
     if (POISONED(w)) return NEUTRAL;
     int size = width_sizes[width];
     const char *what = acquire ? (width == W_U32 ? "acquire u32" : "acquire u64") : width_names[width];
-    within(w, what, at, size, b);
+    within(w, what, at, size, b, 0);
     if (POISONED(w)) return NEUTRAL;
     if (acquire && at.i % size) { t_fail(w, "%s at offset %lld is not aligned to %d bytes", what, (long long)at.i, size); return NEUTRAL; }
     const unsigned char *p = (const unsigned char *)b.s + at.i;
     uint64_t x;
-    if (acquire && ((uintptr_t)p % (uintptr_t)size) == 0) {
+    if (b.i && region_mmio(b)) {
+        x = *(volatile const uint32_t *)p;  /* MMIO: one aligned 32-bit access */
+    } else if (acquire && ((uintptr_t)p % (uintptr_t)size) == 0) {
         if (size == 4) x = __atomic_load_n((const uint32_t *)p, __ATOMIC_ACQUIRE);
         else x = __atomic_load_n((const uint64_t *)p, __ATOMIC_ACQUIRE);
     } else {
@@ -2092,11 +2113,13 @@ int t_store(World *w, Soul *s, int width, int release, int slot, int n, const Va
     if (POISONED(w)) return 0;
     Value *box = bytes_in(w, s, slot, n, path, what);
     if (POISONED(w)) return 0;
-    within(w, what, at, size, *box);
+    within(w, what, at, size, *box, ACCESS_WRITE);
     if (POISONED(w)) return 0;
     if (release && at.i % size) { t_fail(w, "%s at offset %lld is not aligned to %d bytes", what, (long long)at.i, size); return 0; }
     unsigned char *p = (unsigned char *)box->s + at.i;
-    if (release && ((uintptr_t)p % (uintptr_t)size) == 0) {
+    if (box->i && region_mmio(*box)) {
+        *(volatile uint32_t *)p = (uint32_t)x.i;
+    } else if (release && ((uintptr_t)p % (uintptr_t)size) == 0) {
         if (size == 4) __atomic_store_n((uint32_t *)p, (uint32_t)x.i, __ATOMIC_RELEASE);
         else __atomic_store_n((uint64_t *)p, (uint64_t)x.i, __ATOMIC_RELEASE);
     } else {
@@ -2109,11 +2132,11 @@ int t_store(World *w, Soul *s, int width, int release, int slot, int n, const Va
 int t_copy(World *w, Soul *s, int slot, int n, const Value *path, Value count, Value from, Value at, Value to) {
     if (POISONED(w)) return 0;
     if (count.tag != T_INT || count.i < 0) { t_fail(w, "copy needs a count that is a whole number from 0, not %s", cs(count)); return 0; }
-    within(w, "the source of copy", at, count.i, from);
+    within(w, "the source of copy", at, count.i, from, ACCESS_BULK);
     if (POISONED(w)) return 0;
     Value *box = bytes_in(w, s, slot, n, path, "copy");
     if (POISONED(w)) return 0;
-    within(w, "the target of copy", to, count.i, *box);
+    within(w, "the target of copy", to, count.i, *box, ACCESS_BULK | ACCESS_WRITE);
     if (POISONED(w)) return 0;
     amae_memmove((char *)box->s + to.i, from.s + at.i, (size_t)count.i);
     advance(s);
@@ -2127,7 +2150,7 @@ int t_fill(World *w, Soul *s, int slot, int n, const Value *path, Value at, Valu
     if (count.tag != T_INT || count.i < 0) { t_fail(w, "fill needs a count that is a whole number from 0, not %s", cs(count)); return 0; }
     Value *box = bytes_in(w, s, slot, n, path, "fill");
     if (POISONED(w)) return 0;
-    within(w, "fill", at, count.i, *box);
+    within(w, "fill", at, count.i, *box, ACCESS_BULK | ACCESS_WRITE);
     if (POISONED(w)) return 0;
     amae_memset((char *)box->s + at.i, (int)(x.i & 255), (size_t)count.i);
     advance(s);
