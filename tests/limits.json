@@ -14,5 +14,6 @@
   "wasm_timeout_seconds": 120,
   "wasm_snapshot_round_budget": 7,
   "letter_p99_ms": 200,
-  "absence_slack_ms": 500
+  "absence_slack_ms": 500,
+  "os_commit": "2c584406413431f04a598acff3527904a8902ab9"
 }

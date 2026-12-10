@@ -19,3 +19,10 @@ tests/wasm/
 tests/machine/
 bin/amae-machine
 runtime/wasm/exports
+# The kernel capabilities (docs/design/kernel.md, rollout step 1): the kernel
+# layer, the kernel library, the WebAssembly interpreter and their tests.
+runtime/kernel/
+lib/kernel/
+lib/wasm.amae
+tests/kernel/
+tests/regions/
