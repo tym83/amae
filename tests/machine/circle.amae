@@ -5,7 +5,8 @@
 # come together, and what they did together decides. A rejected generation
 # is stopped and the one it was written from starts again. Every decision
 # lands in the lineage, which every keeper reads to know where the circle
-# stands, because a generation that has just started remembers nothing.
+# stands, because a generation that has just started remembers nothing. A
+# slot is rebuilt only after the generation it runs has said it began.
 #
 # Learned by slot-0.amae, slot-1.amae and slot-2.amae, the images of the
 # three slots; bad-1.amae is the bad generation of round 2. The operating
@@ -31,10 +32,13 @@ ritual opened h
     give back 0
 end
 
-# The author of round r writes the new generation of slot r - 1 at the next
-# place of the lineage, then stops the slot and starts it.
+# The author of round r waits until the generation it replaces has begun,
+# writes the new generation of slot r - 1 at the next place of the lineage,
+# then stops the slot and starts it.
 ritual author me_slot, r, h
     let t = r - 1
+    let target = "keeper" + t
+    receive from soul named target into begun
     let g = 3 + r
     let image = "slot-" + t
     if r == 2
@@ -102,12 +106,20 @@ ritual keep me_slot
         say "keeper" + me_slot + ": record " + me_slot + " is not the genesis of slot " + me_slot
     end
     let judged = 0
+    let told = 0
     let r = 0
     while r <= 3
         perform head into h
         perform opened with h into r
         if r > 3
             say "keeper" + me_slot + ": the circle is closed"
+        end
+        # the generation a round replaces tells the round's author it has
+        # begun, so that no generation is stopped before it has said a word
+        if r > 0 and r <= 3 and me_slot == r - 1 and told == 0
+            let writer = "keeper" + (r % 3)
+            send soul named writer "keeper" + me_slot + " has begun"
+            told = 1
         end
         if r > 0 and r <= 3 and me_slot == r % 3
             perform author with me_slot, r, h
@@ -122,6 +134,6 @@ ritual keep me_slot
         if r <= 3
             wait 0.2 seconds
         end
-        recall me_slot g judged r
+        recall me_slot g judged told r
     end
 end
