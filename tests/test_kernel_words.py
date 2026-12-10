@@ -11,6 +11,7 @@ blames the right objects.
 import os
 from pathlib import Path
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -241,7 +242,7 @@ class Inv2Attribution(unittest.TestCase):
         import inv2_bare
         with tempfile.TemporaryDirectory() as tmp:
             checker = Path(tmp, 'check.sh')
-            checker.write_text('printf "%s\\n" ' + ' '.join("'" + p + "'" for p in ['inv2 FAIL image'] + problems) + '\n')
+            checker.write_text('printf "%s\\n" ' + ' '.join(shlex.quote(p) for p in ['inv2 FAIL image'] + problems) + '\n')
             mapfile = Path(tmp, 'image.map')
             mapfile.write_text(self.MAP)
             bare = Path(tmp, 'bare')

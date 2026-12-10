@@ -430,8 +430,8 @@ static int aw_decode(AwIn *r, int depth, Value *out) {
         if (m.o->n == 1 && m.o->klen[0] == 10 && !amae_memcmp(m.o->keys[0], "amae:bytes", 10)) {
             Value hex = m.o->v[0];
             if (hex.tag != T_STR || hex.n % 2) return 0;
-            Value b = t_bytes(r->w, t_int(hex.n / 2));
-            if (!b.s) return 0;
+            Value b = fresh(hex.s, hex.n / 2);
+            b.tag = T_BYTES;
             for (int64_t i = 0; i < hex.n / 2; i++) {
                 int hi = aw_hexval((unsigned char)hex.s[2 * i]), lo = aw_hexval((unsigned char)hex.s[2 * i + 1]);
                 if (hi < 0 || lo < 0) return 0;

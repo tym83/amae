@@ -1959,16 +1959,15 @@ Value t_bytes(World *w, Value n) {
     return v;
 }
 
-/* 1 when `size` bytes at `at` lie inside `b`; otherwise the world is poisoned
- * with an error that says where the access was. */
-static int within(World *w, const char *what, Value at, int64_t size, Value b) {
-    if (b.tag != T_BYTES) { t_fail(w, "%s works on bytes, not %s", what, cs(b)); return 0; }
-    if (at.tag != T_INT) { t_fail(w, "%s needs an offset that is a whole number, not %s", what, cs(at)); return 0; }
+/* Poisons the world, with an error that says where the access was, unless
+ * `size` bytes at `at` lie inside `b`. */
+static void within(World *w, const char *what, Value at, int64_t size, Value b) {
+    if (b.tag != T_BYTES) { t_fail(w, "%s works on bytes, not %s", what, cs(b)); return; }
+    if (at.tag != T_INT) { t_fail(w, "%s needs an offset that is a whole number, not %s", what, cs(at)); return; }
     if (at.i < 0 || at.i > b.n || size > b.n - at.i) {
         t_fail(w, "%s at offset %lld does not fit in bytes of length %lld", what, (long long)at.i, (long long)b.n);
-        return 0;
+        return;
     }
-    return 1;
 }
 
 static uint64_t le_read(const unsigned char *p, int size) {
@@ -1985,7 +1984,8 @@ Value t_load(World *w, int width, int acquire, Value at, Value b) {
     if (POISONED(w)) return NEUTRAL;
     int size = width_sizes[width];
     const char *what = acquire ? (width == W_U32 ? "acquire u32" : "acquire u64") : width_names[width];
-    if (!within(w, what, at, size, b)) return NEUTRAL;
+    within(w, what, at, size, b);
+    if (POISONED(w)) return NEUTRAL;
     if (acquire && at.i % size) { t_fail(w, "%s at offset %lld is not aligned to %d bytes", what, (long long)at.i, size); return NEUTRAL; }
     const unsigned char *p = (const unsigned char *)b.s + at.i;
     uint64_t x;
@@ -2000,9 +2000,9 @@ Value t_load(World *w, int width, int acquire, Value at, Value b) {
     return t_int((int64_t)x);
 }
 
-static int machine_word(World *w, Value v, const char *what) {
-    if (v.tag != T_INT) { t_fail(w, "%s works on whole numbers, not %s", what, cs(v)); return 0; }
-    return 1;
+/* Poisons the world unless v is a whole number. */
+static void machine_word(World *w, Value v, const char *what) {
+    if (v.tag != T_INT) { t_fail(w, "%s works on whole numbers, not %s", what, cs(v)); return; }
 }
 
 static int popcount64(uint64_t x) {
@@ -2015,7 +2015,10 @@ Value t_mach(World *w, int op, Value a, Value b) {
     if (POISONED(w)) return NEUTRAL;
     static const char *const names[] = {"+%", "-%", "*%", "band", "bor", "bxor", "shl", "shr", "sar", "rotl", "rotr",
                                         "udiv", "urem", "ult", "ule"};
-    if (!machine_word(w, a, names[op]) || !machine_word(w, b, names[op])) return NEUTRAL;
+    machine_word(w, a, names[op]);
+    if (POISONED(w)) return NEUTRAL;
+    machine_word(w, b, names[op]);
+    if (POISONED(w)) return NEUTRAL;
     uint64_t x = (uint64_t)a.i, y = (uint64_t)b.i, r;
     unsigned n = (unsigned)(y & 63);
     switch (op) {
@@ -2048,7 +2051,8 @@ Value t_mach1(World *w, int op, Value a) {
         return t_int((int64_t)bits);
     }
     static const char *const names[] = {"bnot", "clz of", "ctz of", "popcount of", "", "decimal of bits"};
-    if (!machine_word(w, a, names[op - MW_NOT])) return NEUTRAL;
+    machine_word(w, a, names[op - MW_NOT]);
+    if (POISONED(w)) return NEUTRAL;
     uint64_t x = (uint64_t)a.i;
     switch (op) {
     case MW_NOT: return t_int((int64_t)~x);
@@ -2065,7 +2069,8 @@ Value t_mach1(World *w, int op, Value a) {
 
 Value t_low(World *w, int bits, int sign, Value x) {
     if (POISONED(w)) return NEUTRAL;
-    if (!machine_word(w, x, sign ? "signed" : "low")) return NEUTRAL;
+    machine_word(w, x, sign ? "signed" : "low");
+    if (POISONED(w)) return NEUTRAL;
     uint64_t v = (uint64_t)x.i & (((uint64_t)1 << bits) - 1);
     if (sign && (v >> (bits - 1)) & 1) v |= ~(uint64_t)0 << bits;
     return t_int((int64_t)v);
@@ -2083,10 +2088,12 @@ int t_store(World *w, Soul *s, int width, int release, int slot, int n, const Va
     if (POISONED(w)) return 0;
     int size = width_sizes[width];
     const char *what = release ? (width == W_U32 ? "release u32" : "release u64") : width_names[width];
-    if (!machine_word(w, x, what)) return 0;
+    machine_word(w, x, what);
+    if (POISONED(w)) return 0;
     Value *box = bytes_in(w, s, slot, n, path, what);
     if (POISONED(w)) return 0;
-    if (!within(w, what, at, size, *box)) return 0;
+    within(w, what, at, size, *box);
+    if (POISONED(w)) return 0;
     if (release && at.i % size) { t_fail(w, "%s at offset %lld is not aligned to %d bytes", what, (long long)at.i, size); return 0; }
     unsigned char *p = (unsigned char *)box->s + at.i;
     if (release && ((uintptr_t)p % (uintptr_t)size) == 0) {
@@ -2102,10 +2109,12 @@ int t_store(World *w, Soul *s, int width, int release, int slot, int n, const Va
 int t_copy(World *w, Soul *s, int slot, int n, const Value *path, Value count, Value from, Value at, Value to) {
     if (POISONED(w)) return 0;
     if (count.tag != T_INT || count.i < 0) { t_fail(w, "copy needs a count that is a whole number from 0, not %s", cs(count)); return 0; }
-    if (!within(w, "the source of copy", at, count.i, from)) return 0;
+    within(w, "the source of copy", at, count.i, from);
+    if (POISONED(w)) return 0;
     Value *box = bytes_in(w, s, slot, n, path, "copy");
     if (POISONED(w)) return 0;
-    if (!within(w, "the target of copy", to, count.i, *box)) return 0;
+    within(w, "the target of copy", to, count.i, *box);
+    if (POISONED(w)) return 0;
     amae_memmove((char *)box->s + to.i, from.s + at.i, (size_t)count.i);
     advance(s);
     return 1;
@@ -2113,11 +2122,13 @@ int t_copy(World *w, Soul *s, int slot, int n, const Value *path, Value count, V
 
 int t_fill(World *w, Soul *s, int slot, int n, const Value *path, Value at, Value x, Value count) {
     if (POISONED(w)) return 0;
-    if (!machine_word(w, x, "fill")) return 0;
+    machine_word(w, x, "fill");
+    if (POISONED(w)) return 0;
     if (count.tag != T_INT || count.i < 0) { t_fail(w, "fill needs a count that is a whole number from 0, not %s", cs(count)); return 0; }
     Value *box = bytes_in(w, s, slot, n, path, "fill");
     if (POISONED(w)) return 0;
-    if (!within(w, "fill", at, count.i, *box)) return 0;
+    within(w, "fill", at, count.i, *box);
+    if (POISONED(w)) return 0;
     amae_memset((char *)box->s + at.i, (int)(x.i & 255), (size_t)count.i);
     advance(s);
     return 1;
