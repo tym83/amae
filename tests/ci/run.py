@@ -134,6 +134,10 @@ def main():
         run([sys.executable, '-m', 'unittest', 'discover', '-s', BASE / 'tests', '-p', 'test_wasm_interface.py', '-v'],
             root, wasm)
         run([sys.executable, BASE / 'tests/wasm/test_wasm.py'], root, wasm)
+        # lib/wasm.amae (docs/design/kernel.md, step 3); WASM_GEN_SEED is drawn
+        # by the workflow and printed by the differential
+        run([sys.executable, BASE / 'tests/kernel/test_wasm_interp.py'], root, wasm)
+        run([sys.executable, BASE / 'tests/kernel/wasm-gen/run.py'], root, wasm)
         return
     targets = ['all']
     if args.job == 'bare':
