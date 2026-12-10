@@ -1,0 +1,34 @@
+written by "tests"
+
+use c function tally whole
+use c function tallied gives whole
+use c function add whole, whole gives whole
+use c function half decimal gives decimal
+use c function sum bytes gives whole
+use c function stamp bytes, whole
+use c function mix whole, decimal, bytes gives decimal
+
+ritual twice b
+    perform stamp with b, 1
+end
+
+soul ana
+    perform tally with 40
+    perform tally with 2
+    say tallied
+    say add of 2, 3
+    say add of 2, 3 * 10
+    say add of add of 1, 2, 3
+    say half of 5.0
+    let b = bytes 4
+    perform stamp with b, 7
+    say b
+    say sum of b
+    say mix of 1, 0.5, b
+    let kept = [b]
+    perform stamp with kept[1], 16
+    say kept
+    say b
+    let both = [add of 1, 1, tallied]
+    say both
+end

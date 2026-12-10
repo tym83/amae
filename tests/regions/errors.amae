@@ -1,0 +1,64 @@
+written by "tests"
+
+soul ana
+    let r = region "shared"
+    let t = region "table"
+    let boot = region "boot record"
+    let dev = region "storage"
+    put u32 5 at 4 in dev
+    say u32 4 of dev
+    endure
+        say u32 4094 of r
+    when it hurts as pain
+        say pain
+    end
+    endure
+        put byte 1 at 0 in t
+    when it hurts as pain
+        say pain
+    end
+    endure
+        copy 1 from r at 0 to t at 0
+    when it hurts as pain
+        say pain
+    end
+    endure
+        fill t at 0 with 1 for 0
+    when it hurts as pain
+        say pain
+    end
+    endure
+        put u32 1 at 768 in boot
+    when it hurts as pain
+        say pain
+    end
+    endure
+        say u16 4 of dev
+    when it hurts as pain
+        say pain
+    end
+    endure
+        say u32 2 of dev
+    when it hurts as pain
+        say pain
+    end
+    endure
+        let into_dev = bytes 4
+        copy 4 from dev at 0 to into_dev at 0
+    when it hurts as pain
+        say pain
+    end
+    endure
+        say region "apic"
+    when it hurts as pain
+        say pain
+    end
+    endure
+        say region (7)
+    when it hurts as pain
+        say pain
+    end
+    say byte 0 of t
+    put u32 1 at 4096 in r
+    say "not reached"
+end

@@ -1,0 +1,42 @@
+written by "tests"
+
+soul ana
+    let com3 = port "com3"
+    say com3
+    out u8 65 to com3
+    out u16 16706 to com3 + 1
+    out u32 4294967295 + 2 to com3 + 4
+    say in u8 of com3
+    say in u16 of (com3 + 1)
+    say in u32 of (com3 + 4)
+    let pm = port "pm timer"
+    say in u32 of pm
+    say in u8 of pm + 3
+    endure
+        out u8 1 to pm
+    when it hurts as pain
+        say pain
+    end
+    endure
+        say in u8 of 1008
+    when it hurts as pain
+        say pain
+    end
+    endure
+        say in u16 of 1007
+    when it hurts as pain
+        say pain
+    end
+    endure
+        say port "com1"
+    when it hurts as pain
+        say pain
+    end
+    endure
+        out u8 "x" to com3
+    when it hurts as pain
+        say pain
+    end
+    out u8 1 to 1544
+    say "not reached"
+end
