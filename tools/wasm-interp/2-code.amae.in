@@ -1,0 +1,1201 @@
+# The code section: every function body validated and predecoded into one
+# code buffer. Gives back a map with "error", "code", "funcs" (32 bytes a
+# function: type, canonical type, parameters, results, code offset or import
+# number, bytes of the declared locals, bytes of a whole frame, 1 for an
+# import) and, when counting, the straight runs and their opcodes.
+#
+# A predecoded instruction is 16 bytes: the handler in the low byte of the
+# first word and, for an instruction that ends a straight run, the number of
+# WebAssembly instructions of that run (its fuel) in the upper 24 bits; then
+# three words a, b and c (or a and a 64-bit constant). Offsets of locals and
+# branch heights are in bytes from the frame. Branch targets are resolved:
+# forward branches wait in a chain through their `a` until the end of their
+# block is known.
+# `ctx` carries what the earlier sections said: [counting, the operator
+# table, types, parameter types, the type of every function, imported
+# functions, has a table, has a memory, global types, globals, the data
+# count (-1 without one), element segments]. A list, since a perform with
+# many arguments outlasts the compiler's memory of the ritual's name.
+ritual wasm_code bin, origin, last, ctx
+    durable upto = last
+    durable counting = ctx[1]
+    durable ot = ctx[2]
+    durable tinfo = ctx[3]
+    durable tparm = ctx[4]
+    durable ftype = ctx[5]
+    durable nimports = ctx[6]
+    durable hastable = ctx[7]
+    durable hasmem = ctx[8]
+    durable gtypes = ctx[9]
+    durable nglobals = ctx[10]
+    durable datacount = ctx[11]
+    durable nelems = ctx[12]
+    durable nfuncs = length of ftype
+    durable funcs = bytes (nfuncs * 32 + 8)
+    durable code = bytes ((upto - origin) * 48 + 64)
+    durable cp = 16
+    durable p = origin
+    durable f = 0
+    durable ti = 0
+    durable fend = 0
+    durable nl = 0
+    durable lt = bytes 8
+    durable decl = []
+    durable vs = bytes 65544
+    durable cs = bytes 32776
+    durable vh = 0
+    durable maxh = 0
+    durable ch = 0
+    durable fh = 0
+    durable fu = 0
+    durable pend = 0
+    durable fuse = 16
+    durable last1 = 0
+    durable last2 = 0
+    durable segs = bytes 8
+    durable nsegs = 0
+    durable seghist = bytes 8
+    durable hp = 0
+    durable runops = bytes 8
+    durable nrun = 0
+    durable op = 0
+    durable sub = 0
+    durable r = [0, 0]
+    durable need = bytes 65544
+    durable nneed = 0
+    durable push = 0
+    durable want = 0
+    durable got = 0
+    durable cont = 0
+    durable eh = 0
+    durable ea = 0
+    durable eb = 0
+    durable ec = 0
+    durable ek = 0
+    durable e64 = 0
+    durable lab = 0
+    durable lk = 0
+    durable lrt = 0
+    durable arity = 0
+    durable height = 0
+    durable cnt = 0
+    durable i = 0
+    durable head = 0
+    durable nxt = 0
+    durable align = 0
+    durable fail = ""
+    durable total = 0
+    durable top = 0
+    durable kd = 0
+    durable rt = 0
+    durable ifpc = 0
+    durable unreach = 0
+    durable fwd = 0
+    durable x = 0
+    durable y = 0
+    durable ntab = 0
+    durable keyop = 0
+    durable tablerow = 0
+    durable calls = bytes ((upto - origin) * 2 + 8)
+    durable ncalls = 0
+    put u32 {{HALT}} at 0 in code
+    if counting == 1
+        segs = bytes ((upto - origin) * 8 + 64)
+        seghist = bytes ((upto - origin) * 4 + 64)
+        runops = bytes ((upto - origin) * 2 + 64)
+    end
+    f = 0
+    while f < nfuncs
+        ti = ftype[f + 1]
+        put u32 ti at (f * 32) in funcs
+        put u32 u16 (ti * 16 + 14) of tinfo at (f * 32 + 4) in funcs
+        put u32 u32 (ti * 16) of tinfo at (f * 32 + 8) in funcs
+        put u32 u32 (ti * 16 + 4) of tinfo at (f * 32 + 12) in funcs
+        if f < nimports
+            put u32 f at (f * 32 + 16) in funcs
+            put u32 1 at (f * 32 + 28) in funcs
+        end
+        f = f + 1
+    end
+    f = nimports
+    mark body
+    if f >= nfuncs
+        if p != upto
+            give back {"error": "malformed code section: bytes after the last body"}
+        end
+        # calls of functions defined later learn where those begin
+        i = 0
+        while i < ncalls
+            x = u32 (i * 4) of calls
+            put u32 u32 ((u32 (x + 12) of code) * 32 + 16) of funcs at (x + 4) in code
+            i = i + 1
+        end
+        let shrunk = bytes (cp + 8)
+        copy cp from code at 0 to shrunk at 0
+        give back {"error": "", "code": shrunk, "funcs": funcs, "segs": segs, "nsegs": nsegs, "seghist": seghist}
+    end
+    perform wasm_leb with bin, p, 32, 0 into r
+    if r[2] < 0 or r[2] + r[1] > upto
+        fail = "malformed code section: a body runs past the end"
+        return to failed
+    end
+    p = r[2]
+    fend = p + r[1]
+    ti = ftype[f + 1]
+    nl = u32 (ti * 16) of tinfo
+    perform wasm_leb with bin, p, 32, 0 into r
+    p = r[2]
+    cnt = r[1]
+    if p < 0 or cnt > 50000
+        fail = "malformed locals"
+        return to failed
+    end
+    total = nl
+    decl = []
+    i = 0
+    while i < cnt
+        perform wasm_leb with bin, p, 32, 0 into r
+        if r[2] < 0 or r[2] >= fend
+            fail = "malformed locals"
+            return to failed
+        end
+        total = total + r[1]
+        if total > 50000
+            fail = "too many locals"
+            return to failed
+        end
+        x = byte r[2] of bin
+        if x < 124 or x > 127
+            fail = "invalid local type " + x + " (only i32, i64, f32 and f64 are accepted)"
+            return to failed
+        end
+        put [r[1], x] into decl
+        p = r[2] + 1
+        i = i + 1
+    end
+    lt = bytes (total + 8)
+    copy nl from tparm at u32 (ti * 16 + 8) of tinfo to lt at 0
+    y = nl
+    i = 1
+    while i <= length of decl
+        fill lt at y with decl[i][2] for decl[i][1]
+        y = y + decl[i][1]
+        i = i + 1
+    end
+    put u32 cp at (f * 32 + 16) in funcs
+    put u32 ((total - nl) * 8) at (f * 32 + 20) in funcs
+    # the function's own frame: its label is a return
+    vh = 0
+    maxh = 0
+    ch = 0
+    kd = 5
+    rt = byte (ti * 16 + 12) of tinfo
+    ifpc = 0
+    x = cp
+    cont = 0
+    return to pushframe
+
+    # ----------------------------------------------------- one instruction
+    mark opcode
+    if ch == 0
+        if p != fend
+            fail = "a function body has bytes after its end"
+            return to failed
+        end
+        put u32 ((total + maxh) * 8 + 64) at (f * 32 + 24) in funcs
+        f = f + 1
+        return to body
+    end
+    if p >= fend
+        fail = "a function body ends without end"
+        return to failed
+    end
+    op = byte p of bin
+    p = p + 1
+    pend = pend + 1
+    if counting == 1
+        put u16 op at (nrun * 2) in runops
+        nrun = nrun + 1
+    end
+    tablerow = op * 8
+    if byte tablerow of ot != 0
+        kd = byte tablerow of ot
+        eh = byte (tablerow + 3) of ot
+        ea = 0
+        eb = 0
+        ec = 0
+        if kd <= 2
+            put byte byte (tablerow + 1) of ot at 0 in need
+            put byte byte (tablerow + 1) of ot at 1 in need
+            nneed = kd
+            push = byte (tablerow + 2) of ot
+            return to plain
+        end
+        # a load or a store: memarg
+        if hasmem == 0
+            fail = "a memory instruction in a module without memory"
+            return to failed
+        end
+        perform wasm_leb with bin, p, 32, 0 into r
+        align = r[1]
+        perform wasm_leb with bin, r[2], 32, 0 into r
+        ea = r[1]
+        p = r[2]
+        if p < 0
+            fail = "malformed memory immediate"
+            return to failed
+        end
+        if align > byte (tablerow + 4) of ot
+            fail = "alignment must not be larger than natural"
+            return to failed
+        end
+        if kd == 3
+            put byte 127 at 0 in need
+            nneed = 1
+            push = byte (tablerow + 2) of ot
+            return to plain
+        end
+        put byte 127 at 0 in need
+        put byte byte (tablerow + 1) of ot at 1 in need
+        nneed = 2
+        push = 0
+        return to plain
+    end
+    if op == 32
+        perform wasm_leb with bin, p, 32, 0 into r
+        p = r[2]
+        if p < 0 or r[1] >= total
+            fail = "unknown local " + r[1]
+            return to failed
+        end
+        nneed = 0
+        push = byte r[1] of lt
+        eh = {{LGET}}
+        ea = r[1] * 8
+        eb = 0
+        ec = 0
+        return to plain
+    end
+    if op == 33 or op == 34
+        perform wasm_leb with bin, p, 32, 0 into r
+        p = r[2]
+        if p < 0 or r[1] >= total
+            fail = "unknown local " + r[1]
+            return to failed
+        end
+        put byte byte r[1] of lt at 0 in need
+        nneed = 1
+        push = 0
+        eh = {{LSET}}
+        if op == 34
+            push = byte r[1] of lt
+            eh = {{LTEE}}
+        end
+        ea = r[1] * 8
+        eb = 0
+        ec = 0
+        return to plain
+    end
+    if op >= 65 and op <= 68
+        push = 192 - op
+        if op == 65
+            perform wasm_leb with bin, p, 32, 1 into r
+            e64 = low 32 of r[1]
+            p = r[2]
+        end
+        if op == 66
+            perform wasm_leb with bin, p, 64, 1 into r
+            e64 = r[1]
+            p = r[2]
+        end
+        if op == 67
+            e64 = u32 p of bin
+            p = p + 4
+        end
+        if op == 68
+            e64 = u64 p of bin
+            p = p + 8
+        end
+        if p < 0 or p > fend
+            fail = "malformed constant"
+            return to failed
+        end
+        nneed = 0
+        eh = {{CONST}}
+        ea = 0
+        return to constant
+    end
+    if op == 11
+        return to ending
+    end
+    if op == 13 or op == 12
+        perform wasm_leb with bin, p, 32, 0 into r
+        p = r[2]
+        lab = ch - 1 - r[1]
+        if p < 0 or lab < 0
+            fail = "unknown label"
+            return to failed
+        end
+        # the label's value, and above it the condition of br_if
+        nneed = 0
+        lk = byte (lab * 32) of cs
+        lrt = byte (lab * 32 + 1) of cs
+        if lk != 2 and lrt != 0
+            put byte lrt at 0 in need
+            nneed = 1
+        end
+        if op == 13
+            put byte 127 at nneed in need
+            nneed = nneed + 1
+        end
+        cont = 1
+        return to popneed
+    end
+    if op == 0
+        # a trap ends a straight run like a branch, so its run is charged
+        # and counted before it
+        eh = {{UNREACHABLE}}
+        ea = 0
+        eb = 0
+        ec = 0
+        cont = 16
+        return to control
+    end
+    if op == 1
+        return to opcode
+    end
+    if op == 2 or op == 3 or op == 4
+        x = byte p of bin
+        p = p + 1
+        if x == 64
+            x = 0
+        end
+        if x != 0 and (x < 124 or x > 127)
+            fail = "a block type other than empty or one value needs multi-value, which is not accepted"
+            return to failed
+        end
+        rt = x
+        if op == 2
+            kd = 1
+            ifpc = 0
+            x = 0
+            cont = 0
+            return to pushframe
+        end
+        if op == 3
+            kd = 2
+            eh = {{SEG}}
+            ea = 0
+            eb = 0
+            ec = 0
+            cont = 3
+            return to control
+        end
+        put byte 127 at 0 in need
+        nneed = 1
+        cont = 4
+        return to popneed
+    end
+    if op == 5
+        top = (ch - 1) * 32
+        if byte top of cs != 3
+            fail = "else without if"
+            return to failed
+        end
+        nneed = 0
+        if byte (top + 1) of cs != 0
+            put byte byte (top + 1) of cs at 0 in need
+            nneed = 1
+        end
+        cont = 6
+        return to popneed
+    end
+    if op == 14
+        perform wasm_leb with bin, p, 32, 0 into r
+        ntab = r[1]
+        p = r[2]
+        if p < 0 or ntab > 100000
+            fail = "malformed br_table"
+            return to failed
+        end
+        put byte 127 at 0 in need
+        nneed = 1
+        cont = 8
+        return to popneed
+    end
+    if op == 15
+        nneed = 0
+        if byte 1 of cs != 0
+            put byte byte 1 of cs at 0 in need
+            nneed = 1
+        end
+        cont = 10
+        return to popneed
+    end
+    if op == 16
+        perform wasm_leb with bin, p, 32, 0 into r
+        p = r[2]
+        if p < 0 or r[1] >= nfuncs
+            fail = "unknown function " + r[1]
+            return to failed
+        end
+        x = u32 (r[1] * 32) of funcs
+        nneed = u32 (x * 16) of tinfo
+        copy nneed from tparm at u32 (x * 16 + 8) of tinfo to need at 0
+        push = byte (x * 16 + 12) of tinfo
+        eh = {{CALL}}
+        ea = u32 (r[1] * 32 + 16) of funcs
+        eb = nneed * 8
+        ec = r[1]
+        if r[1] < nimports
+            eh = {{CALLIMP}}
+        end
+        cont = 11
+        return to popneed
+    end
+    if op == 17
+        perform wasm_leb with bin, p, 32, 0 into r
+        p = r[2]
+        if p < 0
+            fail = "unknown type"
+            return to failed
+        end
+        x = r[1]
+        if p >= fend or byte p of bin != 0
+            fail = "call_indirect needs table 0; more tables need reference types, which are not accepted"
+            return to failed
+        end
+        p = p + 1
+        if hastable == 0
+            fail = "call_indirect in a module without a table"
+            return to failed
+        end
+        if x * 16 + 16 > length of tinfo
+            fail = "unknown type " + x
+            return to failed
+        end
+        nneed = u32 (x * 16) of tinfo
+        copy nneed from tparm at u32 (x * 16 + 8) of tinfo to need at 0
+        put byte 127 at nneed in need
+        nneed = nneed + 1
+        push = byte (x * 16 + 12) of tinfo
+        eh = {{CALLI}}
+        ea = u16 (x * 16 + 14) of tinfo
+        eb = x
+        ec = (nneed - 1) * 8
+        cont = 11
+        return to popneed
+    end
+    if op == 26
+        put byte 0 at 0 in need
+        nneed = 1
+        push = 0
+        eh = {{DROP}}
+        ea = 0
+        eb = 0
+        ec = 0
+        return to plain
+    end
+    if op == 27
+        put byte 127 at 0 in need
+        nneed = 1
+        cont = 12
+        return to popneed
+    end
+    if op == 35 or op == 36
+        perform wasm_leb with bin, p, 32, 0 into r
+        p = r[2]
+        if p < 0 or r[1] >= nglobals
+            fail = "unknown global " + r[1]
+            return to failed
+        end
+        ea = r[1] * 8
+        eb = 0
+        ec = 0
+        if op == 35
+            nneed = 0
+            push = byte (r[1] * 2) of gtypes
+            eh = {{GGET}}
+            return to plain
+        end
+        if byte (r[1] * 2 + 1) of gtypes == 0
+            fail = "global is immutable"
+            return to failed
+        end
+        put byte byte (r[1] * 2) of gtypes at 0 in need
+        nneed = 1
+        push = 0
+        eh = {{GSET}}
+        return to plain
+    end
+    if op == 63 or op == 64
+        if p >= fend or byte p of bin != 0
+            fail = "memory.size and memory.grow need memory 0 (multi-memory is not accepted)"
+            return to failed
+        end
+        p = p + 1
+        if hasmem == 0
+            fail = "a memory instruction in a module without memory"
+            return to failed
+        end
+        ea = 0
+        eb = 0
+        ec = 0
+        push = 127
+        nneed = 0
+        eh = {{MSIZE}}
+        if op == 64
+            put byte 127 at 0 in need
+            nneed = 1
+            eh = {{MGROW}}
+        end
+        return to plain
+    end
+    if op == 252
+        perform wasm_leb with bin, p, 32, 0 into r
+        sub = r[1]
+        p = r[2]
+        if p < 0
+            fail = "malformed 0xfc instruction"
+            return to failed
+        end
+        if counting == 1
+            put u16 (256 + sub) at (nrun * 2 - 2) in runops
+        end
+        if sub <= 7
+            fail = "saturating float-to-int conversions are not accepted"
+            return to failed
+        end
+        ea = 0
+        eb = 0
+        ec = 0
+        push = 0
+        put byte 127 at 0 in need
+        put byte 127 at 1 in need
+        put byte 127 at 2 in need
+        nneed = 3
+        if sub == 8 or sub == 9
+            perform wasm_leb with bin, p, 32, 0 into r
+            p = r[2]
+            ea = r[1]
+            if datacount < 0
+                fail = "memory.init and data.drop need a data count section"
+                return to failed
+            end
+            if p < 0 or ea >= datacount
+                fail = "unknown data segment " + ea
+                return to failed
+            end
+            if sub == 9
+                nneed = 0
+                eh = {{DDROP}}
+                return to plain
+            end
+            if p >= fend or byte p of bin != 0 or hasmem == 0
+                fail = "memory.init needs memory 0"
+                return to failed
+            end
+            p = p + 1
+            eh = {{MINIT}}
+            return to plain
+        end
+        if sub == 10 or sub == 11
+            if hasmem == 0 or p >= fend or byte p of bin != 0
+                fail = "memory.copy and memory.fill need memory 0"
+                return to failed
+            end
+            p = p + 1
+            eh = {{MFILL}}
+            if sub == 10
+                if p >= fend or byte p of bin != 0
+                    fail = "memory.copy needs memory 0"
+                    return to failed
+                end
+                p = p + 1
+                eh = {{MCOPY}}
+            end
+            return to plain
+        end
+        if sub == 12 or sub == 13
+            perform wasm_leb with bin, p, 32, 0 into r
+            p = r[2]
+            ea = r[1]
+            if p < 0 or ea >= nelems
+                fail = "unknown element segment " + ea
+                return to failed
+            end
+            if sub == 13
+                nneed = 0
+                eh = {{EDROP}}
+                return to plain
+            end
+            perform wasm_leb with bin, p, 32, 0 into r
+            p = r[2]
+            if p < 0 or r[1] != 0 or hastable == 0
+                fail = "table.init needs table 0; more tables need reference types, which are not accepted"
+                return to failed
+            end
+            eh = {{TINIT}}
+            return to plain
+        end
+        if sub == 14
+            perform wasm_leb with bin, p, 32, 0 into r
+            perform wasm_leb with bin, r[2], 32, 0 into r
+            p = r[2]
+            if p < 0 or hastable == 0
+                fail = "table.copy needs table 0; more tables need reference types, which are not accepted"
+                return to failed
+            end
+            eh = {{TCOPY}}
+            return to plain
+        end
+        fail = "the instruction 0xfc " + sub + " needs reference types or another proposal, which is not accepted"
+        return to failed
+    end
+    fail = "opcode " + op + " is not WebAssembly 1.0 with bulk memory (sign extension, tail calls, exceptions, reference types, SIMD and threads are not accepted)"
+    return to failed
+
+    # --------------------------------------- pop the types in `need`, last first
+    mark popneed
+    i = nneed - 1
+    while i >= 0
+        want = byte i of need
+        if vh == fh
+            if fu == 0
+                fail = "type mismatch: an instruction needs more values than the stack holds"
+                return to failed
+            end
+            got = 0
+        else
+            vh = vh - 1
+            got = byte vh of vs
+        end
+        if want != 0 and got != 0 and got != want
+            fail = "type mismatch: expected " + want + ", found " + got
+            return to failed
+        end
+        put byte got at i in need
+        i = i - 1
+    end
+    if cont == 0
+        return to pushed
+    end
+    if cont == 1
+        return to branching
+    end
+    if cont == 4
+        return to iffing
+    end
+    if cont == 6
+        return to elsing
+    end
+    if cont == 8
+        return to tabling
+    end
+    if cont == 10
+        return to returning
+    end
+    if cont == 11
+        return to calling
+    end
+    if cont == 12
+        return to selecting
+    end
+    if cont == 13
+        return to ended
+    end
+    fail = "internal: no continuation " + cont
+    return to failed
+
+    # ------------------------------ a plain instruction: pops, push, emit
+    mark plain
+    cont = 0
+    return to popneed
+    mark pushed
+    if push != 0
+        if vh >= 65536
+            fail = "the operand stack of a function is deeper than 65536 values"
+            return to failed
+        end
+        put byte push at vh in vs
+        vh = vh + 1
+        if vh > maxh
+            maxh = vh
+        end
+    end
+    if eh == 255
+        return to opcode
+    end
+    # i32.const c; i32.add  and  local.get x; i32.const c; i32.add
+    if eh == {{ADD32}} and last1 >= fuse
+        if byte last1 of code == {{CONST}}
+            if last2 >= fuse and byte last2 of code == {{LGET}}
+                put u32 {{LGETADD}} at last2 in code
+                put u32 (u32 (last1 + 8) of code) at (last2 + 8) in code
+                cp = last1
+                last1 = 0
+                return to opcode
+            end
+            put u32 {{ADDC}} at last1 in code
+            last1 = 0
+            return to opcode
+        end
+    end
+    # local.get x; i32.load or i64.load
+    if (eh == {{L32}} or eh == {{L64}}) and last1 >= fuse
+        if byte last1 of code == {{LGET}}
+            put u32 (u32 (last1 + 4) of code) at (last1 + 8) in code
+            put u32 ea at (last1 + 4) in code
+            put u32 {{LGETL32}} at last1 in code
+            if eh == {{L64}}
+                put u32 {{LGETL64}} at last1 in code
+            end
+            last1 = 0
+            return to opcode
+        end
+    end
+    put u32 eh at cp in code
+    put u32 ea at (cp + 4) in code
+    put u32 eb at (cp + 8) in code
+    put u32 ec at (cp + 12) in code
+    last2 = last1
+    last1 = cp
+    cp = cp + 16
+    return to opcode
+
+    mark constant
+    if vh >= 65536
+        fail = "the operand stack of a function is deeper than 65536 values"
+        return to failed
+    end
+    put byte push at vh in vs
+    vh = vh + 1
+    if vh > maxh
+        maxh = vh
+    end
+    put u32 eh at cp in code
+    put u32 0 at (cp + 4) in code
+    put u64 e64 at (cp + 8) in code
+    last2 = last1
+    last1 = cp
+    cp = cp + 16
+    return to opcode
+
+    # ---------------------------------- an instruction that ends a straight run
+    # eh, ea, eb, ec are set; cont says where to go on.
+    mark control
+    if counting == 1
+        if pend > 0
+            put u32 hp at (nsegs * 8) in segs
+            put u32 nrun at (nsegs * 8 + 4) in segs
+            copy nrun * 2 from runops at 0 to seghist at hp
+            hp = hp + nrun * 2
+            put u32 {{CNT}} at cp in code
+            put u32 nsegs at (cp + 4) in code
+            cp = cp + 16
+            nsegs = nsegs + 1
+            nrun = 0
+        end
+    end
+    put u32 (eh + pend * 256) at cp in code
+    put u32 ea at (cp + 4) in code
+    put u32 eb at (cp + 8) in code
+    put u32 ec at (cp + 12) in code
+    if eh == {{CALL}}
+        put u32 cp at (ncalls * 4) in calls
+        ncalls = ncalls + 1
+    end
+    cp = cp + 16
+    pend = 0
+    fuse = cp
+    last1 = 0
+    last2 = 0
+    if cont == 0
+        return to opcode
+    end
+    if cont == 1
+        return to branched
+    end
+    if cont == 3
+        return to looped
+    end
+    if cont == 5
+        return to iffed
+    end
+    if cont == 7
+        return to elsed
+    end
+    if cont == 9
+        return to tabled
+    end
+    if cont == 14
+        return to joined
+    end
+    if cont == 15
+        return to retired
+    end
+    if cont == 16
+        return to unreachable
+    end
+    fail = "internal: no continuation " + cont
+    return to failed
+
+    # after unreachable, br, br_table and return what follows is dead until
+    # the end of the block
+    mark unreachable
+    top = (ch - 1) * 32
+    put byte 1 at (top + 2) in cs
+    vh = fh
+    fu = 1
+    return to opcode
+
+    # ------------------------------------------------- push a control frame
+    # kd: 1 block, 2 loop, 3 if, 4 else, 5 function; rt its result; x the
+    # loop's start; ifpc the if's conditional jump.
+    mark pushframe
+    if ch >= 1024
+        fail = "blocks nested deeper than 1024"
+        return to failed
+    end
+    top = ch * 32
+    put byte kd at top in cs
+    put byte rt at (top + 1) in cs
+    put byte 0 at (top + 2) in cs
+    put u32 vh at (top + 4) in cs
+    put u32 x at (top + 8) in cs
+    put u32 0 at (top + 12) in cs
+    put u32 ifpc at (top + 16) in cs
+    ch = ch + 1
+    fh = vh
+    fu = 0
+    fuse = cp
+    last1 = 0
+    if kd == 5
+        pend = 0
+        nrun = 0
+    end
+    return to opcode
+
+    mark looped
+    x = cp
+    ifpc = 0
+    return to pushframe
+
+    mark iffing
+    eh = {{IFZ}}
+    ea = 0
+    eb = 0
+    ec = 0
+    cont = 5
+    return to control
+    mark iffed
+    ifpc = cp - 16
+    kd = 3
+    x = 0
+    return to pushframe
+
+    mark elsing
+    top = (ch - 1) * 32
+    if vh != fh
+        fail = "type mismatch: values remain at the end of the then branch"
+        return to failed
+    end
+    eh = {{JMP}}
+    ea = u32 (top + 12) of cs
+    eb = 0
+    ec = 0
+    cont = 7
+    return to control
+    mark elsed
+    top = (ch - 1) * 32
+    put u32 (cp - 16) at (top + 12) in cs
+    put u32 cp at (u32 (top + 16) of cs + 4) in code
+    put byte 4 at top in cs
+    put byte 0 at (top + 2) in cs
+    vh = fh
+    fu = 0
+    return to opcode
+
+    # ---------------------------------------------------- br and br_if
+    # lab: the target frame; the label's values were popped into need
+    mark branching
+    lk = byte (lab * 32) of cs
+    lrt = byte (lab * 32 + 1) of cs
+    arity = 0
+    if lk != 2 and lrt != 0
+        arity = 1
+    end
+    height = (total + u32 (lab * 32 + 4) of cs) * 8
+    unreach = 1
+    if op == 13
+        unreach = 0
+        # br_if keeps the label's values for the way on
+        if arity == 1
+            put byte lrt at vh in vs
+            vh = vh + 1
+        end
+    end
+    # a branch that leaves the stack as the label wants needs no move
+    eb = height
+    ea = 0
+    ec = 0
+    if op == 12
+        eh = {{BR0}}
+        if arity == 1
+            eh = {{BR1}}
+        end
+        if fu == 0 and vh == u32 (lab * 32 + 4) of cs
+            eh = {{JMP}}
+        end
+    else
+        eh = {{BRIF0}}
+        if arity == 1
+            eh = {{BRIF1}}
+        end
+        if fu == 0 and (vh - arity) == u32 (lab * 32 + 4) of cs
+            eh = {{BRIF}}
+        end
+    end
+    fwd = 0
+    if lk == 2
+        ea = u32 (lab * 32 + 8) of cs
+    else
+        ea = u32 (lab * 32 + 12) of cs
+        fwd = 1
+    end
+    cont = 1
+    return to control
+    mark branched
+    if fwd == 1
+        put u32 (cp - 16) at (lab * 32 + 12) in cs
+    end
+    if unreach == 1
+        return to unreachable
+    end
+    return to opcode
+
+    # ---------------------------------------------------------- br_table
+    mark tabling
+    # the default label first decides the arity every target must share
+    y = p
+    i = 0
+    while i <= ntab
+        perform wasm_leb with bin, y, 32, 0 into r
+        y = r[2]
+        if y < 0 or r[1] >= ch
+            fail = "unknown label"
+            return to failed
+        end
+        i = i + 1
+    end
+    lab = ch - 1 - r[1]
+    lk = byte (lab * 32) of cs
+    lrt = byte (lab * 32 + 1) of cs
+    arity = 0
+    if lk != 2 and lrt != 0
+        arity = 1
+    end
+    if arity == 1
+        want = lrt
+        if vh == fh
+            if fu == 0
+                fail = "type mismatch: br_table needs a value"
+                return to failed
+            end
+            got = 0
+        else
+            got = byte (vh - 1) of vs
+        end
+        if got != 0 and got != want
+            fail = "type mismatch in br_table"
+            return to failed
+        end
+    end
+    eh = {{BRTABLE}}
+    ea = ntab
+    eb = 0
+    ec = 0
+    cont = 9
+    return to control
+    mark tabled
+    i = 0
+    while i <= ntab
+        perform wasm_leb with bin, p, 32, 0 into r
+        p = r[2]
+        lab = ch - 1 - r[1]
+        lk = byte (lab * 32) of cs
+        lrt = byte (lab * 32 + 1) of cs
+        x = 0
+        if lk != 2 and lrt != 0
+            x = 1
+        end
+        if x != arity
+            fail = "type mismatch: br_table targets of different arity"
+            return to failed
+        end
+        if arity == 1 and lrt != want and got != 0
+            fail = "type mismatch: br_table targets of different types"
+            return to failed
+        end
+        put u32 0 at cp in code
+        put u32 ((total + u32 (lab * 32 + 4) of cs) * 8) at (cp + 8) in code
+        put u32 arity at (cp + 12) in code
+        if lk == 2
+            put u32 u32 (lab * 32 + 8) of cs at (cp + 4) in code
+        else
+            put u32 u32 (lab * 32 + 12) of cs at (cp + 4) in code
+            put u32 cp at (lab * 32 + 12) in cs
+        end
+        cp = cp + 16
+        i = i + 1
+    end
+    fuse = cp
+    return to unreachable
+
+    # ------------------------------------------------------------ return
+    mark returning
+    eh = {{RET0}}
+    if byte 1 of cs != 0
+        eh = {{RET1}}
+    end
+    ea = 0
+    eb = 0
+    ec = 0
+    cont = 16
+    return to control
+
+    # -------------------------------------------- call and call_indirect
+    mark calling
+    if push != 0
+        put byte push at vh in vs
+        vh = vh + 1
+        if vh > maxh
+            maxh = vh
+        end
+    end
+    cont = 0
+    return to control
+
+    # ------------------------------------------------------------ select
+    mark selecting
+    put byte 0 at 0 in need
+    put byte 0 at 1 in need
+    nneed = 2
+    cont = 13
+    return to popneed
+    mark ended
+    x = byte 0 of need
+    y = byte 1 of need
+    if x != 0 and y != 0 and x != y
+        fail = "type mismatch: select of two different types"
+        return to failed
+    end
+    push = x
+    if x == 0
+        push = y
+    end
+    eh = {{SELECT}}
+    ea = 0
+    eb = 0
+    ec = 0
+    if push == 0
+        # both unknown in dead code: an unknown value stays on the stack
+        put byte 0 at vh in vs
+        vh = vh + 1
+        push = 0
+        return to emitselect
+    end
+    nneed = 0
+    return to plain
+    mark emitselect
+    put u32 eh at cp in code
+    put u32 0 at (cp + 4) in code
+    put u32 0 at (cp + 8) in code
+    put u32 0 at (cp + 12) in code
+    cp = cp + 16
+    last1 = 0
+    return to opcode
+
+    # --------------------------------------------------------------- end
+    mark ending
+    top = (ch - 1) * 32
+    kd = byte top of cs
+    rt = byte (top + 1) of cs
+    if rt != 0
+        want = rt
+        if vh == fh
+            if fu == 0
+                fail = "type mismatch: a block ends without its value"
+                return to failed
+            end
+        else
+            vh = vh - 1
+            if byte vh of vs != rt and byte vh of vs != 0
+                fail = "type mismatch at the end of a block"
+                return to failed
+            end
+        end
+    end
+    if vh != fh
+        fail = "type mismatch: values remain at the end of a block"
+        return to failed
+    end
+    if kd == 3 and rt != 0
+        fail = "an if that gives a value needs an else"
+        return to failed
+    end
+    if kd == 2
+        return to joined
+    end
+    # a join: what ran since the last control instruction is charged here
+    if pend > 0
+        eh = {{SEG}}
+        ea = 0
+        eb = 0
+        ec = 0
+        cont = 14
+        return to control
+    end
+    mark joined
+    top = (ch - 1) * 32
+    head = u32 (top + 12) of cs
+    while head != 0
+        nxt = u32 (head + 4) of code
+        put u32 cp at (head + 4) in code
+        head = nxt
+    end
+    if kd == 3
+        put u32 cp at (u32 (top + 16) of cs + 4) in code
+    end
+    fuse = cp
+    last1 = 0
+    ch = ch - 1
+    if ch == 0
+        eh = {{RET0}}
+        if rt != 0
+            eh = {{RET1}}
+        end
+        ea = 0
+        eb = 0
+        ec = 0
+        cont = 15
+        return to control
+    end
+    top = (ch - 1) * 32
+    fh = u32 (top + 4) of cs
+    fu = byte (top + 2) of cs
+    vh = vh
+    if rt != 0
+        put byte rt at vh in vs
+        vh = vh + 1
+        if vh > maxh
+            maxh = vh
+        end
+    end
+    return to opcode
+    mark retired
+    return to opcode
+
+    mark failed
+    give back {"error": "function " + f + ": " + fail}
+end

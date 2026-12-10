@@ -1,0 +1,745 @@
+# lib/wasm.amae: a WebAssembly 1.0 interpreter written in Amae.
+#
+# The relations kernel of the operating system runs its protocol modules with
+# this interpreter (docs/design/kernel.md 6.8). It accepts WebAssembly 1.0 with
+# bulk memory and mutable globals and nothing else, the same contract wasm3 and
+# WAMR keep in the other two kernels (freestanding.md 6.3a), so a module moves
+# between the three engines through a snapshot of its memory.
+#
+#   perform wasm_load with module, counting into m      validate and predecode
+#   perform wasm_instance with m, pages into inst          memory, globals, table, segments
+#   perform wasm_invoke with m, inst, f, args into inst    a call of function f
+#   perform wasm_run with m, inst, fuel into inst          run until done, a trap,
+#                                                           an import or no fuel
+#
+# The loader validates every section, type, instruction and limit per the MVP
+# specification and refuses every later feature at load, never by a trap. Code
+# is predecoded into a bytes buffer of 16-byte instructions with resolved
+# branch targets; the value stack, the call frames and the linear memory are
+# bytes buffers with fixed limits (1,024 frames, 256 KiB of stack slots, the
+# memory limit of the start event). Integer instructions use machine words,
+# f64 arithmetic uses Amae decimals, which are IEEE doubles, and f32 arithmetic
+# and the few f64 operations a decimal cannot do (round half to even, min and
+# max with signed zeros, truncation with a range check) come from the kernel
+# layer's kl_fp_* functions (kernel.md 6.2).
+#
+# Execution is metered by fuel: one unit per instruction, charged at the end of
+# every straight run of instructions, and the size of memory.copy, memory.fill
+# and memory.init and the pages of memory.grow. When fuel runs out the
+# interpreter returns with its stacks in bytes and resumes where it stopped.
+#
+# The host side of the operating system's contract (shared/spec.md 6 and 7),
+# the events, the module's debt and the snapshot layout, comes at the end.
+
+written by "tym83"
+
+use c function kl_fp_f32_round whole gives whole
+use c function kl_fp_f32_add whole, whole gives whole
+use c function kl_fp_f32_sub whole, whole gives whole
+use c function kl_fp_f32_mul whole, whole gives whole
+use c function kl_fp_f32_div whole, whole gives whole
+use c function kl_fp_f32_sqrt whole gives whole
+use c function kl_fp_nearest whole gives whole
+use c function kl_fp_min whole, whole gives whole
+use c function kl_fp_max whole, whole gives whole
+use c function kl_fp_trunc_i32 whole, bytes gives whole
+use c function kl_fp_trunc_u32 whole, bytes gives whole
+use c function kl_fp_trunc_i64 whole, bytes gives whole
+use c function kl_fp_trunc_u64 whole, bytes gives whole
+
+# ------------------------------------------------------------ reading LEB128
+
+# An unsigned (sgn = 0) or signed (sgn = 1) LEB128 number of at most `width` bits at
+# offset `at` of `bin`: [value, the offset after it], or [0, -1] when the
+# encoding is longer than the width allows, its unused bits are not clean, or
+# it runs past the end. A signed value comes back as the whole number it
+# means; an unsigned one of 32 bits as 0 to 2^32 - 1.
+ritual wasm_leb bin, origin, bits, sign
+    durable width = bits
+    durable sgn = sign
+    durable value = 0
+    durable shift = 0
+    durable p = origin
+    durable n = length of bin
+    durable most = (width + 6) / 7
+    durable count = 0
+    durable b = 128
+    while b >= 128
+        if p >= n or count >= most
+            give back [0, -1]
+        end
+        b = byte p of bin
+        p = p + 1
+        count = count + 1
+        value = value bor ((b band 127) shl shift)
+        if count == most
+            durable rest = width - shift
+            if sgn == 0 and rest < 7 and ((b band 127) shr rest) != 0
+                give back [0, -1]
+            end
+            if sgn == 1 and rest < 7
+                durable top = (b band 127) shr (rest - 1)
+                if top != 0 and top != (127 shr (rest - 1))
+                    give back [0, -1]
+                end
+            end
+            if b >= 128
+                give back [0, -1]
+            end
+        end
+        shift = shift + 7
+    end
+    if sgn == 1 and (b band 64) != 0 and shift < 64
+        value = value bor ((0 -% 1) shl shift)
+    end
+    give back [value, p]
+end
+
+# ------------------------------------------------------- the operator table
+
+# One row per plain instruction: opcode, kind (1 unary, 2 binary, 3 load,
+# 4 store), operand type, result type, handler, alignment (log2 of the
+# natural width). Types: 127 i32, 126 i64, 125 f32, 124 f64. Handler 255
+# means the instruction does nothing at run time and is not emitted.
+ritual wasm_optable
+    let rows = [40, 3, 127, 127, {{L32}}, 2, 41, 3, 127, 126, {{L64}}, 3, 42, 3, 127, 125, {{L32}}, 2, 43, 3, 127, 124, {{L64}}, 3, 44, 3, 127, 127, {{L8S32}}, 0, 45, 3, 127, 127, {{L8U}}, 0, 46, 3, 127, 127, {{L16S32}}, 1, 47, 3, 127, 127, {{L16U}}, 1, 48, 3, 127, 126, {{L8S64}}, 0, 49, 3, 127, 126, {{L8U}}, 0, 50, 3, 127, 126, {{L16S64}}, 1, 51, 3, 127, 126, {{L16U}}, 1, 52, 3, 127, 126, {{L32S64}}, 2, 53, 3, 127, 126, {{L32}}, 2]
+    rows = rows + [54, 4, 127, 0, {{S32}}, 2, 55, 4, 126, 0, {{S64}}, 3, 56, 4, 125, 0, {{S32}}, 2, 57, 4, 124, 0, {{S64}}, 3, 58, 4, 127, 0, {{S8}}, 0, 59, 4, 127, 0, {{S16}}, 1, 60, 4, 126, 0, {{S8}}, 0, 61, 4, 126, 0, {{S16}}, 1, 62, 4, 126, 0, {{S32}}, 2]
+    rows = rows + [69, 1, 127, 127, {{EQZ32}}, 0, 70, 2, 127, 127, {{EQ32}}, 0, 71, 2, 127, 127, {{NE32}}, 0, 72, 2, 127, 127, {{LTS32}}, 0, 73, 2, 127, 127, {{LTU32}}, 0, 74, 2, 127, 127, {{GTS32}}, 0, 75, 2, 127, 127, {{GTU32}}, 0, 76, 2, 127, 127, {{LES32}}, 0, 77, 2, 127, 127, {{LEU32}}, 0, 78, 2, 127, 127, {{GES32}}, 0, 79, 2, 127, 127, {{GEU32}}, 0]
+    rows = rows + [80, 1, 126, 127, {{EQZ64}}, 0, 81, 2, 126, 127, {{EQ64}}, 0, 82, 2, 126, 127, {{NE64}}, 0, 83, 2, 126, 127, {{LTS64}}, 0, 84, 2, 126, 127, {{LTU64}}, 0, 85, 2, 126, 127, {{GTS64}}, 0, 86, 2, 126, 127, {{GTU64}}, 0, 87, 2, 126, 127, {{LES64}}, 0, 88, 2, 126, 127, {{LEU64}}, 0, 89, 2, 126, 127, {{GES64}}, 0, 90, 2, 126, 127, {{GEU64}}, 0]
+    rows = rows + [91, 2, 125, 127, {{EQF32}}, 0, 92, 2, 125, 127, {{NEF32}}, 0, 93, 2, 125, 127, {{LTF32}}, 0, 94, 2, 125, 127, {{GTF32}}, 0, 95, 2, 125, 127, {{LEF32}}, 0, 96, 2, 125, 127, {{GEF32}}, 0]
+    rows = rows + [97, 2, 124, 127, {{EQF64}}, 0, 98, 2, 124, 127, {{NEF64}}, 0, 99, 2, 124, 127, {{LTF64}}, 0, 100, 2, 124, 127, {{GTF64}}, 0, 101, 2, 124, 127, {{LEF64}}, 0, 102, 2, 124, 127, {{GEF64}}, 0]
+    rows = rows + [103, 1, 127, 127, {{CLZ32}}, 0, 104, 1, 127, 127, {{CTZ32}}, 0, 105, 1, 127, 127, {{POPCNT32}}, 0, 106, 2, 127, 127, {{ADD32}}, 0, 107, 2, 127, 127, {{SUB32}}, 0, 108, 2, 127, 127, {{MUL32}}, 0, 109, 2, 127, 127, {{DIVS32}}, 0, 110, 2, 127, 127, {{DIVU32}}, 0, 111, 2, 127, 127, {{REMS32}}, 0, 112, 2, 127, 127, {{REMU32}}, 0, 113, 2, 127, 127, {{AND32}}, 0, 114, 2, 127, 127, {{OR32}}, 0, 115, 2, 127, 127, {{XOR32}}, 0, 116, 2, 127, 127, {{SHL32}}, 0, 117, 2, 127, 127, {{SHRS32}}, 0, 118, 2, 127, 127, {{SHRU32}}, 0, 119, 2, 127, 127, {{ROTL32}}, 0, 120, 2, 127, 127, {{ROTR32}}, 0]
+    rows = rows + [121, 1, 126, 126, {{CLZ64}}, 0, 122, 1, 126, 126, {{CTZ64}}, 0, 123, 1, 126, 126, {{POPCNT64}}, 0, 124, 2, 126, 126, {{ADD64}}, 0, 125, 2, 126, 126, {{SUB64}}, 0, 126, 2, 126, 126, {{MUL64}}, 0, 127, 2, 126, 126, {{DIVS64}}, 0, 128, 2, 126, 126, {{DIVU64}}, 0, 129, 2, 126, 126, {{REMS64}}, 0, 130, 2, 126, 126, {{REMU64}}, 0, 131, 2, 126, 126, {{AND64}}, 0, 132, 2, 126, 126, {{OR64}}, 0, 133, 2, 126, 126, {{XOR64}}, 0, 134, 2, 126, 126, {{SHL64}}, 0, 135, 2, 126, 126, {{SHRS64}}, 0, 136, 2, 126, 126, {{SHRU64}}, 0, 137, 2, 126, 126, {{ROTL64}}, 0, 138, 2, 126, 126, {{ROTR64}}, 0]
+    rows = rows + [139, 1, 125, 125, {{ABSF32}}, 0, 140, 1, 125, 125, {{NEGF32}}, 0, 141, 1, 125, 125, {{CEILF32}}, 0, 142, 1, 125, 125, {{FLOORF32}}, 0, 143, 1, 125, 125, {{TRUNCF32}}, 0, 144, 1, 125, 125, {{NEARESTF32}}, 0, 145, 1, 125, 125, {{SQRTF32}}, 0, 146, 2, 125, 125, {{ADDF32}}, 0, 147, 2, 125, 125, {{SUBF32}}, 0, 148, 2, 125, 125, {{MULF32}}, 0, 149, 2, 125, 125, {{DIVF32}}, 0, 150, 2, 125, 125, {{MINF32}}, 0, 151, 2, 125, 125, {{MAXF32}}, 0, 152, 2, 125, 125, {{COPYSIGNF32}}, 0]
+    rows = rows + [153, 1, 124, 124, {{ABSF64}}, 0, 154, 1, 124, 124, {{NEGF64}}, 0, 155, 1, 124, 124, {{CEILF64}}, 0, 156, 1, 124, 124, {{FLOORF64}}, 0, 157, 1, 124, 124, {{TRUNCF64}}, 0, 158, 1, 124, 124, {{NEARESTF64}}, 0, 159, 1, 124, 124, {{SQRTF64}}, 0, 160, 2, 124, 124, {{ADDF64}}, 0, 161, 2, 124, 124, {{SUBF64}}, 0, 162, 2, 124, 124, {{MULF64}}, 0, 163, 2, 124, 124, {{DIVF64}}, 0, 164, 2, 124, 124, {{MINF64}}, 0, 165, 2, 124, 124, {{MAXF64}}, 0, 166, 2, 124, 124, {{COPYSIGNF64}}, 0]
+    rows = rows + [167, 1, 126, 127, {{WRAP}}, 0, 168, 1, 125, 127, {{I32TRUNCF32S}}, 0, 169, 1, 125, 127, {{I32TRUNCF32U}}, 0, 170, 1, 124, 127, {{I32TRUNCF64S}}, 0, 171, 1, 124, 127, {{I32TRUNCF64U}}, 0, 172, 1, 127, 126, {{EXTS}}, 0, 173, 1, 127, 126, 255, 0, 174, 1, 125, 126, {{I64TRUNCF32S}}, 0, 175, 1, 125, 126, {{I64TRUNCF32U}}, 0, 176, 1, 124, 126, {{I64TRUNCF64S}}, 0, 177, 1, 124, 126, {{I64TRUNCF64U}}, 0]
+    rows = rows + [178, 1, 127, 125, {{F32CONVI32S}}, 0, 179, 1, 127, 125, {{F32CONVI32U}}, 0, 180, 1, 126, 125, {{F32CONVI64S}}, 0, 181, 1, 126, 125, {{F32CONVI64U}}, 0, 182, 1, 124, 125, {{DEMOTE}}, 0, 183, 1, 127, 124, {{F64CONVI32S}}, 0, 184, 1, 127, 124, {{F64CONVI32U}}, 0, 185, 1, 126, 124, {{F64CONVI64S}}, 0, 186, 1, 126, 124, {{F64CONVI64U}}, 0, 187, 1, 125, 124, {{PROMOTE}}, 0, 188, 1, 125, 127, 255, 0, 189, 1, 124, 126, 255, 0, 190, 1, 127, 125, 255, 0, 191, 1, 126, 124, 255, 0]
+    let table = bytes 2056
+    let i = 1
+    while i <= length of rows
+        let row = rows[i] * 8
+        put byte rows[i + 1] at row in table
+        put byte rows[i + 2] at (row + 1) in table
+        put byte rows[i + 3] at (row + 2) in table
+        put byte rows[i + 4] at (row + 3) in table
+        put byte rows[i + 5] at (row + 4) in table
+        i = i + 6
+        recall rows table
+    end
+    give back table
+end
+
+# ------------------------------------------------------------------ loading
+
+# Validates and predecodes a module. `bin` is its bytes (a region costs
+# nothing to pass around); with `counting` set, every straight run of
+# instructions also counts how often it ran, for the opcode coverage of
+# wasm-differential. Gives back a map; its "error" is "" for a valid module
+# and says what is wrong otherwise.
+ritual wasm_load bin, counts
+    durable counting = counts
+    durable n = length of bin
+    durable p = 8
+    durable fail = ""
+    durable last = 0
+    durable ot = bytes 8
+    perform wasm_optable into ot
+    if n < 8
+        give back {"error": "not a WebAssembly 1.0 binary"}
+    end
+    if u32 0 of bin != 1836278016 or u32 4 of bin != 1
+        give back {"error": "not a WebAssembly 1.0 binary"}
+    end
+    # types
+    durable ntypes = 0
+    durable tinfo = bytes 8
+    durable tparm = bytes 8
+    durable canon = {}
+    durable sigs = []
+    # functions: the imported first, then the defined
+    durable nimports = 0
+    durable imports = []
+    durable ftype = []
+    durable nfuncs = 0
+    durable ndefined = -1
+    # table, memory, globals
+    durable hastable = 0
+    durable tmin = 0
+    durable tmax = -1
+    durable hasmem = 0
+    durable mmin = 0
+    durable mmax = -1
+    durable nglobals = 0
+    durable gtypes = bytes 8
+    durable ginit = bytes 8
+    durable exports = {}
+    durable enames = []
+    durable start = -1
+    durable elems = []
+    durable datacount = -1
+    durable ndata = 0
+    durable dinfo = bytes 8
+    durable dbytes = bytes 8
+    durable code = bytes 8
+    durable cp = 0
+    durable funcs = bytes 8
+    durable segs = bytes 8
+    durable nsegs = 0
+    durable seghist = bytes 8
+    durable sp2 = 0
+    durable codeseen = 0
+    # scratch of the section loop
+    durable id = 0
+    durable size = 0
+    durable sectend = 0
+    durable rank = 0
+    durable count = 0
+    durable k = 0
+    durable j = 0
+    durable r = [0, 0]
+    durable v = 0
+    durable t = 0
+    durable key = ""
+    durable np = 0
+    durable nr = 0
+    durable rt = 0
+    durable pos = 0
+    durable cnt = 0
+    durable flags = 0
+    durable lo = 0
+    durable hi = 0
+    durable name = ""
+    durable nlen = 0
+    durable piece = bytes 8
+    durable kd = 0
+    durable mode = 0
+    durable off = 0
+    durable list = bytes 8
+    durable dtotal = 0
+    durable ctx = []
+    while p < n
+        id = byte p of bin
+        p = p + 1
+        perform wasm_leb with bin, p, 32, 0 into r
+        size = r[1]
+        p = r[2]
+        if p < 0 or p + size > n
+            give back {"error": "malformed module: a section runs past the end"}
+        end
+        sectend = p + size
+        rank = 0
+        if id >= 1 and id <= 9
+            rank = id
+        end
+        if id == 12
+            rank = 10
+        end
+        if id == 10
+            rank = 11
+        end
+        if id == 11
+            rank = 12
+        end
+        if id != 0 and rank == 0
+            give back {"error": "malformed module: unknown section " + id}
+        end
+        if id != 0 and rank <= last
+            give back {"error": "malformed module: section " + id + " out of order or repeated"}
+        end
+        if id != 0
+            last = rank
+        end
+        if id == 0
+            perform wasm_leb with bin, p, 32, 0 into r
+            if r[2] < 0 or r[2] + r[1] > sectend
+                give back {"error": "malformed module: a custom section name runs past its section"}
+            end
+            p = sectend
+        end
+        if id == 1
+            perform wasm_leb with bin, p, 32, 0 into r
+            ntypes = r[1]
+            p = r[2]
+            if p < 0 or ntypes > 100000
+                give back {"error": "malformed type section"}
+            end
+            tinfo = bytes (ntypes * 16 + 8)
+            tparm = bytes (size + 8)
+            pos = 0
+            k = 0
+            while k < ntypes
+                if p >= sectend or byte p of bin != 96
+                    give back {"error": "malformed type section: a type that is not a function"}
+                end
+                perform wasm_leb with bin, p + 1, 32, 0 into r
+                np = r[1]
+                p = r[2]
+                if p < 0 or p + np > sectend
+                    give back {"error": "malformed type section"}
+                end
+                key = ""
+                put u32 pos at (k * 16 + 8) in tinfo
+                j = 0
+                while j < np
+                    t = byte (p + j) of bin
+                    if t < 124 or t > 127
+                        give back {"error": "invalid value type " + t + " (only i32, i64, f32 and f64 are accepted)"}
+                    end
+                    put byte t at (pos + j) in tparm
+                    key = key + t + " "
+                    j = j + 1
+                end
+                pos = pos + np
+                p = p + np
+                perform wasm_leb with bin, p, 32, 0 into r
+                nr = r[1]
+                p = r[2]
+                if p < 0 or nr > 1
+                    give back {"error": "a function type with more than one result needs multi-value, which is not accepted"}
+                end
+                rt = 0
+                if nr == 1
+                    rt = byte p of bin
+                    p = p + 1
+                    if rt < 124 or rt > 127
+                        give back {"error": "invalid value type " + rt + " (only i32, i64, f32 and f64 are accepted)"}
+                    end
+                end
+                key = key + "> " + rt
+                put u32 np at (k * 16) in tinfo
+                put u32 nr at (k * 16 + 4) in tinfo
+                put byte rt at (k * 16 + 12) in tinfo
+                if place of key in canon == 0
+                    canon[key] = length of keys of canon
+                end
+                put u16 canon[key] at (k * 16 + 14) in tinfo
+                put key into sigs
+                k = k + 1
+            end
+        end
+        if id == 2
+            perform wasm_leb with bin, p, 32, 0 into r
+            count = r[1]
+            p = r[2]
+            k = 0
+            while k < count
+                perform wasm_leb with bin, p, 32, 0 into r
+                if r[2] < 0 or r[2] + r[1] > sectend
+                    give back {"error": "malformed import section"}
+                end
+                piece = bytes r[1]
+                copy r[1] from bin at r[2] to piece at 0
+                name = "" + piece
+                p = r[2] + r[1]
+                perform wasm_leb with bin, p, 32, 0 into r
+                if r[2] < 0 or r[2] + r[1] > sectend
+                    give back {"error": "malformed import section"}
+                end
+                piece = bytes r[1]
+                copy r[1] from bin at r[2] to piece at 0
+                p = r[2] + r[1]
+                kd = byte p of bin
+                p = p + 1
+                if kd != 0
+                    give back {"error": "only function imports are supported: import " + piece + " of module " + name + " is a table, a memory or a global"}
+                end
+                perform wasm_leb with bin, p, 32, 0 into r
+                p = r[2]
+                if p < 0 or r[1] >= ntypes
+                    give back {"error": "an import refers to an unknown type"}
+                end
+                put [name, "" + piece, r[1]] into imports
+                put r[1] into ftype
+                k = k + 1
+            end
+            nimports = count
+        end
+        if id == 3
+            perform wasm_leb with bin, p, 32, 0 into r
+            count = r[1]
+            p = r[2]
+            k = 0
+            while k < count
+                perform wasm_leb with bin, p, 32, 0 into r
+                p = r[2]
+                if p < 0 or r[1] >= ntypes
+                    give back {"error": "a function refers to an unknown type"}
+                end
+                put r[1] into ftype
+                k = k + 1
+            end
+            ndefined = count
+        end
+        if id == 4
+            perform wasm_leb with bin, p, 32, 0 into r
+            count = r[1]
+            p = r[2]
+            if count > 1
+                give back {"error": "more than one table needs reference types, which are not accepted"}
+            end
+            if count == 1
+                if byte p of bin != 112
+                    give back {"error": "a table of other than funcref needs reference types, which are not accepted"}
+                end
+                flags = byte (p + 1) of bin
+                if flags > 1
+                    give back {"error": "malformed table limits"}
+                end
+                perform wasm_leb with bin, p + 2, 32, 0 into r
+                tmin = r[1]
+                p = r[2]
+                tmax = -1
+                if flags == 1
+                    perform wasm_leb with bin, p, 32, 0 into r
+                    tmax = r[1]
+                    p = r[2]
+                    if tmax < tmin
+                        give back {"error": "a table's maximum is below its minimum"}
+                    end
+                end
+                if p < 0 or tmin > 10000000
+                    give back {"error": "malformed table section"}
+                end
+                hastable = 1
+            end
+        end
+        if id == 5
+            perform wasm_leb with bin, p, 32, 0 into r
+            count = r[1]
+            p = r[2]
+            if count > 1
+                give back {"error": "more than one memory needs multi-memory, which is not accepted"}
+            end
+            if count == 1
+                flags = byte p of bin
+                if flags == 2 or flags == 3
+                    give back {"error": "shared memory needs threads, which are not accepted"}
+                end
+                if flags > 3
+                    give back {"error": "memory limits with flags " + flags + " need memory64 or another proposal, which is not accepted"}
+                end
+                perform wasm_leb with bin, p + 1, 32, 0 into r
+                mmin = r[1]
+                p = r[2]
+                mmax = -1
+                if flags == 1
+                    perform wasm_leb with bin, p, 32, 0 into r
+                    mmax = r[1]
+                    p = r[2]
+                end
+                if p < 0
+                    give back {"error": "malformed memory section"}
+                end
+                if mmin > 65536 or mmax > 65536
+                    give back {"error": "memory size must be at most 65536 pages (4GiB)"}
+                end
+                if mmax >= 0 and mmax < mmin
+                    give back {"error": "a memory's maximum is below its minimum"}
+                end
+                hasmem = 1
+            end
+        end
+        if id == 6
+            perform wasm_leb with bin, p, 32, 0 into r
+            nglobals = r[1]
+            p = r[2]
+            if p < 0 or nglobals > 100000
+                give back {"error": "malformed global section"}
+            end
+            gtypes = bytes (nglobals * 2 + 8)
+            ginit = bytes (nglobals * 8 + 8)
+            k = 0
+            while k < nglobals
+                t = byte p of bin
+                if t < 124 or t > 127
+                    give back {"error": "invalid global type " + t + " (only i32, i64, f32 and f64 are accepted)"}
+                end
+                if byte (p + 1) of bin > 1
+                    give back {"error": "malformed mutability of a global"}
+                end
+                put byte t at (k * 2) in gtypes
+                put byte byte (p + 1) of bin at (k * 2 + 1) in gtypes
+                perform wasm_const with bin, p + 2, t into r
+                if r[2] < 0
+                    give back {"error": "a global's initializer is not a constant expression of its type: " + r[1]}
+                end
+                put u64 r[1] at (k * 8) in ginit
+                p = r[2]
+                k = k + 1
+            end
+        end
+        if id == 7
+            perform wasm_leb with bin, p, 32, 0 into r
+            count = r[1]
+            p = r[2]
+            k = 0
+            while k < count
+                perform wasm_leb with bin, p, 32, 0 into r
+                if r[2] < 0 or r[2] + r[1] > sectend
+                    give back {"error": "malformed export section"}
+                end
+                piece = bytes r[1]
+                copy r[1] from bin at r[2] to piece at 0
+                name = "" + piece
+                p = r[2] + r[1]
+                kd = byte p of bin
+                perform wasm_leb with bin, p + 1, 32, 0 into r
+                p = r[2]
+                if p < 0 or kd > 3
+                    give back {"error": "malformed export section"}
+                end
+                if place of ("x" + name) in exports > 0
+                    give back {"error": "duplicate export name"}
+                end
+                exports["x" + name] = [kd, r[1]]
+                put name into enames
+                k = k + 1
+            end
+        end
+        if id == 8
+            perform wasm_leb with bin, p, 32, 0 into r
+            start = r[1]
+            p = r[2]
+        end
+        if id == 9
+            perform wasm_leb with bin, p, 32, 0 into r
+            count = r[1]
+            p = r[2]
+            k = 0
+            while k < count
+                perform wasm_leb with bin, p, 32, 0 into r
+                flags = r[1]
+                p = r[2]
+                if flags > 2
+                    give back {"error": "element segments of kind " + flags + " need reference types, which are not accepted"}
+                end
+                if flags == 2
+                    perform wasm_leb with bin, p, 32, 0 into r
+                    p = r[2]
+                    if r[1] != 0
+                        give back {"error": "an element segment for table " + r[1] + ", which does not exist"}
+                    end
+                end
+                mode = 1
+                off = 0
+                if flags != 1
+                    mode = 0
+                    perform wasm_const with bin, p, 127 into r
+                    if r[2] < 0
+                        give back {"error": "an element segment's offset is not a constant i32 expression"}
+                    end
+                    off = r[1]
+                    p = r[2]
+                    if hastable == 0
+                        give back {"error": "an active element segment without a table"}
+                    end
+                end
+                if flags != 0
+                    if byte p of bin != 0
+                        give back {"error": "an element segment of a kind other than funcref"}
+                    end
+                    p = p + 1
+                end
+                perform wasm_leb with bin, p, 32, 0 into r
+                cnt = r[1]
+                p = r[2]
+                if p < 0 or cnt > 10000000
+                    give back {"error": "malformed element section"}
+                end
+                list = bytes (cnt * 4 + 8)
+                j = 0
+                while j < cnt
+                    perform wasm_leb with bin, p, 32, 0 into r
+                    p = r[2]
+                    if p < 0 or r[1] >= length of ftype
+                        give back {"error": "an element segment refers to an unknown function"}
+                    end
+                    put u32 r[1] at (j * 4) in list
+                    j = j + 1
+                end
+                put [mode, off, cnt, list] into elems
+                k = k + 1
+            end
+        end
+        if id == 12
+            perform wasm_leb with bin, p, 32, 0 into r
+            datacount = r[1]
+            p = r[2]
+        end
+        if id == 10
+            perform wasm_leb with bin, p, 32, 0 into r
+            count = r[1]
+            p = r[2]
+            if ndefined < 0
+                ndefined = 0
+            end
+            if count != ndefined
+                give back {"error": "function and code section have inconsistent lengths"}
+            end
+            codeseen = 1
+            ctx = [counting, ot, tinfo, tparm, ftype, nimports, hastable, hasmem]
+            ctx = ctx + [gtypes, nglobals, datacount, length of elems]
+            perform wasm_code with bin, p, sectend, ctx into r
+            if r["error"] != ""
+                give back r
+            end
+            code = r["code"]
+            funcs = r["funcs"]
+            segs = r["segs"]
+            nsegs = r["nsegs"]
+            seghist = r["seghist"]
+            p = sectend
+        end
+        if id == 11
+            perform wasm_leb with bin, p, 32, 0 into r
+            ndata = r[1]
+            p = r[2]
+            if datacount >= 0 and datacount != ndata
+                give back {"error": "data count and data section have inconsistent lengths"}
+            end
+            dinfo = bytes (ndata * 16 + 8)
+            dbytes = bytes (size + 8)
+            dtotal = 0
+            k = 0
+            while k < ndata
+                perform wasm_leb with bin, p, 32, 0 into r
+                flags = r[1]
+                p = r[2]
+                if flags > 2
+                    give back {"error": "malformed data segment"}
+                end
+                if flags == 2
+                    perform wasm_leb with bin, p, 32, 0 into r
+                    p = r[2]
+                    if r[1] != 0
+                        give back {"error": "a data segment for memory " + r[1] + ", which does not exist"}
+                    end
+                end
+                mode = 1
+                off = 0
+                if flags != 1
+                    mode = 0
+                    if hasmem == 0
+                        give back {"error": "an active data segment without a memory"}
+                    end
+                    perform wasm_const with bin, p, 127 into r
+                    if r[2] < 0
+                        give back {"error": "a data segment's offset is not a constant i32 expression"}
+                    end
+                    off = r[1]
+                    p = r[2]
+                end
+                perform wasm_leb with bin, p, 32, 0 into r
+                if r[2] < 0 or r[2] + r[1] > sectend
+                    give back {"error": "malformed data section: a segment runs past the end"}
+                end
+                copy r[1] from bin at r[2] to dbytes at dtotal
+                put u32 dtotal at (k * 16) in dinfo
+                put u32 r[1] at (k * 16 + 4) in dinfo
+                put u32 mode at (k * 16 + 8) in dinfo
+                put u32 off at (k * 16 + 12) in dinfo
+                dtotal = dtotal + r[1]
+                p = r[2] + r[1]
+                k = k + 1
+            end
+        end
+        if p != sectend
+            give back {"error": "malformed module: section " + id + " has " + (sectend - p) + " bytes left over or too few"}
+        end
+        recall bin
+    end
+    if ndefined < 0
+        ndefined = 0
+    end
+    if ndefined > 0 and codeseen == 0
+        give back {"error": "function and code section have inconsistent lengths"}
+    end
+    if datacount >= 0 and datacount != ndata
+        give back {"error": "data count and data section have inconsistent lengths"}
+    end
+    nfuncs = length of ftype
+    if codeseen == 0
+        ctx = [counting, ot, tinfo, tparm, ftype, nimports, hastable, hasmem]
+        ctx = ctx + [gtypes, nglobals, datacount, length of elems]
+        perform wasm_code with bin, 0, 0, ctx into r
+        code = r["code"]
+        funcs = r["funcs"]
+        segs = r["segs"]
+        nsegs = r["nsegs"]
+        seghist = r["seghist"]
+    end
+    if start >= nfuncs
+        give back {"error": "the start function does not exist"}
+    end
+    if start >= 0
+        if u32 (start * 32 + 8) of funcs != 0 or u32 (start * 32 + 12) of funcs != 0
+            give back {"error": "the start function must take and give nothing"}
+        end
+    end
+    k = 1
+    while k <= length of enames
+        r = exports["x" + enames[k]]
+        if r[1] == 0 and r[2] >= nfuncs
+            give back {"error": "an export refers to an unknown function"}
+        end
+        if r[1] == 1 and hastable == 0
+            give back {"error": "an export refers to an unknown table"}
+        end
+        if r[1] == 2 and hasmem == 0
+            give back {"error": "an export refers to an unknown memory"}
+        end
+        if r[1] == 3 and r[2] >= nglobals
+            give back {"error": "an export refers to an unknown global"}
+        end
+        k = k + 1
+    end
+    give back {"error": "", "code": code, "funcs": funcs, "nfuncs": nfuncs, "nimports": nimports, "imports": imports, "types": tinfo, "sigs": sigs, "ntypes": ntypes, "hastable": hastable, "tmin": tmin, "tmax": tmax, "hasmem": hasmem, "mmin": mmin, "mmax": mmax, "nglobals": nglobals, "gtypes": gtypes, "ginit": ginit, "exports": exports, "enames": enames, "start": start, "elems": elems, "ndata": ndata, "dinfo": dinfo, "dbytes": dbytes, "segs": segs, "nsegs": nsegs, "seghist": seghist, "tparm": tparm}
+end
+
+# A constant expression of type `want` at `at`, ended by `end`:
+# [value as a 64-bit pattern, the offset after it] or [reason, -1]. Only the
+# four constants are constant here, since a module imports no global.
+ritual wasm_const bin, origin, wanted
+    durable want = wanted
+    durable op = byte origin of bin
+    durable r = [0, 0]
+    durable v = 0
+    durable p = origin + 1
+    durable t = 0
+    if op == 65
+        perform wasm_leb with bin, p, 32, 1 into r
+        v = low 32 of r[1]
+        p = r[2]
+        t = 127
+    end
+    if op == 66
+        perform wasm_leb with bin, p, 64, 1 into r
+        v = r[1]
+        p = r[2]
+        t = 126
+    end
+    if op == 67
+        v = u32 p of bin
+        p = p + 4
+        t = 125
+    end
+    if op == 68
+        v = u64 p of bin
+        p = p + 8
+        t = 124
+    end
+    if t == 0
+        if op == 35
+            give back ["global.get of a global that is not imported", -1]
+        end
+        give back ["opcode " + op + " in a constant expression (extended constants are not accepted)", -1]
+    end
+    if p < 0 or byte p of bin != 11
+        give back ["a constant expression with more than one instruction (extended constants are not accepted)", -1]
+    end
+    if t != want
+        give back ["type mismatch", -1]
+    end
+    give back [v, p + 1]
+end
+
