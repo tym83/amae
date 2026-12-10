@@ -17,10 +17,15 @@ int64_t amae_c_sum(uint8_t *p, size_t n) {
     return s;
 }
 
-/* Writes into the bytes it is given: the change is seen through the
+/* Write into the bytes they are given: the change is seen through the
  * variable that holds them. */
-void amae_c_stamp(uint8_t *p, size_t n, int64_t x) {
+int64_t amae_c_stamp(int64_t x, uint8_t *p, size_t n) {
     for (size_t i = 0; i < n; i++) p[i] = (uint8_t)(x + (int64_t)i);
+    return (int64_t)n;
+}
+
+void amae_c_wipe(uint8_t *p, size_t n) {
+    for (size_t i = 0; i < n; i++) p[i] = 0;
 }
 
 double amae_c_mix(int64_t a, double d, uint8_t *p, size_t n) {

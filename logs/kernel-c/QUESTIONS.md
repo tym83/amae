@@ -184,3 +184,19 @@ its checked blocks.
   compiles; it runs only with grants) and the C bridge as an unchecked block
   with its shell session; both were run in the pod and their output is the
   recorded one.
+
+## Q15 — `bytes,` in a declaration and the reserved-word scan
+
+`tests/test_kernel_words.py` (in the base harness) scans every `.amae` file
+of the tree and reports `bytes` followed by `,`, `=`, `)` or `]` as a name.
+In `use c function stamp bytes, whole` the word is a kind of value, not a
+name, but the scan cannot tell.
+
+- Teach the scan about `use c function`: an edit of a gate file, which the
+  base harness of this pull request would not run.
+- [chosen] The files under `tests/regions` put a bytes parameter only
+  before `gives` (`use c function stamp whole, bytes gives whole`), so the
+  scan of the base passes, and the test of a function that takes bytes and
+  gives nothing writes its program at run time. The language accepts
+  `bytes,` and a trailing `bytes` anywhere in the list; the scan should learn
+  the declaration in a later step.

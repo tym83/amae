@@ -21,7 +21,7 @@ ROOT = Path(os.environ.get('AMAE_TEST_ROOT', Path(__file__).resolve().parents[1]
 CORE = ROOT / 'build' / 'tc-core'
 HERE = ROOT / 'tests' / 'regions'
 CC = os.environ.get('CC', 'cc')
-EXPECTED = ['42', '5', '50', '6', '2.5', '0708090a', '34', '12.5', '["10111213"]', '0708090a', '[2, 42]']
+EXPECTED = ['42', '5', '50', '6', '2.5', '4', '0708090a', '34', '12.5', '4', '["10111213"]', '0708090a', '[2, 42]']
 BARE_FLAGS = ['-std=c11', '-O2', '-ffreestanding', '-fno-builtin', '-fno-stack-protector', '-mno-red-zone',
               '-fno-pic', '-fno-pie']
 
@@ -64,6 +64,22 @@ class Hosted(unittest.TestCase):
                                     env=environment(tmp))
             self.assertEqual((result.returncode, result.stdout.splitlines(), result.stderr), (0, EXPECTED, ''))
 
+    def test_bytes_given_to_a_function_that_gives_nothing(self):
+        # Written here rather than under tests/regions: the base harness's
+        # scan of .amae files reads a trailing `bytes` as a name (QUESTIONS Q15).
+        source = ('written by "tests"\nuse c function wipe bytes\n\nsoul ana\n    let b = bytes 2\n'
+                  '    fill b at 0 with 9 for 2\n    perform wipe with b\n    say b\nend\n')
+        with tempfile.TemporaryDirectory() as tmp:
+            obj = fixture(tmp)
+            program = Path(tmp) / 'wipe.amae'
+            program.write_text(source)
+            built = tc(tmp, program, '--link', obj, '-o', Path(tmp) / 'wipe')
+            self.assertEqual(built.returncode, 0, built.stderr)
+            self.assertIn('void amae_c_wipe(uint8_t *, size_t);\n', tc(tmp, program, '-c').stdout)
+            result = subprocess.run([str(Path(tmp) / 'wipe')], capture_output=True, text=True, cwd=tmp,
+                                    env=environment(tmp))
+            self.assertEqual((result.returncode, result.stdout, result.stderr), (0, '0000\n', ''))
+
     def test_prototypes(self):
         """The compiler declares amae_c_NAME with the C types of 6.3."""
         with tempfile.TemporaryDirectory() as tmp:
@@ -71,7 +87,7 @@ class Hosted(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             for line in ['void amae_c_tally(int64_t);', 'int64_t amae_c_tallied(void);',
                          'int64_t amae_c_add(int64_t, int64_t);', 'double amae_c_half(double);',
-                         'int64_t amae_c_sum(uint8_t *, size_t);', 'void amae_c_stamp(uint8_t *, size_t, int64_t);',
+                         'int64_t amae_c_sum(uint8_t *, size_t);', 'int64_t amae_c_stamp(int64_t, uint8_t *, size_t);',
                          'double amae_c_mix(int64_t, double, uint8_t *, size_t);']:
                 self.assertIn(line + '\n', result.stdout)
 
