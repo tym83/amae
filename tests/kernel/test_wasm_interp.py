@@ -45,7 +45,7 @@ JOBS = int(os.environ.get('AMAE_WASM_JOBS', 2))
 # Programs whose alternating runs cross engines many times: letters, timers,
 # continue events, memory growth and plain output.
 MOVES = ('classics-producer-consumer', 'classics-sleep-sort', 'classics-ping-pong', 'classics-factorial', 'bytes',
-         'examples-hello')
+         'classics-philosophers')
 SNAPSHOT = struct.Struct('<QQQIIIIIIIIQQ')
 
 failures = []

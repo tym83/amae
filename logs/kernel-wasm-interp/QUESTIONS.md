@@ -150,7 +150,9 @@ both directions; it names no programs.
 - [chosen] Six golden programs that cross engines many times between
   calls: `classics-producer-consumer` (letters between souls),
   `classics-sleep-sort` (timers), `classics-ping-pong`, `classics-factorial`,
-  `bytes` (memory growth) and `examples-hello`. Each runs four ways (Amae
+  `bytes` (memory growth) and `classics-philosophers` (five souls sharing
+  forks). `examples-hello` was dropped: it ends in its first call, so no
+  snapshot ever crosses an engine. Each runs four ways (Amae
   first or second, with wasm3 and with WAMR), a snapshot after every call
   and the engines taking turns, and must give the recording. The OS set's
   own snapshot case moves Amae to wasm3 and to WAMR and back as well.
