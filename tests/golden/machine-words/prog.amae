@@ -1,0 +1,68 @@
+written by "tests"
+
+# Machine words: whole numbers as 64-bit patterns, without overflow checks.
+
+soul counter
+    let top = 9223372036854775807
+    say top +% 1
+    say -1 -% top
+    say 4294967296 *% 4294967296
+    say 3037000500 *% 3037000500
+    say top *% 3
+    say 12 band 10
+    say 12 bor 10
+    say 12 bxor 10
+    say bnot 0
+    say bnot -1
+    say 1 shl 63
+    say 1 shl 64
+    say 1 shl 65
+    say -16 shr 60
+    say -16 sar 2
+    say 16 sar 66
+    say 1 rotl 64
+    say 1 rotr 1
+    say -2 rotl 1
+    say 81985529216486895 rotr 8
+    say -7 udiv 2
+    say -7 urem 10
+    say 7 udiv 2
+    say -1 ult 1
+    say 1 ult -1
+    say 5 ule 5
+    say -1 ule -2
+    say low 8 of -1
+    say low 16 of 70000
+    say low 32 of -1
+    say signed 8 of 200
+    say signed 16 of 65535
+    say signed 32 of 2147483648
+    say signed 32 of 2147483647
+    say clz of 0
+    say clz of 1
+    say clz of -1
+    say ctz of 0
+    say ctz of 8
+    say ctz of (top +% 1)
+    say popcount of -1
+    say popcount of 0
+    say popcount of 255
+    say bits of 1.5
+    say bits of -0.0
+    say bits of 0.1
+    say decimal of bits 4609434218613702656
+    say decimal of bits bits of 2.718281828459045
+    say decimal of bits (1 shl 63)
+    say 0 -% bits of -2.5
+    # precedence: shifts and bits bind like *, wrapping + and - like +
+    say 1 +% 2 shl 3
+    say (1 +% 2) shl 3
+    say 6 band 3 bor 8
+    say 1 + 2 ult 4
+    # the checked operators are unchanged
+    say 7 / 2
+    say top - 1
+    let decimal = 2
+    let bits = 3
+    say decimal + bits
+end

@@ -1,0 +1,33 @@
+written by "tests"
+
+# One soul takes ten thousand steps of its own. It assigns a let and a
+# durable variable at its steps 1, 5000 and 9999, with values without
+# trailing zeros, and reads both at the end, 150 steps later: the let has
+# faded, the durable variable has not. Every turn of a loop below is three
+# steps (the test, the count, the jump back).
+
+soul counter
+    let plain = 123456789
+    durable kept = 123456789
+    durable turn = 0
+    while turn < 1665
+        turn = turn + 1
+    end
+    plain = 987654321
+    kept = 987654321
+    turn = 0
+    while turn < 1664
+        turn = turn + 1
+    end
+    say kept
+    plain = 192837465
+    kept = 192837465
+    turn = 0
+    while turn < 50
+        turn = turn + 1
+    end
+    say plain
+    say kept
+    say plain == 192837465
+    say kept == 192837465
+end

@@ -46,6 +46,19 @@ jobs:
             cp -a subject bootstrap-harness
             echo "HARNESS=$GITHUB_WORKSPACE/bootstrap-harness" >> "$GITHUB_ENV"
           fi
+      - name: Invariant 2 of the operating system on the bare images
+        if: matrix.job == 'bare'
+        # docs/design/kernel.md 6.2: the operating system's checker, at the
+        # commit pinned in tests/limits.json, on the core linked into the bare
+        # test kernel. It runs before the harness prepares the subject, on a
+        # copy. The base's script judges once the base has one; the pull
+        # request that introduces it is covered by the gate-approved label.
+        env:
+          PIN_DOWNGRADE: ${{ contains(github.event.pull_request.labels.*.name, 'pin-downgrade') && '1' || '0' }}
+        run: |
+          script="$GITHUB_WORKSPACE/trusted/tests/kernel/inv2-bare.sh"
+          test -f "$script" || script="$GITHUB_WORKSPACE/subject/tests/kernel/inv2-bare.sh"
+          AMAE_PIN_DOWNGRADE="$PIN_DOWNGRADE" sh "$script" "$GITHUB_WORKSPACE/subject" "$GITHUB_WORKSPACE/trusted"
       - name: Golden recordings are append-only
         if: github.event_name == 'pull_request'
         run: sh "$HARNESS/tests/ci/golden-gate.sh" "$GITHUB_WORKSPACE/subject"

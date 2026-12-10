@@ -538,8 +538,8 @@ ritual trust_bytes st
     give back json of ordered
 end
 
-ritual trust_from_bytes bytes
-    perform trust_bytes with meaning of bytes into checked
+ritual trust_from_bytes text
+    perform trust_bytes with meaning of text into checked
     give back meaning of checked
 end
 

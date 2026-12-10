@@ -26,3 +26,10 @@ Makefile @tym83
 /tests/machine/ @tym83
 /bin/amae-machine @tym83
 /runtime/wasm/exports @tym83
+
+# The kernel capabilities and the tests that judge them (docs/design/kernel.md).
+/runtime/kernel/ @tym83
+/lib/kernel/ @tym83
+/lib/wasm.amae @tym83
+/tests/kernel/ @tym83
+/tests/regions/ @tym83

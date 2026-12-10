@@ -1,0 +1,33 @@
+bytes need a length that is a whole number from 0, not -1
+bytes need a length that is a whole number from 0, not four
+bytes of length 3000000000 are more than a world can hold
+byte at offset 4 does not fit in bytes of length 4
+u32 at offset 1 does not fit in bytes of length 4
+byte at offset -1 does not fit in bytes of length 4
+u16 needs an offset that is a whole number, not x
+byte works on bytes, not [1]
+acquire u32 at offset 2 is not aligned to 4 bytes
+u32 works on whole numbers, not 1.5
+byte at offset 4 does not fit in bytes of length 4
+byte writes into bytes, not [1]
+release u64 at offset 4 is not aligned to 8 bytes
+a machine word cannot be divided by nothing (udiv)
+a machine word cannot be divided by nothing (urem)
+band works on whole numbers, not 1.5
+bnot works on whole numbers, not x
+bits of works on decimals, not 1
+decimal of bits works on whole numbers, not x
+low works on whole numbers, not 2.5
+copy needs a count that is a whole number from 0, not -1
+the source of copy at offset 3 does not fit in bytes of length 4
+the target of copy at offset 3 does not fit in bytes of length 4
+the source of copy works on bytes, not [1]
+copy writes into bytes, not [1]
+fill needs a count that is a whole number from 0, not -1
+fill works on whole numbers, not 1.0
+fill at offset 3 does not fit in bytes of length 4
+only words, lists, maps and bytes have a length
+cannot compare or combine 'bytes of length 4' and 'bytes of length 4'
+cannot compare or combine 'bytes of length 4' and '1'
+only lists and maps have items, not bytes of length 4
+all endured

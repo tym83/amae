@@ -321,7 +321,7 @@ ritual lex_one
         give back 0
     end
     let two = part p (p + 1) of note "lxl"
-    if two == "==" or two == "!=" or two == "<=" or two == ">="
+    if two == "==" or two == "!=" or two == "<=" or two == ">=" or two == "+%" or two == "-%" or two == "*%"
         perform token with "op", two
         note "lxp" = p + 2
         give back 0
@@ -721,6 +721,15 @@ ritual e_primary
         perform tmp with "t_part(w, " + a + ", " + b + ", " + text + ")" into t
         give back t
     end
+    if v == "bytes"
+        perform e_unary into n
+        perform tmp with "t_bytes(w, " + n + ")" into t
+        give back t
+    end
+    perform machine_primary with v into t
+    if t != ""
+        give back t
+    end
     perform reserved with v into taken
     if taken
         perform fail with "unexpected '" + v + "'"
@@ -730,12 +739,130 @@ ritual e_primary
     give back t
 end
 
+# Whether token k of the line can begin an operand: a literal, a bracket, a
+# minus, or a name that is not a word joining two parts of a line. The
+# words of bytes and machine words are contextual: `byte`, `low` or `clz`
+# followed by something else is the name of a variable.
+ritual operand_at k
+    if k > note "cn"
+        give back 0
+    end
+    let kd = note ("tk " + note "cj" + " " + k)
+    let v = note ("tv " + note "cj" + " " + k)
+    if kd == "num" or kd == "dec" or kd == "str"
+        give back 1
+    end
+    if kd == "op"
+        give back v == "(" or v == "[" or v == "{" or v == "-"
+    end
+    give back place of v in note "joins" == 0
+end
+
+ritual word_at k
+    if k > note "cn"
+        give back ""
+    end
+    if note ("tk " + note "cj" + " " + k) != "id"
+        give back ""
+    end
+    give back note ("tv " + note "cj" + " " + k)
+end
+
+# The C name of a width: byte, u16, u32, u64, s16 or s32.
+ritual width_code width
+    give back word (place of width in "byte u16 u32 u64 s16 s32") of "W_BYTE W_U16 W_U32 W_U64 W_S16 W_S32"
+end
+
+# `byte i of b` and the other loads, `acquire u32 i of b`, `low 32 of x`,
+# `signed 16 of x`, `clz of x`, `ctz of x`, `popcount of x`, `bits of d` and
+# `decimal of bits w`; "" when v is none of them here.
+ritual machine_primary v
+    let k = note "ck"
+    let loading = 0
+    if v == "acquire"
+        perform word_at with k into width
+        if width == "u32" or width == "u64"
+            perform operand_at with k + 1 into loading
+        end
+        if loading
+            note "ck" = k + 1
+            perform machine_load with width, 1 into t
+            give back t
+        end
+        give back ""
+    end
+    if place of v in "byte u16 u32 u64 s16 s32" > 0
+        perform operand_at with k into loading
+        if loading
+            perform machine_load with v, 0 into t
+            give back t
+        end
+        give back ""
+    end
+    if v == "low" or v == "signed"
+        if k <= note "cn" and note ("tk " + note "cj" + " " + k) == "num"
+            perform take_token into skipped
+            let bits = note ("tv " + note "cj" + " " + k)
+            if bits != "8" and bits != "16" and bits != "32"
+                perform fail with v + " takes 8, 16 or 32 bits, not " + bits
+            end
+            perform expect_word with "of"
+            perform e_unary into x
+            let sign = 0
+            if v == "signed"
+                sign = 1
+            end
+            perform tmp with "t_low(w, " + bits + ", " + sign + ", " + x + ")" into t
+            give back t
+        end
+        give back ""
+    end
+    perform word_at with k into after
+    if place of v in "clz ctz popcount bits" > 0 and after == "of"
+        perform take_token into skipped
+        perform e_unary into x
+        let op = word (place of v in "clz ctz popcount bits") of "MW_CLZ MW_CTZ MW_POPCOUNT MW_BITS"
+        perform tmp with "t_mach1(w, " + op + ", " + x + ")" into t
+        give back t
+    end
+    if v == "decimal" and after == "of"
+        perform word_at with k + 1 into then
+        if then == "bits"
+            perform take_token into skipped
+            perform take_token into skipped
+            perform e_unary into x
+            perform tmp with "t_mach1(w, MW_DECIMAL, " + x + ")" into t
+            give back t
+        end
+    end
+    give back ""
+end
+
+ritual machine_load width, acquire
+    perform e_unary into at
+    perform expect_word with "of"
+    perform e_unary into b
+    perform width_code with width into code
+    perform tmp with "t_load(w, " + code + ", " + acquire + ", " + at + ", " + b + ")" into t
+    give back t
+end
+
 ritual e_unary
     perform is_op with "-" into negative
     if negative
         perform e_unary into x
         perform tmp with "t_neg(w, " + x + ")" into t
         give back t
+    end
+    perform word_at with note "ck" into lead
+    if lead == "bnot"
+        perform operand_at with note "ck" + 1 into inverted
+        if inverted
+            note "ck" = note "ck" + 1
+            perform e_unary into x
+            perform tmp with "t_mach1(w, MW_NOT, " + x + ")" into t
+            give back t
+        end
     end
     perform e_primary into t
     perform is_op with "[" into indexed
@@ -751,29 +878,41 @@ ritual e_unary
     give back t
 end
 
+# The operator that comes next, if it is one of `ops` (operators or the
+# words of machine operations), as its C name from `names`; "" otherwise.
+ritual infix ops, names
+    perform peek_kind into pk
+    if pk != "op" and pk != "id"
+        give back ""
+    end
+    perform peek_value into pv
+    let at = place of pv in ops
+    if at == 0
+        give back ""
+    end
+    note "ck" = note "ck" + 1
+    give back word at of names
+end
+
+# Checked arithmetic is t_bin; operations on machine words are t_mach.
+ritual binary op, a, b
+    if part 1 3 of op == "MW_"
+        perform tmp with "t_mach(w, " + op + ", " + a + ", " + b + ")" into t
+        give back t
+    end
+    perform tmp with "t_bin(w, " + op + ", " + a + ", " + b + ")" into t
+    give back t
+end
+
 ritual e_mul
     perform e_unary into a
     let going = 1
     while going
-        let op = ""
-        perform is_op with "*" into yes
-        if yes
-            op = "B_MUL"
-        else
-            perform is_op with "/" into yes
-            if yes
-                op = "B_DIV"
-            else
-                perform is_op with "%" into yes
-                if yes
-                    op = "B_MOD"
-                end
-            end
-        end
+        perform infix with "* / % *% band bor bxor shl shr sar rotl rotr udiv urem", "B_MUL B_DIV B_MOD MW_MUL MW_AND MW_OR MW_XOR MW_SHL MW_SHR MW_SAR MW_ROTL MW_ROTR MW_UDIV MW_UREM" into op
         going = op != ""
         if going
             perform e_unary into b
-            perform tmp with "t_bin(w, " + op + ", " + a + ", " + b + ")" into a
+            perform binary with op, a, b into a
         end
     end
     give back a
@@ -783,20 +922,11 @@ ritual e_add
     perform e_mul into a
     let going = 1
     while going
-        let op = ""
-        perform is_op with "+" into yes
-        if yes
-            op = "B_ADD"
-        else
-            perform is_op with "-" into yes
-            if yes
-                op = "B_SUB"
-            end
-        end
+        perform infix with "+ - +% -%", "B_ADD B_SUB MW_ADD MW_SUB" into op
         going = op != ""
         if going
             perform e_mul into b
-            perform tmp with "t_bin(w, " + op + ", " + a + ", " + b + ")" into a
+            perform binary with op, a, b into a
         end
     end
     give back a
@@ -804,18 +934,11 @@ end
 
 ritual e_cmp
     perform e_add into a
-    let ops = "== != <= >= < >"
-    let names = "B_EQ B_NE B_LE B_GE B_LT B_GT"
-    let i = 1
-    while i <= 6
-        perform is_op with word i of ops into yes
-        if yes
-            perform e_add into b
-            perform tmp with "t_bin(w, " + word i of names + ", " + a + ", " + b + ")" into t
-            give back t
-        end
-        i = i + 1
-        recall a ops names
+    perform infix with "== != <= >= < > ult ule", "B_EQ B_NE B_LE B_GE B_LT B_GT MW_ULT MW_ULE" into op
+    if op != ""
+        perform e_add into b
+        perform binary with op, a, b into t
+        give back t
     end
     give back a
 end
@@ -1063,6 +1186,10 @@ ritual statement
     end
     perform reserved with head into isreserved
     if not isreserved
+        perform contextual_statement with head into done
+        if done
+            give back 0
+        end
         perform a_name into name
         perform peek_value into next
         if next == "["
@@ -1103,7 +1230,120 @@ ritual statement
     note "knowing" = 0
 end
 
+# `release`, `copy` and `fill` start a line only when what follows is not
+# `=` or `[`: otherwise the line stores into a variable of that name.
+ritual contextual_statement head
+    if place of head in "copy fill release" == 0
+        give back 0
+    end
+    let k = note "ck" + 1
+    if k <= note "cn"
+        if note ("tk " + note "cj" + " " + k) == "op"
+            let o = note ("tv " + note "cj" + " " + k)
+            if o == "=" or o == "["
+                give back 0
+            end
+        end
+    end
+    perform take_token into skipped
+    if head == "release"
+        perform a_word into width
+        if width != "u32" and width != "u64"
+            perform fail with "release stores a u32 or a u64, not " + width
+        end
+        perform store_at with width, 1
+        give back 1
+    end
+    if head == "copy"
+        perform copy_bytes
+        give back 1
+    end
+    perform fill_bytes
+    give back 1
+end
+
+# `put u32 x at i in b` and `release u32 x at i in b`: the low bits of x,
+# little-endian, at offset i of the bytes in b (or in an item of b).
+ritual store_at width, release
+    perform expr_fn into x
+    perform expect_word with "at"
+    perform expr_fn into at
+    perform expect_word with "in"
+    perform a_name into name
+    perform read_slot with name into slot
+    perform path_code into path
+    let n = note "path n"
+    perform width_code with width into code
+    perform add_ins with "OP_STORE", ", .a=" + x + ", .b=" + at + ", .var=" + slot + ", .var2=-1, .unit=-1", "{ Value x = " + x + "(w, s); Value i = " + at + "(w, s);" + path + " return t_store(w, s, " + code + ", " + release + ", " + slot + ", " + n + ", p, x, i); }"
+    perform line_done
+end
+
+# `copy n from a at i to b at j`
+ritual copy_bytes
+    perform expr_fn into count
+    perform expect_word with "from"
+    perform expr_fn into giver
+    perform expect_word with "at"
+    perform expr_fn into from_at
+    perform expect_word with "to"
+    perform a_name into name
+    perform read_slot with name into slot
+    perform path_code into path
+    let n = note "path n"
+    perform expect_word with "at"
+    perform expr_fn into to_at
+    perform add_ins with "OP_COPY", ", .a=" + giver + ", .b=" + count + ", .var=" + slot + ", .var2=-1, .unit=-1", "{ Value c = " + count + "(w, s); Value a = " + giver + "(w, s); Value i = " + from_at + "(w, s);" + path + " Value j = " + to_at + "(w, s); return t_copy(w, s, " + slot + ", " + n + ", p, c, a, i, j); }"
+    perform line_done
+end
+
+# `fill b at i with x for n`
+ritual fill_bytes
+    perform a_name into name
+    perform read_slot with name into slot
+    perform path_code into path
+    let n = note "path n"
+    perform expect_word with "at"
+    perform expr_fn into at
+    perform expect_word with "with"
+    perform expr_fn into x
+    perform expect_word with "for"
+    perform expr_fn into count
+    perform add_ins with "OP_FILL", ", .a=" + x + ", .b=" + count + ", .var=" + slot + ", .var2=-1, .unit=-1", "{" + path + " Value i = " + at + "(w, s); Value x = " + x + "(w, s); Value c = " + count + "(w, s); return t_fill(w, s, " + slot + ", " + n + ", p, i, x, c); }"
+    perform line_done
+end
+
+# `put byte x at i in b` (and u16, u32, u64); `put u32 into x` still puts
+# the variable u32 into the list x.
+ritual typed_put
+    perform word_at with note "ck" into width
+    if place of width in "byte u16 u32 u64" == 0
+        give back 0
+    end
+    perform operand_at with note "ck" + 1 into storing
+    if not storing
+        give back 0
+    end
+    note "ck" = note "ck" + 1
+    perform store_at with width, 0
+    give back 1
+end
+
 ritual statement_of head, j
+    if head == "durable"
+        perform a_name into name
+        perform is_op with "=" into eq
+        if not eq
+            perform fail with "expected '='"
+        end
+        perform slot_of with name into slot
+        if place of name in note ("dur " + note "u") == 0
+            note ("dur " + note "u") = note ("dur " + note "u") + " " + name
+        end
+        perform expr_fn into e
+        perform add_ins with "OP_LET", ", .a=" + e + ", .var=" + slot + ", .var2=-1, .unit=-1", "return t_let(w, s, " + slot + ", " + e + "(w, s));"
+        perform line_done
+        give back 0
+    end
     if head == "let"
         perform a_name into name
         perform is_op with "=" into eq
@@ -1426,6 +1666,12 @@ end
 
 # What a soul does with lists and maps, the world and its own mistakes.
 ritual statement_of_world head, j
+    if head == "put"
+        perform typed_put into stored
+        if stored
+            give back 0
+        end
+    end
     if head == "put" or head == "remove"
         perform expr_fn into e
         let call = "t_put"
@@ -1693,6 +1939,7 @@ ritual finish_unit
         i = i + 1
     end
     perform out_body with "static const char *const N" + note "u" + "[] = {" + names + "0};"
+    perform durable_slots
     perform out_body with "static const int P" + note "u" + "[] = {" + note "params" + "-1};"
     perform out_body with "static const Ins I" + note "u" + "[] = {"
     i = 1
@@ -1726,7 +1973,31 @@ ritual finish_unit
         perform cquote with note "ufile" into quoted
         origin = "\"" + quoted + "\""
     end
-    note ("unit " + u2) = "    {.decl=" + decl + ", .name=\"" + note "uname" + "\", .nins=" + note "pc" + ", .ins=I" + u2 + ", .nslots=" + note ("sc " + u2) + ", .slots=N" + u2 + ", .nparams=" + note "nparams" + ", .params=P" + u2 + ", .step=S" + u2 + ", .file=" + origin + ", .style=" + note "ustyle" + "},"
+    note ("unit " + u2) = "    {.decl=" + decl + ", .name=\"" + note "uname" + "\", .nins=" + note "pc" + ", .ins=I" + u2 + ", .nslots=" + note ("sc " + u2) + ", .slots=N" + u2 + ", .nparams=" + note "nparams" + ", .params=P" + u2 + ", .step=S" + u2 + ", .file=" + origin + ", .style=" + note "ustyle" + note "durable field" + "},"
+end
+
+# Which variables of the unit never fade: a table of flags, one per slot,
+# only when there is a durable variable at all.
+ritual durable_slots
+    note "durable field" = ""
+    let kept = note ("dur " + note "u")
+    if kept == ""
+        give back 0
+    end
+    let list = note ("sl " + note "u")
+    let flags = ""
+    let i = 1
+    while i <= words of list
+        let flag = "0, "
+        if place of (word i of list) in kept > 0
+            flag = "1, "
+        end
+        flags = flags + flag
+        i = i + 1
+        recall kept list flags
+    end
+    perform out_body with "static const unsigned char DU" + note "u" + "[] = {" + flags + "0};"
+    note "durable field" = ", .durable=DU" + note "u"
 end
 
 ritual declaration
@@ -1812,6 +2083,7 @@ ritual declaration
     note ("as " + u) = ""
     note ("reads " + u) = []
     note ("sc " + u) = 0
+    note ("dur " + u) = ""
     note ("marks " + u) = ""
     note ("merr " + u) = ""
     note ("rn " + u) = 0
@@ -2259,7 +2531,8 @@ end
 soul compiler
     note "platform" = world "AMAE_PLATFORM"
     note "platform errors" = 0
-    note "keywords" = "soul end let say meet tell confide hear into anyone warm cool to promise give heart wound forgive leave wait mark return if else while first time goodbye and or not trust intimacy passion commitment bond with scars scar of runs afraid world recall length part me note word words place in number named kind bring from silence for as ritual perform back cry ask telling listen read write append file seconds endure when hurts learn keys json meaning whole fate now put remove lines send receive letters thank hope hoping resentment toward apologize tenderly take distance jealous ashamed before longing admit consent withdraw together apart guard crossings is anxious avoidant secure eros ludus storge pragma mania agape knowingly deterministic chemistry love phase core lineage hash source written by"
+    note "keywords" = "soul end let say meet tell confide hear into anyone warm cool to promise give heart wound forgive leave wait mark return if else while first time goodbye and or not trust intimacy passion commitment bond with scars scar of runs afraid world recall length part me note word words place in number named kind bring from silence for as ritual perform back cry ask telling listen read write append file seconds endure when hurts learn keys json meaning whole fate now put remove lines send receive letters thank hope hoping resentment toward apologize tenderly take distance jealous ashamed before longing admit consent withdraw together apart guard crossings is anxious avoidant secure eros ludus storge pragma mania agape knowingly deterministic chemistry love phase core lineage hash source written by bytes durable interrupt"
+    note "joins" = "into of to and or with seconds tenderly telling in from for as named at else end by is band bor bxor shl shr sar rotl rotr udiv urem ult ule"
     note "none" = ", .var=-1, .var2=-1, .unit=-1"
     note "hn" = 0
     note "bn" = 0

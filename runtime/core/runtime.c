@@ -133,7 +133,7 @@ static void free_obj(Obj *o) {
 }
 
 static void free_value(Value v) {
-    if (v.tag == T_STR) pf_free((void *)v.s);
+    if (v.tag == T_STR || v.tag == T_BYTES) pf_free((void *)v.s);
     else if (v.tag == T_LIST || v.tag == T_MAP) free_obj(v.o);
 }
 
@@ -150,7 +150,7 @@ static void step_over(void) {
 }
 
 void drop(Value v) {
-    if (v.tag != T_STR && v.tag != T_LIST && v.tag != T_MAP) return;
+    if (v.tag != T_STR && v.tag != T_LIST && v.tag != T_MAP && v.tag != T_BYTES) return;
     if (ndoomed == capdoomed) {
         capdoomed = capdoomed ? capdoomed * 2 : 64;
         doomed = oom(pf_realloc(doomed, capdoomed * sizeof *doomed));
@@ -188,6 +188,12 @@ Value keep(Value v) {
         char *p = oom(pf_alloc((size_t)v.n + 1));
         amae_memcpy(p, v.s, (size_t)v.n);
         p[v.n] = 0;
+        v.s = p;
+        return v;
+    }
+    if (v.tag == T_BYTES) {
+        char *p = oom(pf_alloc(v.n ? (size_t)v.n : 1));
+        if (v.n) amae_memcpy(p, v.s, (size_t)v.n);
         v.s = p;
         return v;
     }
@@ -286,6 +292,16 @@ static void json_text(Text *t, Value v, int quoted) {
     case T_STR:
         if (quoted) json_string(t, v.s, v.n); else text_add(t, v.s, (size_t)v.n);
         break;
+    case T_BYTES:
+        /* bytes are shown as hex, two digits a byte, lowest offset first */
+        if (quoted) text_c(t, "\"");
+        for (int64_t i = 0; i < v.n; i++) {
+            static const char digits[] = "0123456789abcdef";
+            char pair[2] = {digits[(unsigned char)v.s[i] >> 4], digits[(unsigned char)v.s[i] & 15]};
+            text_add(t, pair, 2);
+        }
+        if (quoted) text_c(t, "\"");
+        break;
     case T_LIST:
         text_c(t, "[");
         for (size_t i = 0; i < v.o->n; i++) { if (i) text_c(t, ", "); json_text(t, v.o->v[i], 1); }
@@ -314,6 +330,7 @@ Value show(Value v) {
 }
 
 const char *cs(Value v) {      /* show, terminated, for messages */
+    if (v.tag == T_BYTES) return printf_value("bytes of length %lld", (long long)v.n).s;
     Value t = show(v);
     char *p = scratch((size_t)t.n + 1);
     amae_memcpy(p, t.s, (size_t)t.n);
@@ -330,7 +347,7 @@ int same(Value a, Value b) {
         return as_double(a) == as_double(b);
     }
     if (a.tag != b.tag) return 0;
-    if (a.tag == T_STR) return a.n == b.n && amae_memcmp(a.s, b.s, (size_t)a.n) == 0;
+    if (a.tag == T_STR || a.tag == T_BYTES) return a.n == b.n && amae_memcmp(a.s, b.s, (size_t)a.n) == 0;
     if (a.o->n != b.o->n) return 0;
     for (size_t i = 0; i < a.o->n; i++) {
         if (a.tag == T_MAP && (a.o->klen[i] != b.o->klen[i] ||
@@ -572,6 +589,7 @@ static uint64_t unsigned_of(double d) {
  * loses its last digits, a decimal the last digits after its point first, a
  * word its last letters, a list its last items and a map its last keys. */
 static Value fade(Value v, int64_t periods) {
+    if (v.tag == T_BYTES) return v;     /* bytes never fade (kernel.md 6.6) */
     if (v.tag == T_INT) {
         if (periods >= 19) return t_int(0);
         int64_t lost = 1;
@@ -626,6 +644,9 @@ Value t_var(World *w, Soul *s, int slot) {
     Slot *m = &s->mem[slot];
     if (!m->set) { t_fail(w, "%s does not remember any %s", s->name, unit_of(w, s)->slots[slot]); return NEUTRAL; }
     int64_t periods = (s->step - m->touched) / FADE;
+    /* A durable variable and bytes never fade (kernel.md 6.6). */
+    const unsigned char *durable = unit_of(w, s)->durable;
+    if (m->v.tag == T_BYTES || (durable && durable[slot])) periods = 0;
     if (periods) {
         Value faded = fade(m->v, periods);
         /* Remembering rewrites: what was lost is filled in from the end of what
@@ -658,6 +679,7 @@ int t_truthy(Value v) {
     case T_INT: return v.i != 0;
     case T_DEC: return v.d != 0;
     case T_STR: return v.n != 0;
+    case T_BYTES: return v.n != 0;
     default: return v.o->n != 0;
     }
 }
@@ -712,7 +734,7 @@ Value t_bin(World *w, int op, Value a, Value b) {
         return NEUTRAL;
     }
     if (op >= B_LT) {
-        if (a.tag == T_LIST || a.tag == T_MAP) {
+        if (a.tag == T_LIST || a.tag == T_MAP || a.tag == T_BYTES) {
             t_fail(w, "cannot compare or combine '%s' and '%s'", cs(a), cs(b));
             return NEUTRAL;
         }
@@ -958,7 +980,8 @@ Value t_number(World *w, Value text) {
 Value t_length(World *w, Value text) {
     if (POISONED(w)) return NEUTRAL;
     if (text.tag == T_LIST || text.tag == T_MAP) return t_int((int64_t)text.o->n);
-    if (text.tag != T_STR) { t_fail(w, "only words, lists and maps have a length"); return NEUTRAL; }
+    if (text.tag == T_BYTES) return t_int(text.n);
+    if (text.tag != T_STR) { t_fail(w, "only words, lists, maps and bytes have a length"); return NEUTRAL; }
     return t_int(chars(text));
 }
 
@@ -1277,7 +1300,7 @@ Value t_source(World *w) { if (POISONED(w)) return NEUTRAL; return t_cstr(w->p->
 
 Value t_hash(World *w, Value text) {
     if (POISONED(w)) return NEUTRAL;
-    Value t = show(text);
+    Value t = text.tag == T_BYTES ? text : show(text);   /* bytes are hashed as they are */
     char *out = scratch(65);
     sha256((const unsigned char *)t.s, (size_t)t.n, out);
     (void)w;
@@ -1907,6 +1930,206 @@ int t_remove(World *w, Soul *s, int slot, int n, const Value *path, Value key) {
         amae_memset(&o->index, 0, sizeof o->index);
         for (size_t i = 0; i < o->n; i++) table_put(&o->index, o->keys[i], o->klen[i], (int)i);
     }
+    advance(s);
+    return 1;
+}
+
+/* ------------------------------------------- bytes and machine words */
+
+/* Bytes are a buffer of a fixed length (docs/design/kernel.md 6.1). Loads
+ * and stores are little-endian at offsets counted from 0; an offset outside
+ * the buffer is an error that names the width, the offset and the length.
+ * Machine operations treat a whole number as its 64-bit two's-complement
+ * pattern and never fail on overflow; a pattern above 2^63 - 1 is the
+ * negative whole number with the same bits. */
+
+static const char *const width_names[] = {"", "byte", "u16", "u32", "u64", "s16", "s32"};
+static const int width_sizes[] = {0, 1, 2, 4, 8, 2, 4};
+
+Value t_bytes(World *w, Value n) {
+    if (POISONED(w)) return NEUTRAL;
+    if (n.tag != T_INT || n.i < 0) { t_fail(w, "bytes need a length that is a whole number from 0, not %s", cs(n)); return NEUTRAL; }
+    if (n.i > INT32_MAX) { t_fail(w, "bytes of length %lld are more than a world can hold", (long long)n.i); return NEUTRAL; }
+    Value v = {0};
+    v.tag = T_BYTES;
+    v.n = n.i;
+    char *p = scratch(n.i ? (size_t)n.i : 1);
+    amae_memset(p, 0, (size_t)n.i);
+    v.s = p;
+    return v;
+}
+
+/* Poisons the world, with an error that says where the access was, unless
+ * `size` bytes at `at` lie inside `b`. */
+static void within(World *w, const char *what, Value at, int64_t size, Value b) {
+    if (b.tag != T_BYTES) { t_fail(w, "%s works on bytes, not %s", what, cs(b)); return; }
+    if (at.tag != T_INT) { t_fail(w, "%s needs an offset that is a whole number, not %s", what, cs(at)); return; }
+    if (at.i < 0 || at.i > b.n || size > b.n - at.i) {
+        t_fail(w, "%s at offset %lld does not fit in bytes of length %lld", what, (long long)at.i, (long long)b.n);
+        return;
+    }
+}
+
+static uint64_t le_read(const unsigned char *p, int size) {
+    uint64_t x = 0;
+    for (int k = size - 1; k >= 0; k--) x = x << 8 | p[k];
+    return x;
+}
+
+static void le_write(unsigned char *p, int size, uint64_t x) {
+    for (int k = 0; k < size; k++) { p[k] = (unsigned char)x; x >>= 8; }
+}
+
+Value t_load(World *w, int width, int acquire, Value at, Value b) {
+    if (POISONED(w)) return NEUTRAL;
+    int size = width_sizes[width];
+    const char *what = acquire ? (width == W_U32 ? "acquire u32" : "acquire u64") : width_names[width];
+    within(w, what, at, size, b);
+    if (POISONED(w)) return NEUTRAL;
+    if (acquire && at.i % size) { t_fail(w, "%s at offset %lld is not aligned to %d bytes", what, (long long)at.i, size); return NEUTRAL; }
+    const unsigned char *p = (const unsigned char *)b.s + at.i;
+    uint64_t x;
+    if (acquire && ((uintptr_t)p % (uintptr_t)size) == 0) {
+        if (size == 4) x = __atomic_load_n((const uint32_t *)p, __ATOMIC_ACQUIRE);
+        else x = __atomic_load_n((const uint64_t *)p, __ATOMIC_ACQUIRE);
+    } else {
+        x = le_read(p, size);
+    }
+    if (width == W_S16) return t_int((int16_t)(uint16_t)x);
+    if (width == W_S32) return t_int((int32_t)(uint32_t)x);
+    return t_int((int64_t)x);
+}
+
+/* Poisons the world unless v is a whole number. */
+static void machine_word(World *w, Value v, const char *what) {
+    if (v.tag != T_INT) { t_fail(w, "%s works on whole numbers, not %s", what, cs(v)); return; }
+}
+
+static int popcount64(uint64_t x) {
+    int n = 0;
+    while (x) { x &= x - 1; n++; }
+    return n;
+}
+
+Value t_mach(World *w, int op, Value a, Value b) {
+    if (POISONED(w)) return NEUTRAL;
+    static const char *const names[] = {"+%", "-%", "*%", "band", "bor", "bxor", "shl", "shr", "sar", "rotl", "rotr",
+                                        "udiv", "urem", "ult", "ule"};
+    machine_word(w, a, names[op]);
+    if (POISONED(w)) return NEUTRAL;
+    machine_word(w, b, names[op]);
+    if (POISONED(w)) return NEUTRAL;
+    uint64_t x = (uint64_t)a.i, y = (uint64_t)b.i, r;
+    unsigned n = (unsigned)(y & 63);
+    switch (op) {
+    case MW_ADD: r = x + y; break;
+    case MW_SUB: r = x - y; break;
+    case MW_MUL: r = x * y; break;
+    case MW_AND: r = x & y; break;
+    case MW_OR: r = x | y; break;
+    case MW_XOR: r = x ^ y; break;
+    case MW_SHL: r = x << n; break;
+    case MW_SHR: r = x >> n; break;
+    case MW_SAR: r = (uint64_t)(a.i >> n); break;
+    case MW_ROTL: r = n ? x << n | x >> (64 - n) : x; break;
+    case MW_ROTR: r = n ? x >> n | x << (64 - n) : x; break;
+    case MW_ULT: return t_int(x < y);
+    case MW_ULE: return t_int(x <= y);
+    default:
+        if (y == 0) { t_fail(w, "a machine word cannot be divided by nothing (%s)", names[op]); return NEUTRAL; }
+        r = op == MW_UDIV ? x / y : x % y;
+    }
+    return t_int((int64_t)r);
+}
+
+Value t_mach1(World *w, int op, Value a) {
+    if (POISONED(w)) return NEUTRAL;
+    if (op == MW_BITS) {
+        if (a.tag != T_DEC) { t_fail(w, "bits of works on decimals, not %s", cs(a)); return NEUTRAL; }
+        uint64_t bits;
+        amae_memcpy(&bits, &a.d, sizeof bits);
+        return t_int((int64_t)bits);
+    }
+    static const char *const names[] = {"bnot", "clz of", "ctz of", "popcount of", "", "decimal of bits"};
+    machine_word(w, a, names[op - MW_NOT]);
+    if (POISONED(w)) return NEUTRAL;
+    uint64_t x = (uint64_t)a.i;
+    switch (op) {
+    case MW_NOT: return t_int((int64_t)~x);
+    case MW_CLZ: return t_int(x ? __builtin_clzll(x) : 64);
+    case MW_CTZ: return t_int(x ? __builtin_ctzll(x) : 64);
+    case MW_POPCOUNT: return t_int(popcount64(x));
+    default: {
+        double d;
+        amae_memcpy(&d, &x, sizeof d);
+        return t_dec(d);
+    }
+    }
+}
+
+Value t_low(World *w, int bits, int sign, Value x) {
+    if (POISONED(w)) return NEUTRAL;
+    machine_word(w, x, sign ? "signed" : "low");
+    if (POISONED(w)) return NEUTRAL;
+    uint64_t v = (uint64_t)x.i & (((uint64_t)1 << bits) - 1);
+    if (sign && (v >> (bits - 1)) & 1) v |= ~(uint64_t)0 << bits;
+    return t_int((int64_t)v);
+}
+
+/* The bytes a deed writes into, in the variable (or an item inside it). */
+static Value *bytes_in(World *w, Soul *s, int slot, int n, const Value *path, const char *what) {
+    Value *box = place_in(w, s, slot, n, path);
+    if (POISONED(w)) return NULL;
+    if (box->tag != T_BYTES) { t_fail(w, "%s writes into bytes, not %s", what, cs(*box)); return NULL; }
+    return box;
+}
+
+int t_store(World *w, Soul *s, int width, int release, int slot, int n, const Value *path, Value x, Value at) {
+    if (POISONED(w)) return 0;
+    int size = width_sizes[width];
+    const char *what = release ? (width == W_U32 ? "release u32" : "release u64") : width_names[width];
+    machine_word(w, x, what);
+    if (POISONED(w)) return 0;
+    Value *box = bytes_in(w, s, slot, n, path, what);
+    if (POISONED(w)) return 0;
+    within(w, what, at, size, *box);
+    if (POISONED(w)) return 0;
+    if (release && at.i % size) { t_fail(w, "%s at offset %lld is not aligned to %d bytes", what, (long long)at.i, size); return 0; }
+    unsigned char *p = (unsigned char *)box->s + at.i;
+    if (release && ((uintptr_t)p % (uintptr_t)size) == 0) {
+        if (size == 4) __atomic_store_n((uint32_t *)p, (uint32_t)x.i, __ATOMIC_RELEASE);
+        else __atomic_store_n((uint64_t *)p, (uint64_t)x.i, __ATOMIC_RELEASE);
+    } else {
+        le_write(p, size, (uint64_t)x.i);
+    }
+    advance(s);
+    return 1;
+}
+
+int t_copy(World *w, Soul *s, int slot, int n, const Value *path, Value count, Value from, Value at, Value to) {
+    if (POISONED(w)) return 0;
+    if (count.tag != T_INT || count.i < 0) { t_fail(w, "copy needs a count that is a whole number from 0, not %s", cs(count)); return 0; }
+    within(w, "the source of copy", at, count.i, from);
+    if (POISONED(w)) return 0;
+    Value *box = bytes_in(w, s, slot, n, path, "copy");
+    if (POISONED(w)) return 0;
+    within(w, "the target of copy", to, count.i, *box);
+    if (POISONED(w)) return 0;
+    amae_memmove((char *)box->s + to.i, from.s + at.i, (size_t)count.i);
+    advance(s);
+    return 1;
+}
+
+int t_fill(World *w, Soul *s, int slot, int n, const Value *path, Value at, Value x, Value count) {
+    if (POISONED(w)) return 0;
+    machine_word(w, x, "fill");
+    if (POISONED(w)) return 0;
+    if (count.tag != T_INT || count.i < 0) { t_fail(w, "fill needs a count that is a whole number from 0, not %s", cs(count)); return 0; }
+    Value *box = bytes_in(w, s, slot, n, path, "fill");
+    if (POISONED(w)) return 0;
+    within(w, "fill", at, count.i, *box);
+    if (POISONED(w)) return 0;
+    amae_memset((char *)box->s + at.i, (int)(x.i & 255), (size_t)count.i);
     advance(s);
     return 1;
 }

@@ -8,8 +8,12 @@
 AMAE_INSTANCE_LOCAL int amae_num_range;
 #define NLIMB 192
 /* At most 1200 retained decimal digits plus a sticky remainder. Every
- * binary64 rounding boundary has fewer than 1100 significant decimal digits. */
-typedef struct { uint32_t v[NLIMB]; int n; } Big;
+ * binary64 rounding boundary has fewer than 1100 significant decimal digits.
+ * The count comes first: after the limbs it would sit at offset 0x300, the
+ * offset of the local APIC's interrupt command register, and every store to
+ * it would be a false positive of the operating system's invariant-2 checker
+ * (docs/design/kernel.md 6.2). */
+typedef struct { int n; uint32_t v[NLIMB]; } Big;
 static void trim(Big *a) { while (a->n && !a->v[a->n - 1]) a->n--; }
 static void small(Big *a, uint64_t x) {
     a->n = 0;
