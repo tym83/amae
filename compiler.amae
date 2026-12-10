@@ -112,6 +112,17 @@ ritual needs_host construct
     end
 end
 
+# Regions, ports and C functions reach the machine, which a WebAssembly
+# module reaches only through its seven amae imports (kernel.md 6.3, 6.4).
+ritual needs_machine construct, needs
+    if note "platform" == "wasm"
+        perform where with note "cj" into at
+        cry "amae: " + at + ": " + construct + " needs " + needs + ", and the wasm platform has none;"
+        cry "build it for hosted or bare: a WebAssembly module reaches the machine only through the seven amae imports"
+        note "platform errors" = note "platform errors" + 1
+    end
+end
+
 # Words told face to face need both souls in one world. What a soul names
 # here is checked once every declaration is known, against the souls that
 # live elsewhere.
@@ -348,7 +359,48 @@ ritual lex line, n
         note ("ln " + note "lines") = note "lxn"
         note ("lf " + note "lines") = note "lexfile"
         note ("nt " + note "lines") = note "lxc"
+        perform c_scan with note "lines"
     end
+end
+
+# `use c function NAME T1, T2 gives T`, seen as soon as its line is read, so
+# that every call after the line that learned it knows the function: its
+# kinds of values, one letter each (w, d, b), and what it gives back. The
+# declaration itself is checked when the compiler reaches it.
+ritual c_scan j
+    let n = note ("nt " + j)
+    if n < 4
+        give back 0
+    end
+    if note ("tk " + j + " 1") != "id" or note ("tv " + j + " 1") != "use"
+        give back 0
+    end
+    if note ("tv " + j + " 2") != "c" or note ("tv " + j + " 3") != "function"
+        give back 0
+    end
+    let name = note ("tv " + j + " 4")
+    let kinds = ""
+    let result = ""
+    let k = 5
+    while k <= n
+        let v = note ("tv " + j + " " + k)
+        if v == "gives"
+            if k < n
+                result = note ("tv " + j + " " + (k + 1))
+            end
+            k = n
+        else
+            let at = place of v in "whole decimal bytes"
+            if at > 0
+                kinds = kinds + word at of "w d b"
+            end
+        end
+        k = k + 1
+        recall j n name kinds result
+    end
+    note "c functions" = note "c functions" + " " + name
+    note ("cfk " + name) = kinds
+    note ("cfr " + name) = result
 end
 
 # ------------------------------------------------------------------ reading
@@ -730,6 +782,14 @@ ritual e_primary
     if t != ""
         give back t
     end
+    perform grant_primary with v into t
+    if t != ""
+        give back t
+    end
+    perform c_call with v into t
+    if t != ""
+        give back t
+    end
     perform reserved with v into taken
     if taken
         perform fail with "unexpected '" + v + "'"
@@ -836,6 +896,97 @@ ritual machine_primary v
         end
     end
     give back ""
+end
+
+# `region "NAME"`, `port "NAME"` and `in u8 of p` (also u16 and u32); ""
+# when v is none of them here. `region` and `port` are names unless a name,
+# a string or a bracket follows.
+ritual grant_primary v
+    let k = note "ck"
+    if v == "in"
+        perform word_at with k into width
+        let size = place of width in "u8 u16 _ u32"
+        if size == 0 or width == "_"
+            give back ""
+        end
+        perform take_token into skipped
+        perform needs_machine with "in " + width, "a port range granted to the program"
+        perform expect_word with "of"
+        perform e_unary into port
+        perform tmp with "t_port_in(w, " + size + ", " + port + ")" into t
+        give back t
+    end
+    if v != "region" and v != "port"
+        give back ""
+    end
+    perform naming_at with k into nameable
+    if not nameable
+        give back ""
+    end
+    let needs = "memory granted to the program"
+    if v == "port"
+        needs = "a port range granted to the program"
+    end
+    perform needs_machine with v, needs
+    perform e_unary into name
+    perform tmp with "t_" + v + "(w, " + name + ")" into t
+    give back t
+end
+
+# Whether token k of the line can be a name given to `region` or `port`: a
+# string, a bracket, or a name that is not a word joining two parts of a line.
+ritual naming_at k
+    if k > note "cn"
+        give back 0
+    end
+    let kd = note ("tk " + note "cj" + " " + k)
+    let v = note ("tv " + note "cj" + " " + k)
+    if kd == "str"
+        give back 1
+    end
+    if kd == "op"
+        give back v == "("
+    end
+    if kd != "id"
+        give back 0
+    end
+    give back place of v in note "joins" == 0
+end
+
+# `NAME of a, b` calls a C function that gives something back, `NAME` alone
+# one that takes nothing; "" when v is not a C function.
+ritual c_call v
+    if place of v in note "c functions" == 0
+        give back ""
+    end
+    let kinds = note ("cfk " + v)
+    let result = note ("cfr " + v)
+    if result == ""
+        perform fail with "the C function " + v + " gives nothing back; call it with perform " + v
+    end
+    let count = length of kinds
+    if count == 0
+        perform tmp with "C_" + v + "(w, 0, 0)" into t
+        give back t
+    end
+    perform expect_word with "of"
+    let args = ""
+    let i = 1
+    while i <= count
+        if i > 1
+            perform is_op with "," into more
+            if not more
+                perform fail with "the C function " + v + " takes " + count + " values"
+            end
+            args = args + ", "
+        end
+        perform e_unary into x
+        args = args + x
+        i = i + 1
+        recall v count args
+    end
+    perform tmp with "C_" + v + "(w, " + count + ", (Value[]){" + args + "})" into t
+    give back t
 end
 
 ritual machine_load width, acquire
@@ -1233,6 +1384,10 @@ end
 # `release`, `copy` and `fill` start a line only when what follows is not
 # `=` or `[`: otherwise the line stores into a variable of that name.
 ritual contextual_statement head
+    if head == "out"
+        perform port_out into done
+        give back done
+    end
     if place of head in "copy fill release" == 0
         give back 0
     end
@@ -1259,6 +1414,28 @@ ritual contextual_statement head
         give back 1
     end
     perform fill_bytes
+    give back 1
+end
+
+# `out u8 x to p` (also u16 and u32): the low bits of x to port p. `out` is
+# a name unless u8, u16 or u32 and a value follow it.
+ritual port_out
+    perform word_at with note "ck" + 1 into width
+    let size = place of width in "u8 u16 _ u32"
+    if size == 0 or width == "_"
+        give back 0
+    end
+    perform operand_at with note "ck" + 2 into sending
+    if not sending
+        give back 0
+    end
+    note "ck" = note "ck" + 2
+    perform needs_machine with "out " + width, "a port range granted to the program"
+    perform expr_fn into x
+    perform expect_word with "to"
+    perform expr_fn into port
+    perform add_ins with "OP_OUT", ", .a=" + x + ", .b=" + port + note "none", "{ Value x = " + x + "(w, s); Value p = " + port + "(w, s); return t_port_out(w, s, " + size + ", x, p); }"
+    perform line_done
     give back 1
 end
 
@@ -1488,6 +1665,12 @@ ritual statement_of head, j
         give back 0
     end
     if head == "perform"
+        perform peek_value into callee
+        if place of callee in note "c functions" > 0
+            perform take_token into skipped
+            perform perform_c with callee
+            give back 0
+        end
         perform happen with "unknown"
         perform a_name into name
         let args = ""
@@ -1662,6 +1845,43 @@ ritual ask_machine
     perform slot_of with name into slot
     perform add_ins with "OP_MACHINE", ", .a=" + command + ", .var=" + slot + ", .var2=-1, .unit=-1", "{ Value c = " + command + "(w, s); return t_machine(w, s, " + slot + ", c); }"
     perform line_done
+end
+
+# `perform NAME with a, b`: a C function that gives nothing back. Its
+# values are worked out in order, then checked by the wrapper.
+ritual perform_c name
+    let result = note ("cfr " + name)
+    if result != ""
+        let what = "a whole number"
+        if result == "decimal"
+            what = "a decimal"
+        end
+        perform fail with "the C function " + name + " gives " + what + " back; use it in an expression: " + name + " of ..."
+    end
+    let kinds = note ("cfk " + name)
+    let code = ""
+    let count = 0
+    perform is_word with "with" into given
+    if given
+        let more = 1
+        while more
+            perform expr_fn into e
+            code = code + " a[" + count + "] = " + e + "(w, s);"
+            count = count + 1
+            perform is_op with "," into more
+            recall name kinds code count
+        end
+    end
+    perform line_done
+    if count != length of kinds
+        perform fail with "the C function " + name + " takes " + length of kinds + " values, not " + count
+    end
+    let call = "C_" + name + "(w, 0, 0)"
+    if count > 0
+        call = "C_" + name + "(w, " + count + ", a)"
+        code = " Value a[" + count + "];" + code
+    end
+    perform add_ins with "OP_CALL", note "none", "{" + code + " return t_c_done(w, s, " + call + "); }"
 end
 
 # What a soul does with lists and maps, the world and its own mistakes.
@@ -2050,6 +2270,12 @@ ritual declaration
         perform learn_file with wanted
         give back 0
     end
+    perform is_word with "use" into using
+    if using
+        perform use_c_function
+        note "j" = j + 1
+        give back 0
+    end
     note "ufile" = note ("lf " + j)
     let decl = ""
     perform is_word with "soul" into yes
@@ -2144,6 +2370,10 @@ ritual declaration
         perform fail with "there is already a " + decl + " called " + name
     end
     note "declared" = note "declared" + " " + decl + ":" + name
+    if decl == "ritual" and place of name in note "c functions" > 0
+        perform open_line with j
+        perform fail with "there is already a C function called " + name
+    end
     if decl == "soul"
         note "souls" = note "souls" + 1
     end
@@ -2154,6 +2384,116 @@ ritual declaration
         note ("RT " + name) = u
     end
     perform finish_unit
+end
+
+# `use c function NAME T1, T2 gives T` (kernel.md 6.3): a function of a
+# linked C object, amae_c_NAME. T is whole (int64_t), decimal (double) or
+# bytes (a pointer and a length, valid during the call); it gives back a
+# whole number, a decimal or nothing.
+ritual use_c_function
+    perform expect_word with "c"
+    perform expect_word with "function"
+    perform a_name into name
+    perform c_name_check with name
+    let kinds = ""
+    perform peek_kind into pk
+    perform peek_value into pv
+    if pk == "id" and pv != "gives"
+        let more = 1
+        while more
+            perform a_word into sort
+            let at = place of sort in "whole decimal bytes"
+            if at == 0
+                perform fail with "a C function takes whole, decimal or bytes, not " + sort
+            end
+            kinds = kinds + word at of "w d b"
+            perform is_op with "," into more
+            recall name kinds
+        end
+    end
+    let result = ""
+    perform is_word with "gives" into giving
+    if giving
+        perform a_word into result
+        if result == "bytes"
+            perform fail with "a C function cannot give bytes back; give it bytes to fill instead"
+        end
+        if result != "whole" and result != "decimal"
+            perform fail with "a C function gives whole or decimal, not " + result
+        end
+    end
+    perform line_done
+    if place of ("c:" + name) in note "declared" > 0
+        perform fail with "there is already a C function called " + name
+    end
+    if place of ("ritual:" + name) in note "declared" > 0
+        perform fail with "there is already a ritual called " + name
+    end
+    note "declared" = note "declared" + " c:" + name
+    perform needs_machine with "use c function", "C code linked into the program"
+    perform c_wrapper with name, kinds, result
+end
+
+ritual c_name_check name
+    let i = 1
+    while i <= length of name
+        let c = part i i of name
+        let fine = (c >= "a" and c <= "z") or c == "_" or (i > 1 and c >= "0" and c <= "9")
+        if not fine
+            perform fail with "a C function is named with lowercase letters, digits and _ ([a-z_][a-z0-9_]*), not " + name
+        end
+        i = i + 1
+        recall name
+    end
+end
+
+# The prototype of amae_c_NAME and the wrapper C_NAME that checks the
+# values before the call, said after the runtime's header.
+ritual c_wrapper name, kinds, result
+    let ctype = "void"
+    if result == "whole"
+        ctype = "int64_t"
+    end
+    if result == "decimal"
+        ctype = "double"
+    end
+    let params = ""
+    let call = ""
+    let i = 1
+    while i <= length of kinds
+        if i > 1
+            params = params + ", "
+            call = call + ", "
+        end
+        let sort = part i i of kinds
+        let a = "a[" + (i - 1) + "]"
+        if sort == "w"
+            params = params + "int64_t"
+            call = call + a + ".i"
+        end
+        if sort == "d"
+            params = params + "double"
+            call = call + a + ".d"
+        end
+        if sort == "b"
+            params = params + "uint8_t *, size_t"
+            call = call + "(uint8_t *)" + a + ".s, (size_t)" + a + ".n"
+        end
+        i = i + 1
+        recall name kinds result params call ctype
+    end
+    if params == ""
+        params = "void"
+    end
+    let made = "amae_c_" + name + "(" + call + ")"
+    let ending = "    " + made + "; return t_int(0);"
+    if result == "whole"
+        ending = "    return t_int(" + made + ");"
+    end
+    if result == "decimal"
+        ending = "    return t_dec(" + made + ");"
+    end
+    note "c code" = note "c code" + [ctype + " amae_c_" + name + "(" + params + ");", "static Value C_" + name + "(World *w, int n, const Value *a) {", "    (void)a;", "    if (!t_c_args(w, \"" + name + "\", \"" + kinds + "\", n, a)) return t_int(0);", ending, "}"]
 end
 
 # `soul vera is elsewhere`: a soul of another instance, known here only by its
@@ -2549,6 +2889,8 @@ soul compiler
     note "deterministic" = 0
     note "author" = ""
     note "lexfile" = ""
+    note "c functions" = ""
+    note "c code" = []
 
     note "src" = 0
     hear world into line
@@ -2595,6 +2937,13 @@ soul compiler
     perform out_head with "#include \"amae.h\""
     perform define_uses with "kinds used", "K", "kind"
     perform define_uses with "rituals used", "RT", "ritual"
+    let made = note "c code"
+    note "n" = 1
+    while note "n" <= length of made
+        perform out_head with made[note "n"]
+        note "n" = note "n" + 1
+        recall made
+    end
 
     perform out_body with "static const Unit UNITS[] = {"
     note "n" = 0

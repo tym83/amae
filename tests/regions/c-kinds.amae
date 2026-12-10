@@ -1,0 +1,19 @@
+written by "tests"
+
+use c function add whole, whole gives whole
+use c function sum bytes gives whole
+
+soul ana
+    endure
+        say add of 2, 2.5
+    when it hurts as pain
+        say pain
+    end
+    endure
+        say sum of "text"
+    when it hurts as pain
+        say pain
+    end
+    say add of 1, "one"
+    say "not reached"
+end

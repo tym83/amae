@@ -12,10 +12,15 @@ from runner import boot
 
 
 def main():
-    if len(sys.argv) < 2 or sys.argv[1].startswith('-'):
-        print('amae: usage: run-bare PROG [ARGS...]', file=sys.stderr)
+    argv = sys.argv[1:]
+    links = []
+    while len(argv) >= 2 and argv[0] == '--link':
+        links += ['--link', str(Path(argv[1]).resolve())]
+        argv = argv[2:]
+    if not argv or argv[0].startswith('-'):
+        print('amae: usage: run-bare [--link object.o]... PROG [ARGS...]', file=sys.stderr)
         return 64
-    source = Path(sys.argv[1]).resolve()
+    source = Path(argv[0]).resolve()
     result = subprocess.run(['make', '--no-print-directory', '-s', 'all', 'build/bare/libamae.a', 'runtime/bare/kernel.o'],
                             cwd=ROOT, capture_output=True)
     if result.returncode:
@@ -25,7 +30,7 @@ def main():
         with tempfile.TemporaryDirectory(prefix='amae-run-bare-') as tmp:
             obj, elf, image = (Path(tmp) / name for name in ('prog.o', 'prog.elf', 'prog.mb'))
             commands = [
-                [str(ROOT / 'bin/tc'), str(source), '--platform=bare', '-o', str(obj)],
+                [str(ROOT / 'bin/tc'), str(source), '--platform=bare', *links, '-o', str(obj)],
                 [os.environ.get('CC', 'cc'), '-nostdlib', '-static', '-no-pie',
                  str(ROOT / 'runtime/bare/kernel.o'), str(obj), str(ROOT / 'build/bare/libamae.a'),
                  '-T', str(ROOT / 'runtime/bare/kernel.ld'), '-o', str(elf)],
@@ -36,7 +41,7 @@ def main():
                 if result.returncode:
                     sys.stderr.buffer.write(result.stdout + result.stderr)
                     return result.returncode
-            return boot(image, sys.argv[2:],
+            return boot(image, argv[1:],
                         timeout=float(os.environ.get('AMAE_BARE_TIMEOUT', '30')), stream=True)[2]
     except (RuntimeError, subprocess.TimeoutExpired) as error:
         print(f'amae: {error}', file=sys.stderr)

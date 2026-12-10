@@ -1,0 +1,9 @@
+written by "tests"
+soul ana is elsewhere
+
+soul vera
+    receive from ana into got
+    say got
+    put u32 77 at 0 in got
+    send ana "stored"
+end

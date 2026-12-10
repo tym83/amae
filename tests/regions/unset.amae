@@ -1,0 +1,9 @@
+written by "tests"
+
+soul ana
+    let out = 3
+    let region = 4
+    let port = 5
+    say out + region + port
+    say region "shared"
+end

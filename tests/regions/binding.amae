@@ -1,0 +1,33 @@
+written by "tests"
+
+ritual stamp r, offset, x
+    put u32 x at offset in r
+end
+
+soul ana
+    let r = region "shared"
+    let q = r
+    put u32 305419896 at 8 in q
+    say u32 8 of r
+    perform stamp with r, 12, 7
+    say byte 12 of q
+    let held = [r]
+    put byte 255 at 0 in held[1]
+    say byte 0 of r
+    say r
+    say held
+    say length of r
+    say r == q
+    say r == region "table"
+    let taken = bytes 4
+    copy 4 from r at 8 to taken at 0
+    say taken
+    put byte 0 at 0 in taken
+    say u32 8 of r
+    fill r at 16 with 171 for 4
+    release u32 99 at 20 in r
+    say acquire u32 20 of r
+    copy 2 from taken at 1 to r at 24
+    say u16 24 of r
+    say u32 0 of region "table"
+end

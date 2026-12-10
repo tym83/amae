@@ -26,6 +26,7 @@ and how every feeling is counted.
 - [Letters and grief](#letters-and-grief)
 - [Enduring](#enduring)
 - [Learning](#learning)
+- [Regions, ports and C functions](#regions-ports-and-c-functions)
 - [How a program ends](#how-a-program-ends)
 - [The command line](#the-command-line)
 - [The compiler](#the-compiler)
@@ -117,6 +118,14 @@ what they meant before. `bytes`, `durable` and `interrupt` are reserved;
 `interrupt` is kept for the kernel's interrupts, which a later step of the
 kernel design adds.
 
+The words of [regions, ports and C functions](#regions-ports-and-c-functions)
+are contextual too. `region` and `port` begin the construct only when a
+string, a bracket or a name follows them; `out` begins a statement only when
+`u8`, `u16` or `u32` and a value follow it; `use c function`, and `gives`
+after it, mean something only at the top of a program. `let region = 4` and
+`say out + 1` keep their old meaning. `in u8 of p` begins with the reserved
+word `in`, which no name can be.
+
 ## Values
 
 | Value | Written | Notes |
@@ -127,6 +136,7 @@ kernel design adds.
 | a list | `[1, "two", [3]]` | items counted from 1 |
 | a map | `{"name": "ana", "age": 30}` | keys are words, kept in the order they were first written |
 | bytes | `bytes 16` | a buffer of a fixed number of bytes, all zero at first; `say` shows them as hex ([Bytes](#bytes-and-machine-words)) |
+| a region | `region "status page"` | bytes that view memory granted to the program, never a copy ([Regions](#regions)) |
 
 There are no booleans: a comparison gives `1` or `0`, and a condition is false
 when it is `0`, `0.0`, the empty string, an empty list, an empty map or bytes
@@ -136,7 +146,9 @@ of a map, like the key of a [note](#notes), is turned into a word: `m[1]` and
 
 What a soul keeps is its own. Storing a value in a variable or a note, telling
 it, giving it to a ritual or keeping it as a scar makes a copy all the way
-down, so a list can only be changed through the variable that holds it.
+down, so a list can only be changed through the variable that holds it. A
+region is the one exception: it is a view of memory the program was granted,
+and every copy of it views the same memory.
 
 ## Expressions
 
@@ -350,6 +362,8 @@ is the SHA-256 of the bytes themselves, so `hash of bytes 0` equals
 | `put e into x` | adds `e` to the end of the list in `x` (or `x[i]…`) | no |
 | `remove k from x` | takes item `k` out of a list, or key `k` out of a map | no |
 | `put u32 x at i in b`, `release u32 x at i in b`, `copy …`, `fill …` | write [bytes](#bytes-and-machine-words) | no |
+| `out u8 x to p` (and `u16`, `u32`) | writes the low bits of `x` to the port `p` ([Ports](#ports)) | no |
+| `perform F with a, b` | calls the C function `F`, which gives nothing back ([C functions](#c-functions)) | no |
 | `ask world c into x` | runs the command `c` and waits for what it prints ([The world](#the-world)) | until it ends |
 | `ask world c telling t into x` | the same, with `t` as the command's input | until it ends |
 | `listen to world c` | starts the command `c`; every line it prints comes to `hear world` | no |
@@ -868,6 +882,170 @@ mistake in a learned file names it: `line 7 of kube.amae, s: …`. The
 learned files are part of the program's source, and so of the history of its
 runs.
 
+## Regions, ports and C functions
+
+An operating-system kernel written in Amae has to read memory it did not
+allocate, talk to devices through I/O ports and run the few instructions a
+language should not own. Amae gives it three ways to do so, each checked: a
+region is a window on memory with bounds and rights, a port belongs to a
+range granted to the program, and a C function is declared with the kinds of
+its values and reached only through a check of them. A program reaches no
+other memory and no other port, and it has no pointers.
+
+What a program is granted depends on where it runs. Hosted, the grants come
+from the file `AMAE_REGIONS` names, so the code that will run in a kernel can
+be tested as an ordinary program; in the kernel they come from the partition
+table. The bare test kernel grants nothing, so `region` and `port` fail there
+at run time. A WebAssembly module reaches the machine only through its seven
+imports, and the compiler rejects every construct of this section for wasm:
+
+```
+amae: line 5: region needs memory granted to the program, and the wasm platform has none;
+build it for hosted or bare: a WebAssembly module reaches the machine only through the seven amae imports
+```
+
+### Regions
+
+| Expression | Value |
+|---|---|
+| `region "NAME"` | the memory granted under that name, as bytes; an error when none is |
+
+A region is read and written with the operations of
+[bytes](#bytes-and-machine-words): `u32 8 of r`, `put u32 x at 8 in r`,
+`acquire` and `release`, `copy` and `fill`. It differs from bytes in one way:
+it is a view, so assigning it, giving it to a ritual, putting it in a list or
+sending it as a letter binds the same memory, and a store through any name of
+a region reaches the memory every other name sees. `copy n from r at i to b
+at j` is how bytes leave a region for a buffer of the program's own.
+
+Every access is checked against the grant before it happens, and a refused
+access changes nothing:
+
+- an access outside the region: `u32 at offset 4094 does not fit in region
+  "shared" of length 4096`;
+- a store, `copy` or `fill` into a region granted read-only: `byte at offset 0
+  is a write into region "table", which is granted read-only`;
+- a region that holds a device's registers (MMIO) takes only aligned 32-bit
+  loads and stores, each a single access of the machine; any other width, an
+  unaligned offset, `copy` and `fill` are refused: `u16 at offset 4: region
+  "storage" holds a device's registers and takes only aligned u32 accesses`;
+- a name nothing is granted under: `no region "apic" is granted to this
+  program`. No region ever maps the local APIC.
+
+Each is an error with the line, which `endure` can catch. `say` shows a
+region by its name, `region "shared"`, rather than by its bytes; two regions
+are equal when they are the same region, a region never equals bytes of its
+own, and `hash of r` hashes what `say` shows. `length of r` is its length.
+Like bytes, a region never fades. A letter to a soul that lives elsewhere
+carries a region by its name, and the other instance binds the region of that
+name granted to it, which is the same memory when the two share the grant; a
+letter naming a region the other instance is not granted is dropped.
+
+### Ports
+
+| Expression | Value |
+|---|---|
+| `port "NAME"` | the first port of the range granted under that name, a whole number |
+| `in u8 of p`, `in u16 of p`, `in u32 of p` | the value read from the port `p` |
+
+| Statement | Effect |
+|---|---|
+| `out u8 x to p`, `out u16 x to p`, `out u32 x to p` | writes the low 8, 16 or 32 bits of `x` to the port `p` |
+
+A port is a whole number, so `port "com3" + 5` is the sixth port of the
+range. `in` and `out` reach every port of every granted range and nothing
+else: all the ports an access of its width touches must lie in one range, and
+`out` needs a range granted for writing. A refused access is an error with
+the line: `in u8 at port 1008 is outside every port range granted to this
+program`, `out u8 at port 1544 is a write into port range "pm timer", which
+is granted read-only`. `in u8 of p + 1` is `(in u8 of p) + 1`; write
+`in u8 of (p + 1)` for the next port.
+
+### The grant file
+
+Hosted, `AMAE_REGIONS` names a file with one grant a line. Fields are
+separated by commas, and `#` begins a comment:
+
+```
+# name,       size, rights,  backing file
+status page,  4096, rw,      status.bin
+table,        1056, r,       table.bin
+storage,      4096, rw mmio, storage.bin
+# port NAME,  first port, count, rights, backing file
+port com3,    1000, 8,      rw,    com3.bin
+```
+
+A region takes its name, its size in bytes, its rights and the file that
+backs it; a port range takes `port` and its name, its first port, the number
+of ports, its rights and its file. Numbers are decimal or, with `0x`,
+hexadecimal. Rights are `r` (read-only) or `rw`; a region whose rights end in
+` mmio` holds a device's registers. A backing file is named relative to the
+directory of the grant file and must hold at least the bytes of the region,
+or one byte a port. It is mapped shared: a store through a region reaches the
+file at once, and `in` and `out` read and write the byte of each port in it,
+little-endian across wider accesses. A program reads the file the first time
+it asks for a region or a port; a file it cannot use is an error with its
+line, for example `AMAE_REGIONS grants, line 3: region "x" is granted twice`,
+and no grant is made. Without `AMAE_REGIONS` nothing is granted.
+
+### C functions
+
+```
+use c function NAME
+use c function NAME T1, T2, … gives T
+```
+
+At the top of a program, like `learn`, `use c function` declares a function
+of a C object linked into the program. Each `T` is `whole`, `decimal` or
+`bytes`, and a function gives back `whole`, `decimal` or, without `gives`,
+nothing; it cannot give back bytes. The name is written with lowercase
+letters, digits and `_`, and a program reaches the C symbol `amae_c_NAME`, no
+other: `NAME` cannot reach an arbitrary function of the C library.
+
+| Amae | C |
+|---|---|
+| `whole` | `int64_t` |
+| `decimal` | `double` |
+| `bytes` | two parameters, `uint8_t *` and `size_t`, valid only during the call |
+| `gives whole`, `gives decimal`, nothing | `int64_t`, `double`, `void` |
+
+`use c function mix whole, decimal, bytes gives decimal` therefore declares
+`double amae_c_mix(int64_t, double, uint8_t *, size_t)`. A function that
+gives nothing back is called with `perform NAME with a, b`, or `perform NAME`
+when it takes nothing; one that gives back a value is called in an expression
+with `NAME of a, b`, or `NAME` alone when it takes nothing. Each value of
+`NAME of a, b` binds like the value of `length of`, so `add of 1, 2 * 10` is
+`(add of 1, 2) * 10`. The C function may change the bytes it is given, and
+the change is seen through the variable that holds them; a region given to
+it is the region's memory itself. It must not keep the pointer.
+
+The compiler counts the values: a call with the wrong number of them, a
+`perform` of a function that gives a value back, or a function that gives
+nothing used in an expression is a compile error. The kinds of the values are
+checked when the call happens, before the C function runs, and a wrong one is
+an error with the line that `endure` can catch: `the C function add takes a
+whole number as value 2, not 2.5`. A decimal is not turned into a whole
+number, nor the other way round.
+
+The object is linked with `--link`, on hosted and bare:
+
+```
+cc -c -O2 functions.c -o functions.o
+bin/tc program.amae --link functions.o
+bin/tc --platform=bare program.amae --link functions.o -o program.o
+bin/run-bare --link functions.o program.amae
+```
+
+For bare, compile the object freestanding, as `bin/tc` compiles the program
+(`-ffreestanding -fno-builtin -fno-stack-protector -mno-red-zone -fno-pic
+-fno-pie`). A function that no linked object defines is an error of the
+link: hosted, the linker reports an undefined reference to `amae_c_add`; bare,
+`bin/tc` refuses the object with `amae: amae_c_add is declared with use c
+function, and no object given with --link defines it`. In the operating
+system's kernel the bridge reaches only the few functions of the kernel layer
+that need an instruction Amae does not have; everything that decides stays in
+Amae.
+
 ## How a program ends
 
 | Exit code | When |
@@ -897,6 +1075,7 @@ make                                build the compiler, build/tc-core, from the 
 bin/tc program.amae              compile a program to ./program
 bin/tc program.amae -o path      compile it to path
 bin/tc program.amae -c           print the C the compiler makes of it
+bin/tc program.amae --link f.o   link f.o, which defines the program's C functions
 ./program                           run it; the world is its standard input
 ./program --feelings                run it, then print every relationship
 ./program --patience=N              give up after N rounds; 0 never gives up
@@ -930,7 +1109,11 @@ Use `make bare PROG=program.amae` to link a Multiboot image, and
 `make run-bare PROG=program.amae ARGS="--feelings amae.runs=1"` to boot it.
 Prerequisites and manual commands are in the [README](../README.md#bare-platform).
 `make run-bare` prints `exit N`. Use `bin/run-bare program.amae [ARGS...]`
-to build, boot, stream COM1/COM2, and return the COM4 exit code (0–255).
+to build, boot, stream COM1/COM2, and return the COM4 exit code (0–255);
+`bin/run-bare --link f.o program.amae` links the object that defines the
+program's [C functions](#c-functions). The test kernel grants no
+[region or port](#regions-ports-and-c-functions), so `region "NAME"` and
+`port "NAME"` are errors at run time there.
 
 These six constructs require an operating system and are rejected on bare:
 

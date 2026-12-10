@@ -179,4 +179,11 @@ int away_event(World *, const struct AmaeEvent *);
 /* Requests to the machine (design 6.5), in the same file. */
 void machine_answer(World *, const struct AmaeEvent *);
 int machine_outward(World *);
+/* Regions (kernel.md 6.4), with the machine in the same file: the grant of
+ * a region is checked on every access; `access` is ACCESS_WRITE for a deed
+ * that writes and ACCESS_BULK for copy and fill. */
+enum { ACCESS_WRITE = 1, ACCESS_BULK = 2 };
+void region_within(World *, const char *what, Value at, int64_t size, Value region, int access);
+int region_mmio(Value region);
+Value region_shown(Value region);
 #endif

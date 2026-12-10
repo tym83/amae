@@ -21,7 +21,10 @@
  * value as JSON with decimals tagged by their bits, FEEL carries the
  * statement (and the scar of an apology in its body), ARRIVE and DONE the
  * `together` block, CLASH tells the later of two instances that the name it
- * registered already lives elsewhere. */
+ * registered already lives elsewhere.
+ *
+ * The end of the file is the machine: requests to the kernel (design 6.5),
+ * and the regions, ports and C functions of docs/design/kernel.md 6.3-6.4. */
 #include "../platform.h"
 #include "../core.h"
 #include "../lib/state.h"
@@ -37,6 +40,10 @@
 #define UNREAD_BYTES (1 << 20)
 #define AW_DEPTH 64
 #define AW_SECOND 1000000000ULL
+
+static const PfGrant *grant_named(const char *s, int64_t n, unsigned ports, int *at);
+static Value region_view(const PfGrant *g, int at);
+static Value region_name(Value region);
 
 enum { M_HELLO = 1, M_LETTER, M_CONSENT, M_WITHDRAW, M_FEEL, M_ARRIVE, M_DONE, M_GONE, M_CLASH, M_LAST = M_CLASH };
 enum { THERE = 1, NOT_YET = 0, ABSENT = -1 };
@@ -274,6 +281,16 @@ static void aw_encode(Text *t, Value v) {
     }
     case T_STR: json_string(t, v.s, v.n); break;
     case T_BYTES:
+        if (v.i) {
+            /* a region as {"amae:region": "<name>"}: the receiver binds the
+             * region of that name granted to it, the same memory where the
+             * two instances share a grant */
+            Value name = region_name(v);
+            text_c(t, "{\"amae:region\": ");
+            json_string(t, name.s, name.n);
+            text_c(t, "}");
+            break;
+        }
         /* bytes as {"amae:bytes": "<hex>"}, so they arrive as bytes */
         text_c(t, "{\"amae:bytes\": \"");
         for (int64_t i = 0; i < v.n; i++) {
@@ -425,6 +442,15 @@ static int aw_decode(AwIn *r, int depth, Value *out) {
             double d;
             amae_memcpy(&d, &b, sizeof d);
             *out = t_dec(d);
+            return 1;
+        }
+        if (m.o->n == 1 && m.o->klen[0] == 11 && !amae_memcmp(m.o->keys[0], "amae:region", 11)) {
+            Value name = m.o->v[0];
+            int at = 0;
+            if (name.tag != T_STR) return 0;
+            const PfGrant *g = grant_named(name.s, name.n, 0, &at);
+            if (!g) return 0;
+            *out = region_view(g, at);
             return 1;
         }
         if (m.o->n == 1 && m.o->klen[0] == 10 && !amae_memcmp(m.o->keys[0], "amae:bytes", 10)) {
@@ -1255,4 +1281,186 @@ void machine_answer(World *w, const AmaeEvent *e) {
     if (POISONED(w)) return;
     a->answer = keep(v);
     a->state = ASK_ANSWERED;
+}
+
+/* ------------------------------------------- regions, ports and C functions */
+
+/* A program reaches memory and ports only through what is granted to it
+ * (kernel.md 6.4): the platform hands the runtime a table of grants, and a
+ * region is bytes whose `i` names the grant it views, so every access is
+ * checked against the grant's length and rights here. Errors name the
+ * deed, the region and the offset. A C function declared with `use c
+ * function` is reached through a wrapper the compiler writes, which checks
+ * the values here before it calls the function (kernel.md 6.3). */
+
+static const Value NO_VALUE = {0};
+
+/* The grant a name means, its index in *at; NULL when none is granted or
+ * the grants cannot be read. */
+static const PfGrant *grant_named(const char *s, int64_t n, unsigned ports, int *at) {
+    const PfGrant *table = NULL;
+    const char *error = NULL;
+    int count = pf_grants(&table, &error);
+    for (int i = 0; i < count; i++)
+        if ((table[i].flags & PF_PORTS) == ports && table[i].nlen == (size_t)n &&
+            !amae_memcmp(table[i].name, s, (size_t)n)) {
+            *at = i;
+            return &table[i];
+        }
+    return NULL;
+}
+
+/* The grant a region views. */
+static const PfGrant *grant_of(Value region) {
+    const PfGrant *table = NULL;
+    const char *error = NULL;
+    int count = pf_grants(&table, &error);
+    return region.i >= 1 && region.i <= count ? &table[region.i - 1] : NULL;
+}
+
+static Value region_view(const PfGrant *g, int at) {
+    Value v = {0};
+    v.tag = T_BYTES;
+    v.s = (const char *)g->base;
+    v.n = (int64_t)g->length;
+    v.i = at + 1;
+    return v;
+}
+
+/* Poisons the world when the grants cannot be read. */
+static void grants_read(World *w) {
+    const PfGrant *table = NULL;
+    const char *error = NULL;
+    if (pf_grants(&table, &error) < 0) { t_fail(w, "%s", error ? error : "the grants cannot be read"); return; }
+}
+
+static Value region_name(Value region) {
+    const PfGrant *g = grant_of(region);
+    return g ? t_str(g->name, (int64_t)g->nlen) : t_cstr("");
+}
+
+Value region_shown(Value region) {
+    const PfGrant *g = grant_of(region);
+    if (!g) return printf_value("region of length %lld", (long long)region.n);
+    return printf_value("region \"%.*s\"", (int)g->nlen, g->name);
+}
+
+int region_mmio(Value region) {
+    const PfGrant *g = grant_of(region);
+    return g && (g->flags & PF_MMIO);
+}
+
+void region_within(World *w, const char *what, Value at, int64_t size, Value region, int access) {
+    if (POISONED(w)) return;
+    const PfGrant *g = grant_of(region);
+    if (!g) { t_fail(w, "%s reaches a region that is no longer granted", what); return; }
+    if (at.i < 0 || at.i > region.n || size > region.n - at.i) {
+        t_fail(w, "%s at offset %lld does not fit in region \"%.*s\" of length %lld", what, (long long)at.i,
+               (int)g->nlen, g->name, (long long)region.n);
+        return;
+    }
+    if ((access & ACCESS_WRITE) && !(g->flags & PF_WRITE)) {
+        t_fail(w, "%s at offset %lld is a write into region \"%.*s\", which is granted read-only", what,
+               (long long)at.i, (int)g->nlen, g->name);
+        return;
+    }
+    if ((g->flags & PF_MMIO) && ((access & ACCESS_BULK) || size != 4 || at.i % 4)) {
+        t_fail(w, "%s at offset %lld: region \"%.*s\" holds a device's registers and takes only aligned u32 accesses",
+               what, (long long)at.i, (int)g->nlen, g->name);
+        return;
+    }
+}
+
+Value t_region(World *w, Value name) {
+    if (POISONED(w)) return NO_VALUE;
+    if (name.tag != T_STR) { t_fail(w, "region needs a name in words, not %s", cs(name)); return NO_VALUE; }
+    grants_read(w);
+    if (POISONED(w)) return NO_VALUE;
+    int at = 0;
+    const PfGrant *g = grant_named(name.s, name.n, 0, &at);
+    if (!g) { t_fail(w, "no region \"%s\" is granted to this program", cs(name)); return NO_VALUE; }
+    return region_view(g, at);
+}
+
+Value t_port(World *w, Value name) {
+    if (POISONED(w)) return NO_VALUE;
+    if (name.tag != T_STR) { t_fail(w, "port needs a name in words, not %s", cs(name)); return NO_VALUE; }
+    grants_read(w);
+    if (POISONED(w)) return NO_VALUE;
+    int at = 0;
+    const PfGrant *g = grant_named(name.s, name.n, PF_PORTS, &at);
+    if (!g) { t_fail(w, "no port range \"%s\" is granted to this program", cs(name)); return NO_VALUE; }
+    return t_int((int64_t)g->first);
+}
+
+/* The granted range that holds `size` ports from `port`; NULL, with the
+ * world poisoned, when none does. */
+static const PfGrant *port_range(World *w, const char *what, Value port, int size) {
+    if (port.tag != T_INT) { t_fail(w, "%s needs a port that is a whole number, not %s", what, cs(port)); return NULL; }
+    const PfGrant *table = NULL;
+    const char *error = NULL;
+    int count = pf_grants(&table, &error);
+    if (count < 0) { t_fail(w, "%s", error ? error : "the grants cannot be read"); return NULL; }
+    for (int i = 0; i < count; i++) {
+        const PfGrant *g = &table[i];
+        if ((g->flags & PF_PORTS) && port.i >= 0 && (uint64_t)port.i >= g->first &&
+            (uint64_t)port.i - g->first + (uint64_t)size <= g->length)
+            return g;
+    }
+    t_fail(w, "%s at port %lld is outside every port range granted to this program", what, (long long)port.i);
+    return NULL;
+}
+
+static const char *port_deed(int in, int size) {
+    if (in) return size == 1 ? "in u8" : size == 2 ? "in u16" : "in u32";
+    return size == 1 ? "out u8" : size == 2 ? "out u16" : "out u32";
+}
+
+Value t_port_in(World *w, int size, Value port) {
+    if (POISONED(w)) return NO_VALUE;
+    const PfGrant *g = port_range(w, port_deed(1, size), port, size);
+    if (POISONED(w)) return NO_VALUE;
+    return t_int((int64_t)pf_port_in(g, (uint64_t)port.i, size));
+}
+
+int t_port_out(World *w, Soul *s, int size, Value x, Value port) {
+    if (POISONED(w)) return 0;
+    const char *what = port_deed(0, size);
+    if (x.tag != T_INT) { t_fail(w, "%s works on whole numbers, not %s", what, cs(x)); return 0; }
+    const PfGrant *g = port_range(w, what, port, size);
+    if (POISONED(w)) return 0;
+    if (!(g->flags & PF_WRITE)) {
+        t_fail(w, "%s at port %lld is a write into port range \"%.*s\", which is granted read-only", what,
+               (long long)port.i, (int)g->nlen, g->name);
+        return 0;
+    }
+    pf_port_out(g, (uint64_t)port.i, size, (uint32_t)(uint64_t)x.i);
+    advance(s);
+    return 1;
+}
+
+/* kinds: one letter a value, w for whole, d for decimal, b for bytes. */
+int t_c_args(World *w, const char *name, const char *kinds, int n, const Value *args) {
+    if (POISONED(w)) return 0;
+    int want = (int)amae_strlen(kinds);
+    if (n != want) {
+        t_fail(w, "the C function %s takes %d value%s, not %d", name, want, want == 1 ? "" : "s", n);
+        return 0;
+    }
+    for (int i = 0; i < n; i++) {
+        int tag = kinds[i] == 'w' ? T_INT : kinds[i] == 'd' ? T_DEC : T_BYTES;
+        if (args[i].tag != tag) {
+            const char *kind = tag == T_INT ? "a whole number" : tag == T_DEC ? "a decimal" : "bytes";
+            t_fail(w, "the C function %s takes %s as value %d, not %s", name, kind, i + 1, cs(args[i]));
+            return 0;
+        }
+    }
+    return 1;
+}
+
+int t_c_done(World *w, Soul *s, Value result) {
+    if (POISONED(w)) return 0;
+    (void)result;
+    advance(s);
+    return 1;
 }

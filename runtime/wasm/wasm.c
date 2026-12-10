@@ -63,6 +63,13 @@ int pf_letter_send(int instance, const void *msg, size_t n) {
 uint64_t pf_epoch(void) { return start.wall_clock_ns ? start.wall_clock_ns : start.seed | 1; }
 uint64_t pf_absence_ns(void) { return start.absence_ns; }
 
+/* A module reaches no memory or port of the machine (kernel.md 6.4): the
+ * compiler rejects `region`, `port`, `in` and `out` for wasm, and nothing
+ * is granted here. */
+int pf_grants(const PfGrant **table, const char **error) { (void)error; *table = 0; return 0; }
+uint32_t pf_port_in(const PfGrant *range, uint64_t port, int size) { (void)range; (void)port; (void)size; return 0; }
+void pf_port_out(const PfGrant *range, uint64_t port, int size, uint32_t x) { (void)range; (void)port; (void)size; (void)x; }
+
 /* `ask machine` (design 6.5): the core's canonical command becomes one of
  * the four asynchronous imports; the answer comes as an answer event. A
  * lineage record travels as its JSON, {FIELDS} of the command; the newest

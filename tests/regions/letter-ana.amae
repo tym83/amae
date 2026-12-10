@@ -1,0 +1,10 @@
+written by "tests"
+soul vera is elsewhere
+
+soul ana
+    let r = region "shared"
+    send vera r
+    receive from vera into said
+    say said
+    say u32 0 of r
+end

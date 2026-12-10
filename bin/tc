@@ -7,6 +7,9 @@
 #   tc compiler.amae --give-heart  the heart of the compiler, rebuilt
 #   tc --platform=bare program.amae   an object for the bare test kernel
 #   tc --platform=wasm program.amae   a WebAssembly 1.0 module (program.wasm)
+#   tc program.amae --link f.o   links f.o, which defines the C functions the
+#                                program declares with `use c function`
+#                                (hosted and bare; repeat for more objects)
 #
 # For wasm: AMAE_WASM_CC (clang), AMAE_WASM_LD (wasm-ld) and AMAE_WASM_OPT
 # (-O2) choose the tools and the optimization level.
@@ -17,8 +20,9 @@ home=${AMAE_HOME:-$(cd "$(dirname "$0")/.." && pwd)}
 core=${AMAE_CORE:-$home/build/tc-core}
 cc=${CC:-cc}
 usage() {
-    echo 'amae: usage: tc [--platform=hosted|bare|wasm] [-o output | -c] [--give-heart] [--forgive] program.amae'
+    echo 'amae: usage: tc [--platform=hosted|bare|wasm] [-o output | -c] [--link object.o]... [--give-heart] [--forgive] program.amae'
 }
+links=
 source=
 output=
 only_c=0
@@ -28,6 +32,9 @@ while [ $# -gt 0 ]; do
         --help) usage; exit 0 ;;
         --platform=hosted|--platform=bare|--platform=wasm) platform=${1#--platform=}; shift ;;
         -o) [ $# -ge 2 ] || { usage >&2; exit 64; }; output=$2; shift 2 ;;
+        --link) [ $# -ge 2 ] || { usage >&2; exit 64; }
+            [ -f "$2" ] || { echo "amae: --link $2: no such object" >&2; exit 64; }
+            links="$links $(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; shift 2 ;;
         -c) only_c=1; shift ;;
         --give-heart) AMAE_GIVE_HEART=1; export AMAE_GIVE_HEART; shift ;;
         --forgive) AMAE_FORGIVE=1; export AMAE_FORGIVE; shift ;;
@@ -37,6 +44,10 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$source" ] || { usage >&2; exit 64; }
 case $platform in hosted|bare|wasm) ;; *) usage >&2; exit 64 ;; esac
+if [ "$platform" = wasm ] && [ -n "$links" ]; then
+    echo "amae: --link works on hosted and bare; a WebAssembly module imports only the seven amae functions" >&2
+    exit 64
+fi
 AMAE_PLATFORM=$platform
 export AMAE_PLATFORM
 if [ -z "$output" ]; then
@@ -60,7 +71,23 @@ trap 'rm -rf "$work"' EXIT
 if [ "$platform" = bare ]; then
     "$cc" -std=c11 -O2 -ffreestanding -fno-builtin -fno-stack-protector \
         -mno-red-zone -fno-pic -fno-pie -Iruntime -I"$home/runtime" \
-        -c "$work/program.c" -o "$output"
+        -c "$work/program.c" -o "$work/program.o"
+    if [ -n "$links" ]; then
+        # shellcheck disable=SC2086
+        "$cc" -nostdlib -no-pie -Wl,-r "$work/program.o" $links -o "$work/linked.o"
+    else
+        cp "$work/program.o" "$work/linked.o"
+    fi
+    # The bare link happens later; refuse a C function no object defines now,
+    # as the hosted linker does (kernel.md 6.3).
+    missing=$(nm -u "$work/linked.o" | awk '$NF ~ /^amae_c_/ {print $NF}')
+    if [ -n "$missing" ]; then
+        for symbol in $missing; do
+            echo "amae: $symbol is declared with use c function, and no object given with --link defines it" >&2
+        done
+        exit 1
+    fi
+    cp "$work/linked.o" "$output"
     exit 0
 fi
 if [ "$platform" = wasm ]; then
@@ -87,4 +114,4 @@ if [ "$platform" = wasm ]; then
     exit 0
 fi
 "$cc" -std=c11 -D_POSIX_C_SOURCE=200809L -D_DEFAULT_SOURCE -O2 -w -I"$home/runtime" \
-    "$work/program.c" "$home/runtime/amae.c" -o "$output" -lm
+    "$work/program.c" "$home/runtime/amae.c" $links -o "$output" -lm
