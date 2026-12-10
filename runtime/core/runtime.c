@@ -1626,7 +1626,7 @@ int t_send(World *w, Soul *s, const Ins *ins) {
     l->read = 0;
     in_touch(r, s);
     /* the kernel's beat word waits for heart's letters (kernel.md 6.5) */
-    if (s->nlen == 5 && !amae_memcmp(s->name, "heart", 5)) pf_beat();
+    if (s->nlen == 9 && !amae_memcmp(s->name, "heartbeat", 9)) pf_beat();
     advance(s);
     return 1;
 }
