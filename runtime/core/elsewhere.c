@@ -273,6 +273,15 @@ static void aw_encode(Text *t, Value v) {
         break;
     }
     case T_STR: json_string(t, v.s, v.n); break;
+    case T_BYTES:
+        /* bytes as {"amae:bytes": "<hex>"}, so they arrive as bytes */
+        text_c(t, "{\"amae:bytes\": \"");
+        for (int64_t i = 0; i < v.n; i++) {
+            amae_snprintf(buf, sizeof buf, "%02x", (unsigned)(unsigned char)v.s[i]);
+            text_c(t, buf);
+        }
+        text_c(t, "\"}");
+        break;
     case T_LIST:
         text_c(t, "[");
         for (size_t i = 0; i < v.o->n; i++) { if (i) text_c(t, ","); aw_encode(t, v.o->v[i]); }
@@ -416,6 +425,19 @@ static int aw_decode(AwIn *r, int depth, Value *out) {
             double d;
             amae_memcpy(&d, &b, sizeof d);
             *out = t_dec(d);
+            return 1;
+        }
+        if (m.o->n == 1 && m.o->klen[0] == 10 && !amae_memcmp(m.o->keys[0], "amae:bytes", 10)) {
+            Value hex = m.o->v[0];
+            if (hex.tag != T_STR || hex.n % 2) return 0;
+            Value b = t_bytes(r->w, t_int(hex.n / 2));
+            if (!b.s) return 0;
+            for (int64_t i = 0; i < hex.n / 2; i++) {
+                int hi = aw_hexval((unsigned char)hex.s[2 * i]), lo = aw_hexval((unsigned char)hex.s[2 * i + 1]);
+                if (hi < 0 || lo < 0) return 0;
+                ((unsigned char *)b.s)[i] = (unsigned char)(hi << 4 | lo);
+            }
+            *out = b;
             return 1;
         }
         *out = m;

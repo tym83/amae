@@ -15,15 +15,15 @@
 typedef struct World World;
 typedef struct Soul Soul;
 
-enum { T_INT = 0, T_STR = 1, T_DEC = 2, T_LIST = 3, T_MAP = 4 };
+enum { T_INT = 0, T_STR = 1, T_DEC = 2, T_LIST = 3, T_MAP = 4, T_BYTES = 5 };
 
 typedef struct Obj Obj;
 
 typedef struct Value {
     int64_t i;          /* the number, for T_INT */
     double d;           /* the number, for T_DEC */
-    const char *s;      /* the bytes, for T_STR; not necessarily terminated */
-    int64_t n;          /* the length in bytes, for T_STR */
+    const char *s;      /* the bytes, for T_STR and T_BYTES; not necessarily terminated */
+    int64_t n;          /* the length in bytes, for T_STR and T_BYTES */
     Obj *o;             /* the items, for T_LIST and T_MAP */
     int tag;
 } Value;
@@ -40,7 +40,8 @@ enum {
     OP_SLEEP, OP_ENDURE, OP_ENDURED,
     OP_SEND, OP_RECEIVE, OP_THANK, OP_HOPE, OP_ADMIT, OP_APOLOGIZE, OP_TAKE_BACK,
     OP_CONSENT, OP_WITHDRAW, OP_TOGETHER, OP_TOGETHER_END, OP_GUARD,
-    OP_MACHINE
+    OP_MACHINE,
+    OP_STORE, OP_COPY, OP_FILL
 };
 
 enum { TO_NAMED = 0, TO_ANYONE = 1, TO_WORLD = 2 };
@@ -78,6 +79,7 @@ typedef struct Unit {
     Step step;
     const char *file;   /* the file it was learned from, or 0 for the program itself */
     int style;          /* how a soul of this unit loves: S_ flags */
+    const unsigned char *durable;   /* per slot, 1 for a durable variable; 0 when none is */
 } Unit;
 
 enum { S_ANXIOUS = 1, S_AVOIDANT = 2, S_SECURE = 4, S_EROS = 8, S_LUDUS = 16, S_STORGE = 32,
@@ -184,5 +186,20 @@ int t_together_end(World *w, Soul *s, const Ins *ins);
 int t_guard(World *w, Soul *s, Value key);
 /* ask machine c into x: a command to the kernel the program runs in (design 6.5) */
 int t_machine(World *w, Soul *s, int slot, Value command);
+
+/* Bytes and machine words (docs/design/kernel.md 6.1). Widths of loads and
+ * stores, and the operations on whole numbers as 64-bit patterns. */
+enum { W_BYTE = 1, W_U16, W_U32, W_U64, W_S16, W_S32 };
+enum { MW_ADD, MW_SUB, MW_MUL, MW_AND, MW_OR, MW_XOR, MW_SHL, MW_SHR, MW_SAR, MW_ROTL, MW_ROTR,
+       MW_UDIV, MW_UREM, MW_ULT, MW_ULE,
+       MW_NOT, MW_CLZ, MW_CTZ, MW_POPCOUNT, MW_BITS, MW_DECIMAL };
+Value t_bytes(World *w, Value n);
+Value t_load(World *w, int width, int acquire, Value at, Value b);
+Value t_mach(World *w, int op, Value a, Value b);
+Value t_mach1(World *w, int op, Value a);
+Value t_low(World *w, int bits, int sign, Value x);
+int t_store(World *w, Soul *s, int width, int release, int slot, int n, const Value *path, Value x, Value at);
+int t_copy(World *w, Soul *s, int slot, int n, const Value *path, Value count, Value from, Value at, Value to);
+int t_fill(World *w, Soul *s, int slot, int n, const Value *path, Value at, Value x, Value count);
 
 #endif

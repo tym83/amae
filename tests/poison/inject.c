@@ -65,6 +65,7 @@ static void dg_value(Digest *d, Value v) {
     case T_INT: dg_int(d, v.i); break;
     case T_DEC: dg_dbl(d, v.d); break;
     case T_STR: dg_str(d, v.s, v.n); break;
+    case T_BYTES: dg_str(d, v.s, v.n); break;
     default:
         dg_int(d, (int64_t)v.o->n);
         for (size_t i = 0; i < v.o->n; i++) {

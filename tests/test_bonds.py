@@ -29,10 +29,10 @@ soul probe
             perform trust_relate with q["old"], q["moments"], q["at"] into result
         end
         if op == "bytes"
-            perform trust_bytes with q["state"] into bytes
-            perform trust_from_bytes with bytes into state
+            perform trust_bytes with q["state"] into packed
+            perform trust_from_bytes with packed into state
             perform trust_bytes with state into again
-            result = {"bytes": bytes, "again": again, "state": state}
+            result = {"bytes": packed, "again": again, "state": state}
         end
         if op == "forgive"
             perform trust_forgive with q["state"], q["at"], q["reason"] into result
@@ -252,7 +252,7 @@ class Bonds(unittest.TestCase):
                 value = '{"nested": [' + expression + ']}' if slot != 'positive' else expression
                 source = ('written by "bonds-tests"\nlearn "bonds.amae"\nsoul probe\n'
                           'let huge = number of "1e999"\n'
-                          'endure\nperform trust_bytes with {"' + slot + '": ' + value + '} into bytes\n'
+                          'endure\nperform trust_bytes with {"' + slot + '": ' + value + '} into packed\n'
                           'say "accepted"\nwhen it hurts as pain\nsay "rejected"\nend\nend\n')
                 life = run(source)
                 self.assertEqual(life.code, 0, life.err)
