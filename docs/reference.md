@@ -33,6 +33,7 @@ and how every feeling is counted.
 - [Constants](#constants)
 - [What Amae does not have](#what-amae-does-not-have)
 - [lib/bonds.amae](#libbondsamae)
+- [lib/wasm.amae](#libwasmamae)
 
 ## Programs and souls
 
@@ -1410,3 +1411,83 @@ The pure helpers `field`, `earlier`, `sorted`, `seconds_of`, `stamp_of`, and
 default for missing or empty-string fields; the time helpers convert UTC
 ISO timestamps and epoch seconds. No Kubernetes objects are required by
 any library ritual.
+
+## lib/wasm.amae
+
+`learn "wasm.amae"` provides a WebAssembly interpreter written in Amae. The
+relations kernel of the operating system runs its protocol modules with it,
+while the other two kernels run the same modules with wasm3 and WAMR. It
+accepts WebAssembly 1.0 with bulk memory and mutable globals, the contract
+the module builds keep (`-mcpu=mvp -mbulk-memory -mmutable-globals`), and
+refuses every later feature when the module is loaded, never by a trap
+during a run. A program that learns it links the kernel layer's floating
+point functions, `runtime/kernel/fp.c`, because f32 arithmetic and a few
+f64 operations have no exact decimal form:
+
+```
+$ cc -c runtime/kernel/fp.c -o fp.o
+$ bin/tc machine.amae --link fp.o
+```
+
+| Ritual | Arguments and result |
+|---|---|
+| `wasm_load bin, counting` | Validates and predecodes the module in `bin`, bytes or a region. Gives back a map whose `"error"` is `""` for a valid module and the reason otherwise; `"exports"` maps `"x"` plus the export's name in hex to `[kind, index]` (kind 0 is a function), `"start"` is the start function or -1. With `counting` 1 the instance also counts how often each opcode runs. |
+| `wasm_instance m, pages` | A fresh instance: memory, globals, table, and the active segments applied. `pages` is the memory limit; memory never grows past it nor past the module's maximum. A segment out of bounds leaves the instance trapped. |
+| `wasm_invoke m, inst, f, args` | Prepares a call of function `f` with `args`, a list of 64-bit patterns. |
+| `wasm_run m, inst, fuel` | Runs the prepared call for at most `fuel` units and gives back the instance. |
+| `wasm_status inst` | 1 done, 2 suspended in an import, 3 trapped, 4 a fault of the interpreter itself, 5 out of fuel. |
+| `wasm_result inst` | The result of a finished call as a 64-bit pattern, 0 for a function without one. |
+| `wasm_fuel inst` | The fuel left after the last `wasm_run`. |
+| `wasm_import_args m, inst` | The arguments of a suspended import call. |
+| `wasm_import_op m, i` | The operation of import `i` of the Amae interface: 0 `letter_send`, 1 `timer_set`, 2 `lineage_read`, 3 `lineage_write`, 4 `slot_stop`, 5 `slot_start`, 6 `console`. |
+| `wasm_import_return m, inst, value` | Answers a suspended import call; the next `wasm_run` goes on after it. |
+| `wasm_counts m, inst` | How often each opcode ran, in an instance of a module loaded with counting: a map from the opcode as text to its count. |
+
+Values cross the boundary as 64-bit patterns: an i32 is its low 32 bits, an
+f64 its IEEE bits and an f32 its 32 bits. After a trap, `inst[9]` holds the
+reason in the words wasm3 and WAMR use, such as `integer divide by zero`,
+`out of bounds memory access` or `unreachable`.
+
+Execution is metered by fuel. Every instruction costs one unit,
+`memory.copy`, `memory.fill` and `memory.init` also cost the bytes they
+touch, and `memory.grow` the pages it adds. Fuel is charged at the end of
+each straight run of instructions, so a run may go a few instructions past
+its budget. When fuel runs out, `wasm_run` returns with status 5 and the
+whole state of the call in the instance: its value stack, its frames and its
+position. The next `wasm_run` goes on from there. The kernel uses this to run
+a module's step in passes between which it serves its rings and heartbeat.
+The fuel of one pass is measured by `make bench-wasm` and recorded as
+`wasm_interp_fuel_per_pass` in `tests/limits.json`.
+
+The fixed limits are those of every engine of the operating system: 1,024
+call frames, 256 KiB of value stack, and the memory limit of the start event.
+A deeper call traps with `call stack exhausted`.
+
+The host side follows the operating system's contract (`shared/spec.md`,
+sections 6 and 7). A module offering the Amae interface imports the seven
+functions of `amae` and exports `memory`, `amae_init`, `amae_alloc` and
+`amae_step`; `wasm_amae_interface m` gives back `""` for such a module and
+the problem otherwise. What the kernel still owes a module between steps
+(armed timers, unanswered requests, letters waiting in both directions and
+the presence of peers) is its *debt*, 131,816 bytes in the layout
+`wasm_layout` describes:
+
+| Ritual | Arguments and result |
+|---|---|
+| `wasm_event_start clock, strings, config` | The start event; `strings` holds the arguments and the environment, and `config` is `[interface version, runs, round budget, memory limit in pages, absence ns, seed, wall-clock ns]`. |
+| `wasm_next_event debt, hears, moment` | `[kind, event, earliest]`: the next event the debt owes, in the order of the contract (answers, letters, space, presence, timers, continue), or kind 0 with the earliest armed deadline. |
+| `wasm_settle debt, e, result` | The debt after event `e` was delivered and its step gave `result`. |
+| `wasm_host_import debt, mem, op, args, refusing` | Performs one import call against the debt and the memory: `[result, debt]`. |
+| `wasm_snapshot debt, mem, header` | A snapshot in the contract's layout: a 72-byte header, the debt and the whole memory, checksummed with FNV-1a-64. |
+| `wasm_snapshot_open slot, size, id` | Reads a snapshot back: `{"error", "debt", "memory", "limit", "steps", "run", "sequence", "source", "phase"}`. |
+| `wasm_memory_set inst, mem` | An instance whose memory is a restored snapshot's. |
+| `wasm_module_id module` | The identity of a module: FNV-1a-64 of its bytes. |
+
+A snapshot written by lib/wasm.amae carries source 2, and wasm3 and WAMR
+restore it, as lib/wasm.amae restores theirs. The reference host
+`tests/wasm/host-amae/amae-wasm` takes the command line of the C hosts of
+`tests/wasm/`, so the same tests run the three engines. `make
+test-wasm-interp` runs the operating system's module set, the specification
+suites, every golden program and the snapshot moves; `make wasm-differential`
+compares lib/wasm.amae with wasm3 and WAMR on generated modules
+(`WASM_GEN_SEED=N` repeats a batch).

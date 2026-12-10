@@ -41,6 +41,7 @@ here are of first runs.
 - [23. An operator](#23-an-operator)
 - [24. Bytes, and what must not fade](#24-bytes-and-what-must-not-fade)
 - [25. Memory that is not yours](#25-memory-that-is-not-yours)
+- [26. A machine inside the machine](#26-a-machine-inside-the-machine)
 - [Where to go next](#where-to-go-next)
 
 ## 1. A soul
@@ -1491,6 +1492,96 @@ symbol `amae_c_crc_step` and nothing else. Every call checks the kinds of
 the values before the C code runs, so `crc_step of 0, "a"` is an error with
 its line rather than a crash. The [reference](reference.md#c-functions) has
 the whole bridge. Keep it small: everything that decides belongs in Amae.
+
+## 26. A machine inside the machine
+
+The operating system's kernels run their protocol as a WebAssembly module,
+and each kernel brings its own engine. The relations kernel, written in
+Amae, brings `lib/wasm.amae`, a WebAssembly interpreter written in Amae
+itself. Any program can learn it. Here is a module with two functions, in
+the text form WABT's `wat2wasm` turns into a binary:
+
+```wat
+(module
+  (func (export "add") (param i32 i32) (result i32)
+    local.get 0
+    local.get 1
+    i32.add)
+  (func (export "spin") (param i32) (result i32)
+    (loop $again
+      local.get 0
+      i32.const 1
+      i32.sub
+      local.tee 0
+      br_if $again)
+    i32.const 7))
+```
+
+The program reads the module from a region, the way the kernel reads it from
+its boot image, and calls both functions:
+
+```amae
+# machine.amae: two WebAssembly functions, run by the interpreter in Amae.
+
+written by "amae"
+learn "wasm.amae"
+
+soul machine
+    let m = {}
+    perform wasm_load with region "module", 0 into m
+    if m["error"] != ""
+        say "refused: " + m["error"]
+        goodbye with 1
+    end
+    perform wasm_instance with m, 1 into inst
+    let add = m["exports"]["x616464"][2]
+    perform wasm_invoke with m, inst, add, [2, 40] into inst
+    perform wasm_run with m, inst, 1000 into inst
+    perform wasm_status with inst into st
+    perform wasm_result with inst into v
+    say "add: status " + st + ", result " + v
+    let spin = m["exports"]["x7370696e"][2]
+    perform wasm_invoke with m, inst, spin, [100] into inst
+    let rounds = 0
+    st = 5
+    while st == 5
+        perform wasm_run with m, inst, 200 into inst
+        perform wasm_status with inst into st
+        rounds = rounds + 1
+    end
+    perform wasm_result with inst into v
+    say "spin: status " + st + " after " + rounds + " runs of 200 instructions, result " + v
+end
+```
+
+```
+$ wat2wasm add.wat -o add.wasm
+$ echo "module, $(stat -c %s add.wasm), r, add.wasm" > grants
+$ cc -c runtime/kernel/fp.c -o fp.o
+$ bin/tc machine.amae --link fp.o
+$ AMAE_REGIONS=grants ./machine
+add: status 1, result 42
+spin: status 1 after 3 runs of 200 instructions, result 7
+```
+
+`wasm_load` checks the whole module before anything runs and gives back a
+map; a module that is not WebAssembly 1.0, or that uses a later feature such
+as SIMD or multiple results, is refused there with the reason in `"error"`,
+never later by a trap. Exports are found by their names in hex, `x616464`
+for `add`, and the numbers that go in and out are 64-bit patterns. The
+interpreter needs the kernel layer's floating point functions, which is why
+`fp.o` is linked.
+
+The last argument of `wasm_run` is fuel: one unit per instruction. `spin`
+counts down from 100 and needs about 500 instructions, so the first two
+runs end with status 5, out of fuel, and the third finishes. Between runs
+the whole call waits in `inst`, its stack and its place included, and the
+program is free to do anything else. The kernel serves its neighbours in
+such pauses, so a module that loops for a long time cannot make it go
+silent. Because that state is only bytes, it can also be written down as a
+snapshot and continued by wasm3 or WAMR in another kernel. The
+[reference](reference.md#libwasmamae) lists the rest: imports, the events of
+the operating system's contract and the snapshots.
 
 ## Where to go next
 
