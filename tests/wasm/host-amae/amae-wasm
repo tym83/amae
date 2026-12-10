@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+"""amae-wasm: the command line of the C reference hosts over lib/wasm.amae.
+
+An Amae program reads neither files nor its argv, so this wrapper grants the
+module (and, in program mode, the snapshot slots) as regions through
+AMAE_REGIONS, passes the rest in the environment, and turns the program's
+line protocol back into the C hosts' output. The program itself,
+host.amae, is built on first use into build/wasm/host-amae/ and again
+whenever one of its sources changes.
+
+    amae-wasm --version
+    amae-wasm --stack-size N --func EXPORT MODULE.wasm [INT...]
+    amae-wasm --script MODULE.wasm
+    amae-wasm [options] MODULE.wasm [ARG...]        (host-program.amae)
+"""
+import fcntl
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+# The tree under test (AMAE_TEST_ROOT in CI, where this file is the base's).
+ROOT = Path(os.environ.get('AMAE_TEST_ROOT', HERE.parent.parent.parent))
+BUILD = Path(os.environ.get('AMAE_WASM_BUILD', ROOT / 'build' / 'wasm')) / 'host-amae'
+SOURCES = [HERE / 'host.amae', HERE / 'host-program.amae', ROOT / 'lib' / 'wasm.amae',
+           ROOT / 'runtime' / 'kernel' / 'fp.c', ROOT / 'bin' / 'tc', ROOT / 'build' / 'tc-core']
+STACK_BYTES = 262144
+
+
+def program():
+    """The host program, rebuilt when a source is newer."""
+    binary = BUILD / 'host'
+    BUILD.mkdir(parents=True, exist_ok=True)
+    with open(BUILD / '.lock', 'w') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        newest = max(s.stat().st_mtime for s in SOURCES if s.exists())
+        if not binary.exists() or binary.stat().st_mtime < newest:
+            cc = os.environ.get('CC', 'cc')
+            subprocess.run([cc, '-std=c11', '-O2', '-c', str(ROOT / 'runtime' / 'kernel' / 'fp.c'),
+                            '-o', str(BUILD / 'fp.o')], check=True)
+            subprocess.run([str(ROOT / 'bin' / 'tc'), '--link', str(BUILD / 'fp.o'),
+                            '-o', str(binary) + '.new', str(HERE / 'host.amae')], check=True)
+            os.replace(str(binary) + '.new', binary)
+    return binary
+
+
+def usage():
+    sys.stderr.write(__doc__)
+    sys.exit(64)
+
+
+def grants(directory, regions):
+    """A grant file for {name: (path, size, rights)}."""
+    lines = []
+    for name, (path, size, rights) in regions.items():
+        lines.append(f'{name}, {size}, {rights}, {path}')
+    grant = Path(directory) / 'grants'
+    grant.write_text('\n'.join(lines) + '\n')
+    return grant
+
+
+def module_region(directory, path):
+    data = Path(path).read_bytes()
+    copy = Path(directory) / 'module.wasm'
+    # a region of no bytes cannot be granted; an empty file is no module anyway
+    copy.write_bytes(data or b'\0')
+    return {'module': ('module.wasm', len(data) or 1, 'r')}
+
+
+def signed(value, bits=64):
+    """The decimal the host reads: two's complement, and `min` for the one
+    value whose magnitude a whole number cannot hold."""
+    value %= 1 << bits
+    if value == 1 << 63:
+        return 'min'
+    return value - (1 << bits) if value >> (bits - 1) else value
+
+
+def run(env, argv=(), **kw):
+    return subprocess.run([str(program()), '--patience=0', *argv],
+                          env={**os.environ, **env}, **kw)
+
+
+def func_mode(args):
+    function, i = None, 0
+    while i < len(args):
+        if args[i] == '--stack-size' and i + 1 < len(args):
+            if int(args[i + 1]) != STACK_BYTES:
+                sys.stderr.write(f'amae-wasm: the stack is {STACK_BYTES} bytes\n')
+            i += 2
+        elif args[i] == '--func' and i + 1 < len(args):
+            function = args[i + 1]
+            i += 2
+        else:
+            break
+    if function is None or i >= len(args):
+        usage()
+    path, values = args[i], args[i + 1:]
+    numbers = []
+    for v in values:
+        try:
+            numbers.append(str(signed(int(v, 0))))
+        except ValueError:
+            usage()
+    with tempfile.TemporaryDirectory(prefix='amae-wasm-') as d:
+        grant = grants(d, module_region(d, path))
+        p = run({'AMAE_REGIONS': str(grant), 'AMAE_WASM_MODE': 'func',
+                 'AMAE_WASM_FUNC': function.encode().hex(), 'AMAE_WASM_NAME': function,
+                 'AMAE_WASM_ARGS': ' '.join(numbers)})
+    return p.returncode
+
+
+def script_mode(path):
+    with tempfile.TemporaryDirectory(prefix='amae-wasm-') as d:
+        grant = grants(d, module_region(d, path))
+        p = subprocess.Popen([str(program()), '--patience=0'], stdin=subprocess.PIPE,
+                             stdout=subprocess.PIPE, encoding='utf-8',
+                             env={**os.environ, 'AMAE_REGIONS': str(grant), 'AMAE_WASM_MODE': 'script'})
+        first = p.stdout.readline()
+        sys.stdout.write(first)
+        sys.stdout.flush()
+        if not first.startswith('loaded'):
+            p.stdin.close()
+            p.wait()
+            return 2
+        for line in sys.stdin:
+            words = line.split()
+            if not words:
+                continue
+            if words[0] != 'invoke' or len(words) < 2:
+                print('bad-command', flush=True)
+                continue
+            values = []
+            for w in words[2:]:
+                text = w.split(':', 1)[-1]
+                values.append(str(signed(int(text, 16))))
+            name = words[1].encode('latin-1', 'backslashreplace').decode('unicode_escape').encode('utf-8')
+            p.stdin.write(' '.join(['invoke', name.hex()] + values) + '\n')
+            p.stdin.flush()
+            answer = p.stdout.readline()
+            if not answer:
+                print('trap the interpreter ended', flush=True)
+                return 70
+            if answer.startswith('ok'):
+                out = ['ok']
+                for item in answer.split()[1:]:
+                    t, v = item.split(':')
+                    bits = 32 if t in 'if' else 64
+                    out.append(f'{t}:{int(v) % (1 << bits):x}')
+                answer = ' '.join(out) + '\n'
+            sys.stdout.write(answer)
+            sys.stdout.flush()
+        p.stdin.write('quit\n')
+        p.stdin.close()
+        p.wait()
+    return 0
+
+
+def main(argv):
+    if argv == ['--version']:
+        print('amae-wasm lib/wasm.amae (WebAssembly 1.0, bulk memory, mutable globals)')
+        print(f'engine stack {STACK_BYTES} bytes, interface 1')
+        return 0
+    if argv and argv[0] in ('--func', '--stack-size'):
+        return func_mode(argv)
+    if len(argv) == 2 and argv[0] == '--script':
+        return script_mode(argv[1])
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('host_program', HERE / 'program.py')
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.main(argv, program, grants, module_region)
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))
