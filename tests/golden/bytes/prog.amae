@@ -1,0 +1,133 @@
+written by "tests"
+
+# Bytes: a buffer of a fixed length, read and written little-endian.
+
+ritual hex32 x
+    let digits = "0123456789abcdef"
+    let out = ""
+    let i = 28
+    while i >= 0
+        let d = (x shr i) band 15
+        out = out + part (d + 1) (d + 1) of digits
+        i = i - 4
+    end
+    give back out
+end
+
+# A ritual that writes into its own copy of the buffer it is given.
+ritual stamp b
+    put byte 255 at 0 in b
+    give back b
+end
+
+soul keeper
+    let b = bytes 16
+    say length of b
+    say b
+    put u32 3735928559 at 0 in b
+    say b
+    say byte 0 of b
+    say u16 0 of b
+    say u32 0 of b
+    say s16 2 of b
+    say s32 0 of b
+    perform hex32 with u32 0 of b into h
+    say h
+    put u64 -2 at 8 in b
+    say u64 8 of b
+    say u32 12 of b
+    say s32 12 of b
+    put u16 65537 at 4 in b
+    say u16 4 of b
+    put byte -1 at 6 in b
+    say byte 6 of b
+    say b
+
+    # copies: assignment copies, a ritual gets its own copy
+    let c = b
+    put byte 7 at 0 in c
+    say byte 0 of b
+    say byte 0 of c
+    perform stamp with b into d
+    say byte 0 of b
+    say byte 0 of d
+    say b == c
+    put byte 239 at 0 in c
+    say b == c
+
+    # copy, also overlapping, and fill
+    let e = bytes 8
+    fill e at 0 with 17 for 8
+    say e
+    fill e at 2 with 258 for 3
+    say e
+    copy 4 from b at 0 to e at 4
+    say e
+    copy 6 from e at 0 to e at 2
+    say e
+    copy 6 from e at 2 to e at 0
+    say e
+    copy 0 from b at 16 to e at 8
+    say e
+
+    # ordered loads and stores on aligned offsets
+    release u32 4294967295 at 4 in e
+    say acquire u32 4 of e
+    release u64 81985529216486895 at 0 in e
+    say acquire u64 0 of e
+    say e
+
+    # bytes inside a list, and an item written through its path
+    let shelf = [bytes 2, bytes 3]
+    put byte 9 at 1 in shelf[2]
+    say shelf
+    say json of shelf
+    say length of shelf[2]
+
+    # empty bytes, truth, comparison and text
+    let none = bytes 0
+    say length of none
+    if none
+        say "empty bytes are true"
+    else
+        say "empty bytes are false"
+    end
+    if bytes 1
+        say "one byte is true"
+    end
+    say "seen: " + c
+    say hash of bytes 0
+    say hash of ""
+
+    # contextual words stay names
+    let byte = 5
+    let u32 = [1]
+    let shelf2 = []
+    put u32 into shelf2
+    say byte + 1
+    say shelf2
+    let low = 3
+    say low
+
+    # bytes do not fade, a whole number does
+    let kept = bytes 4
+    put u32 123456789 at 0 in kept
+    let plain = 123456789
+    let n = 0
+    while n < 100
+        n = n + 1
+    end
+    say u32 0 of kept
+    say plain
+    meet writer
+    tell writer kept
+    hear writer into returned
+    say returned
+end
+
+soul writer
+    meet keeper
+    hear keeper into got
+    put byte 1 at 3 in got
+    tell keeper got
+end

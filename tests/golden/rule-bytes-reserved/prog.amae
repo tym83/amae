@@ -1,0 +1,5 @@
+written by "tests"
+soul s
+ let bytes = 1
+ say bytes
+end

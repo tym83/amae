@@ -1,0 +1,33 @@
+written by "tests"
+
+# A soul takes ten thousand steps and assigns a let and a durable variable
+# at steps 1, 5000 and 9999 of its count, with values without trailing
+# zeros, then keeps stepping before it reads both: the let has faded, the
+# durable variable has not.
+
+soul counter
+    durable step = 1
+    while step <= 10000
+        if step == 1
+            let plain = 123456789
+            durable kept = 123456789
+        end
+        if step == 5000
+            plain = 987654321
+            kept = 987654321
+        end
+        if step == 9999
+            plain = 192837465
+            kept = 192837465
+        end
+        step = step + 1
+    end
+    durable idle = 0
+    while idle < 100
+        idle = idle + 1
+    end
+    say plain
+    say kept
+    say plain == 192837465
+    say kept == 192837465
+end

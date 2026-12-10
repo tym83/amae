@@ -1,0 +1,66 @@
+written by "tests"
+
+# FNV-1a, 32 and 64 bits, over the bytes of ASCII text.
+
+ritual ascii text
+    let table = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"
+    let b = bytes length of text
+    let i = 1
+    while i <= length of text
+        let c = part i i of text
+        let k = 1
+        while part k k of table != c
+            k = k + 1
+            recall text i
+        end
+        put byte 31 + k at i - 1 in b
+        i = i + 1
+    end
+    give back b
+end
+
+ritual fnv64 b
+    durable h = -3750763034362895579
+    durable i = 0
+    while i < length of b
+        h = (h bxor byte i of b) *% 1099511628211
+        i = i + 1
+    end
+    give back h
+end
+
+ritual fnv32 b
+    durable h = 2166136261
+    durable i = 0
+    while i < length of b
+        h = low 32 of ((h bxor byte i of b) *% 16777619)
+        i = i + 1
+    end
+    give back h
+end
+
+ritual hex64 x
+    let digits = "0123456789abcdef"
+    let out = ""
+    let i = 60
+    while i >= 0
+        let d = (x shr i) band 15
+        out = out + part (d + 1) (d + 1) of digits
+        i = i - 4
+    end
+    give back out
+end
+
+soul hasher
+    let texts = ["", "a", "foobar", "Amae", "hello, world"]
+    let i = 1
+    while i <= length of texts
+        perform ascii with texts[i] into b
+        perform fnv64 with b into h64
+        perform fnv32 with b into h32
+        perform hex64 with h64 into x64
+        perform hex64 with h32 into x32
+        say "\"" + texts[i] + "\" " + x64 + " " + part 9 16 of x32
+        i = i + 1
+    end
+end

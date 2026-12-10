@@ -1,0 +1,86 @@
+written by "tests"
+
+# CRC32C (Castagnoli), bit by bit, with the test vectors of RFC 3720 B.4.
+
+ritual hex32 x
+    let digits = "0123456789abcdef"
+    let out = ""
+    let i = 28
+    while i >= 0
+        let d = (x shr i) band 15
+        out = out + part (d + 1) (d + 1) of digits
+        i = i - 4
+    end
+    give back out
+end
+
+ritual crc32c b
+    durable crc = 4294967295
+    durable pos = 0
+    while pos < length of b
+        crc = crc bxor byte pos of b
+        let k = 0
+        while k < 8
+            let mask = 0 -% (crc band 1)
+            crc = (crc shr 1) bxor (2197175160 band mask)
+            k = k + 1
+        end
+        pos = pos + 1
+    end
+    give back (bnot crc) band 4294967295
+end
+
+ritual check name, b, expected
+    perform crc32c with b into got
+    perform hex32 with got into shown
+    if got == expected
+        say name + ": " + shown
+    else
+        say name + ": " + shown + ", expected something else"
+    end
+end
+
+soul crc
+    let zeros = bytes 32
+    perform check with "32 bytes of zeros", zeros, 2324772522
+
+    let ones = bytes 32
+    fill ones at 0 with 255 for 32
+    perform check with "32 bytes of ones", ones, 1655221059
+
+    let up = bytes 32
+    let i = 0
+    while i < 32
+        put byte i at i in up
+        i = i + 1
+    end
+    perform check with "32 incrementing bytes", up, 1188919630
+
+    let down = bytes 32
+    i = 0
+    while i < 32
+        put byte 31 - i at i in down
+        i = i + 1
+    end
+    perform check with "32 decrementing bytes", down, 289397596
+
+    # an iSCSI read command PDU
+    let pdu = bytes 48
+    put byte 1 at 0 in pdu
+    put byte 192 at 1 in pdu
+    put byte 20 at 16 in pdu
+    put byte 4 at 22 in pdu
+    put byte 20 at 27 in pdu
+    put byte 24 at 31 in pdu
+    put byte 40 at 32 in pdu
+    put byte 2 at 40 in pdu
+    perform check with "iSCSI read command", pdu, 3650501206
+
+    let digits = bytes 9
+    i = 0
+    while i < 9
+        put byte 49 + i at i in digits
+        i = i + 1
+    end
+    perform check with "123456789", digits, 3808858755
+end

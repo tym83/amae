@@ -1,0 +1,173 @@
+written by "tests"
+
+# Every mistake with bytes and machine words is an error that says what was
+# wrong and where; the last one is not endured and ends the program.
+
+soul careful
+    let b = bytes 4
+    let big = bytes 16
+    let l = [1]
+    endure
+        say bytes -1
+    when it hurts as pain
+        say pain
+    end
+    endure
+        say bytes "four"
+    when it hurts as pain
+        say pain
+    end
+    endure
+        say bytes 3000000000
+    when it hurts as pain
+        say pain
+    end
+    endure
+        say byte 4 of b
+    when it hurts as pain
+        say pain
+    end
+    endure
+        say u32 1 of b
+    when it hurts as pain
+        say pain
+    end
+    endure
+        say byte -1 of b
+    when it hurts as pain
+        say pain
+    end
+    endure
+        say u16 "x" of b
+    when it hurts as pain
+        say pain
+    end
+    endure
+        say byte 0 of l
+    when it hurts as pain
+        say pain
+    end
+    endure
+        say acquire u32 2 of big
+    when it hurts as pain
+        say pain
+    end
+    endure
+        put u32 1.5 at 0 in b
+    when it hurts as pain
+        say pain
+    end
+    endure
+        put byte 1 at 4 in b
+    when it hurts as pain
+        say pain
+    end
+    endure
+        put byte 1 at 0 in l
+    when it hurts as pain
+        say pain
+    end
+    endure
+        release u64 1 at 4 in big
+    when it hurts as pain
+        say pain
+    end
+    endure
+        say 1 udiv 0
+    when it hurts as pain
+        say pain
+    end
+    endure
+        say 1 urem 0
+    when it hurts as pain
+        say pain
+    end
+    endure
+        say 1.5 band 1
+    when it hurts as pain
+        say pain
+    end
+    endure
+        say bnot "x"
+    when it hurts as pain
+        say pain
+    end
+    endure
+        say bits of 1
+    when it hurts as pain
+        say pain
+    end
+    endure
+        say decimal of bits "x"
+    when it hurts as pain
+        say pain
+    end
+    endure
+        say low 8 of 2.5
+    when it hurts as pain
+        say pain
+    end
+    endure
+        copy -1 from b at 0 to b at 0
+    when it hurts as pain
+        say pain
+    end
+    endure
+        copy 2 from b at 3 to b at 0
+    when it hurts as pain
+        say pain
+    end
+    endure
+        copy 2 from b at 0 to b at 3
+    when it hurts as pain
+        say pain
+    end
+    endure
+        copy 1 from l at 0 to b at 0
+    when it hurts as pain
+        say pain
+    end
+    endure
+        copy 1 from b at 0 to l at 0
+    when it hurts as pain
+        say pain
+    end
+    endure
+        fill b at 0 with 1 for -1
+    when it hurts as pain
+        say pain
+    end
+    endure
+        fill b at 0 with 1.0 for 1
+    when it hurts as pain
+        say pain
+    end
+    endure
+        fill b at 3 with 1 for 2
+    when it hurts as pain
+        say pain
+    end
+    endure
+        say length of 5
+    when it hurts as pain
+        say pain
+    end
+    endure
+        say b < b
+    when it hurts as pain
+        say pain
+    end
+    endure
+        say b + 1
+    when it hurts as pain
+        say pain
+    end
+    endure
+        say b[1]
+    when it hurts as pain
+        say pain
+    end
+    say "all endured"
+    say u64 0 of b
+    say "never said"
+end

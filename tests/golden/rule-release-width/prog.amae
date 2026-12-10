@@ -1,0 +1,5 @@
+written by "tests"
+soul s
+ let b = bytes 4
+ release byte 1 at 0 in b
+end
