@@ -1413,6 +1413,17 @@ ritual statement_of head, j
     perform statement_of_world with head, j
 end
 
+# `ask machine c into x`: a command to the kernel the program runs in, on
+# every platform. The answer comes as an event; the soul waits for it.
+ritual ask_machine
+    perform expr_fn into command
+    perform expect_word with "into"
+    perform a_name into name
+    perform slot_of with name into slot
+    perform add_ins with "OP_MACHINE", ", .a=" + command + ", .var=" + slot + ", .var2=-1, .unit=-1", "{ Value c = " + command + "(w, s); return t_machine(w, s, " + slot + ", c); }"
+    perform line_done
+end
+
 # What a soul does with lists and maps, the world and its own mistakes.
 ritual statement_of_world head, j
     if head == "put" or head == "remove"
@@ -1435,6 +1446,11 @@ ritual statement_of_world head, j
         give back 0
     end
     if head == "ask"
+        perform is_word with "machine" into kernel
+        if kernel
+            perform ask_machine
+            give back 0
+        end
         perform needs_host with "ask world"
         perform expect_word with "world"
         perform expr_fn into command

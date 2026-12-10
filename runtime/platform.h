@@ -26,4 +26,8 @@ _Noreturn void pf_out_of_memory(void);               /* after "amae: out of memo
 int      pf_letter_send(int instance, const void *msg, size_t n);  /* 1 sent, 0 when full (a space event follows), negative on error */
 uint64_t pf_epoch(void);                             /* this start of the instance; later starts are larger */
 uint64_t pf_absence_ns(void);                        /* how long a silent neighbour is waited for */
+/* the machine (design 6.5): a command as canonical JSON; 0 when accepted, its
+ * answer comes later as an answer event with the same request; negative when
+ * refused at once (-38: there is no machine here) */
+int      pf_machine(uint32_t request_id, const char *json, size_t n);
 #endif

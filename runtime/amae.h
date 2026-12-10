@@ -39,7 +39,8 @@ enum {
     OP_SET, OP_PUT, OP_REMOVE, OP_ASK, OP_LISTEN, OP_READ, OP_WRITE, OP_APPEND,
     OP_SLEEP, OP_ENDURE, OP_ENDURED,
     OP_SEND, OP_RECEIVE, OP_THANK, OP_HOPE, OP_ADMIT, OP_APOLOGIZE, OP_TAKE_BACK,
-    OP_CONSENT, OP_WITHDRAW, OP_TOGETHER, OP_TOGETHER_END, OP_GUARD
+    OP_CONSENT, OP_WITHDRAW, OP_TOGETHER, OP_TOGETHER_END, OP_GUARD,
+    OP_MACHINE
 };
 
 enum { TO_NAMED = 0, TO_ANYONE = 1, TO_WORLD = 2 };
@@ -181,5 +182,7 @@ int t_apologize(World *w, Soul *s, const Ins *ins, Value scar);
 int t_together(World *w, Soul *s, const Ins *ins);
 int t_together_end(World *w, Soul *s, const Ins *ins);
 int t_guard(World *w, Soul *s, Value key);
+/* ask machine c into x: a command to the kernel the program runs in (design 6.5) */
+int t_machine(World *w, Soul *s, int slot, Value command);
 
 #endif

@@ -1,0 +1,15 @@
+# Scenario machine-slow-answer (design section 12): the machine answers after
+# the deadline (AMAE_MACHINE_DEADLINE=1, the kernel two seconds late). The
+# asking statement fails with an error the soul endures, and the answer that
+# comes later is dropped.
+written by "tests"
+soul asker
+    endure
+        ask machine {"do": "lineage", "index": 0} into r
+        say "asker: the machine answered"
+    when it hurts as pain
+        say "asker: " + pain
+    end
+    wait 3 seconds
+    say "asker: done"
+end

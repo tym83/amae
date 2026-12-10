@@ -2,8 +2,19 @@
 #include "../lib/fmt.h"
 #include "io.h"
 static const uint16_t ports[] = {0x3f8, 0x2f8, 0x3e8, 0x2e8};
-/* One lock for the whole machine, shared by every instance. */
+/* One lock for the whole machine, shared by every instance. It holds the
+ * local APIC id of its owner plus one, so that the machine can let go of the
+ * lock of a CPU it stopped. */
 static unsigned serial_lock;
+static unsigned owner(void) { return (*(volatile uint32_t *)0xfee00020 >> 24) + 1; }
+static void lock(void) {
+    unsigned me = owner();
+    for (;;) {
+        unsigned free_lock = 0;
+        if (__atomic_compare_exchange_n(&serial_lock, &free_lock, me, 0, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)) return;
+        __asm__ volatile("pause");
+    }
+}
 void bare_serial_init(void) {
     for (int i = 0; i < 4; i++) {
         uint16_t p = ports[i];
@@ -32,7 +43,7 @@ static void line_out(int me, int stream) {
 }
 void pf_write(int stream, const char *s, size_t n) {
     if (stream < 1 || stream > 4) return;
-    while (__atomic_exchange_n(&serial_lock, 1, __ATOMIC_ACQUIRE)) __asm__ volatile("pause");
+    lock();
     if (bare_instances <= 1 || stream == 4) put(stream, s, n);
     else {
         int me = bare_me();
@@ -45,7 +56,7 @@ void pf_write(int stream, const char *s, size_t n) {
 }
 void bare_flush_lines(void) {
     if (bare_instances <= 1) return;
-    while (__atomic_exchange_n(&serial_lock, 1, __ATOMIC_ACQUIRE)) __asm__ volatile("pause");
+    lock();
     int me = bare_me();
     for (int stream = 1; stream <= 3; stream++)
         if (used[me][stream - 1]) {
@@ -53,4 +64,15 @@ void bare_flush_lines(void) {
             line_out(me, stream);
         }
     __atomic_store_n(&serial_lock, 0, __ATOMIC_RELEASE);
+}
+
+void bare_log_line(const char *s, size_t n) {
+    lock();
+    put(3, s, n);
+    __atomic_store_n(&serial_lock, 0, __ATOMIC_RELEASE);
+}
+void bare_serial_release(uint32_t apic, int instance) {
+    unsigned held = apic + 1;
+    __atomic_compare_exchange_n(&serial_lock, &held, 0, 0, __ATOMIC_RELEASE, __ATOMIC_RELAXED);
+    for (int stream = 0; stream < 3; stream++) used[instance][stream] = 0;
 }

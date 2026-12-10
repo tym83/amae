@@ -147,6 +147,12 @@ test-bare: $(BUILD)/tc-core build/bare/libamae.a runtime/bare/kernel.o
 test-letters: $(BUILD)/tc-core build/bare/libamae.a runtime/bare/kernel.o wasm-hosts
 	AMAE_WASM_BUILD=$(abspath $(WASM_BUILD)) python3 tests/letters/run.py $(LETTERS)
 
+# ask machine: the circle of three slots on hosted, bare and wasm, split and
+# the slow answer (tests/machine/run.py).
+.PHONY: test-machine
+test-machine: $(BUILD)/tc-core build/bare/libamae.a runtime/bare/kernel.o wasm-hosts
+	AMAE_WASM_BUILD=$(abspath $(WASM_BUILD)) python3 tests/machine/run.py $(MACHINE)
+
 # Use bin/run-bare when the caller needs the program's exit status.
 run-bare:
 	@bin/run-bare $(PROG) $(ARGS); code=$$?; echo "exit $$code"

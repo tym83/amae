@@ -1,71 +1,462 @@
-#!/bin/sh
-# amae-machine: several hosted instances of Amae over one machine file, whose
-# souls write each other letters (design 6.4).
-#
-#   amae-machine 3 prog.amae               three instances of one program
-#   amae-machine a.amae b.amae c.amae      one instance of each program
-#   amae-machine -o DIR ...                each instance's output in DIR/<i>.out,
-#                                          DIR/<i>.err and its exit code in DIR/<i>.code
-#
-# Without -o every line an instance says or complains is shown with its
-# number. The machine exits with the first nonzero exit code of its
-# instances, in their order, or 0. Instances read AMAE_ABSENCE (milliseconds)
-# for how long a silent neighbour is waited for.
-set -e
-home=${AMAE_HOME:-$(cd "$(dirname "$0")/.." && pwd)}
-usage() {
-    echo 'amae: usage: amae-machine [-o dir] (count program.amae | program.amae...)' >&2
-    exit 64
-}
-out=
-case $1 in
-    -o) [ $# -ge 2 ] || usage; out=$2; shift 2 ;;
-    --help) usage ;;
-esac
-[ $# -ge 1 ] || usage
-count=
-case $1 in
-    *[!0-9]*) ;;
-    *) count=$1; shift; [ $# -eq 1 ] || usage ;;
-esac
-[ $# -ge 1 ] || usage
-work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
-programs=
-i=0
-if [ -n "$count" ]; then
-    [ "$count" -ge 1 ] && [ "$count" -le 8 ] || usage
-    "$home/bin/tc" "$1" -o "$work/prog"
-    while [ $i -lt "$count" ]; do programs="$programs $work/prog"; i=$((i + 1)); done
-else
-    for source in "$@"; do
-        "$home/bin/tc" "$source" -o "$work/prog$i"
-        programs="$programs $work/prog$i"
-        i=$((i + 1))
-    done
-fi
-[ -z "$out" ] || mkdir -p "$out"
-AMAE_MACHINE=$work/machine
-export AMAE_MACHINE
-i=0
-pids=
-for program in $programs; do
-    if [ -n "$out" ]; then
-        ( set +e; AMAE_INSTANCE=$i "$program" > "$out/$i.out" 2> "$out/$i.err"; echo $? > "$out/$i.code" ) &
-    else
-        ( set +e; AMAE_INSTANCE=$i "$program" 2>&1; echo "exit $?" ) 2>&1 | sed "s/^/$i: /" &
-    fi
-    pids="$pids $!"
-    i=$((i + 1))
-done
-for pid in $pids; do wait "$pid" || true; done
-code=0
-if [ -n "$out" ]; then
-    i=0
-    for program in $programs; do
-        c=$(cat "$out/$i.code")
-        [ "$code" -ne 0 ] || code=$c
-        i=$((i + 1))
-    done
-fi
-exit "$code"
+#!/usr/bin/env python3
+"""amae-machine: a machine of hosted Amae instances (design 6.4 and 6.5).
+
+    amae-machine [options] COUNT PROGRAM.amae       COUNT slots of one program
+    amae-machine [options] PROGRAM.amae...          one slot for each program
+    amae-machine [options] --image NAME=PROGRAM.amae... --genesis NAME,NAME,...
+
+Every slot runs one instance over one machine file, so the souls of the
+instances write each other letters. The machine also plays the kernel for
+`ask machine`: it keeps the lineage of generations, and stops and starts
+slots. Slot k starts as generation k + 1 of the image the genesis names for
+it (with COUNT or a list of programs, the programs themselves); a program
+reads its slot with world "AMAE_INSTANCE" and its generation with world
+"AMAE_GENERATION".
+
+Options:
+  -o DIR                each slot's output in DIR/<k>.out and DIR/<k>.err (the
+                        generations of a slot one after another), its last exit
+                        code in DIR/<k>.code, the process of its running
+                        generation in DIR/<k>.pid, the lineage in DIR/lineage.jsonl and
+                        what the machine did in DIR/machine.log
+  --image NAME=PROGRAM  an image of the archive: a program a generation may run
+  --genesis A,B,...     the image of each slot's first generation
+  --answer-delay=MS     answer every request MS milliseconds late (for tests)
+
+Without -o every line a slot says or complains is shown after its number,
+and what the machine does after `machine:`. The machine exits when no slot
+runs any more, with the first nonzero exit code of the slots, in their order,
+or 0. Instances read AMAE_ABSENCE (milliseconds) for how long a silent
+neighbour is waited for.
+"""
+import ctypes
+import json
+import mmap
+import os
+import platform
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+
+HOME = os.environ.get('AMAE_HOME') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# The machine file of runtime/hosted.c, version 2.
+MAGIC, VERSION = 0x48434d45414d41, 2
+INSTANCES, RING = 8, 65536
+HEADER, INSTANCE = 64, 64
+RINGS = HEADER + INSTANCES * INSTANCE
+KERNEL = RINGS + INSTANCES * INSTANCES * (128 + RING)
+BOX_ENTRIES, MAIL = 4, 4096
+BOX = 128 + 2 * BOX_ENTRIES * MAIL
+BOXES = KERNEL + 64
+SIZE = BOXES + INSTANCES * BOX
+
+# Statuses of the answers, as in the operating system's shared/spec.md.
+EPERM, ENOENT, EIO, ECONFLICT, EINVAL, ENOSYS = -1, -2, -5, -17, -22, -38
+RECORD_MAX = 1024
+FIELDS = {'kind': str, 'index': int, 'round': int, 'generation': int, 'parent': int, 'slot': int,
+          'author': int, 'image': str, 'verdict': str, 'reason': str}
+
+
+class Lineage:
+    """The archive of generations and their lineage: the test kernel's rules,
+    the same as the bare test kernel's (runtime/bare/kernel.c). Records are
+    kept as the JSON they were written in, with their index in front."""
+
+    def __init__(self, images, genesis):
+        self.images = images            # name -> what runs it
+        self.records = []               # (text, parsed)
+        for k, name in enumerate(genesis):
+            text = '{"index":%d,"kind":"genesis","generation":%d,"slot":%d,"image":%s}' % (
+                k, k + 1, k, json.dumps(name))
+            self.records.append((text, json.loads(text)))
+        self.slots = len(genesis)
+
+    def generation(self, g):
+        for text, r in self.records:
+            if r['kind'] in ('genesis', 'generation') and r.get('generation') == g:
+                return r
+        return None
+
+    def read(self, i):
+        """Record i, or the newest for -1 (LINEAGE_HEAD)."""
+        if i < 0:
+            return (0, self.records[-1][0].encode()) if self.records else (ENOENT, b'')
+        if i < len(self.records):
+            return 0, self.records[i][0].encode()
+        return ENOENT, b''
+
+    def write(self, text):
+        """0 and the index of the record appended, or a negative status."""
+        if len(text.encode()) > RECORD_MAX - 16:
+            return EINVAL, 0
+        try:
+            r = json.loads(text, object_pairs_hook=lambda pairs: pairs)
+        except ValueError:
+            return EINVAL, 0
+        if not isinstance(r, list):
+            return EINVAL, 0
+        fields = {}
+        for k, v in r:
+            want = FIELDS.get(k)
+            # texts are taken only as they need no escapes, as on bare
+            if want is None or type(v) is not want or (want is str and any(c in '"\\' or c < ' ' for c in v)):
+                return EINVAL, 0
+            fields[k] = v
+        kind = fields.get('kind')
+        if kind is None:
+            return EINVAL, 0
+        if 'index' in fields and fields['index'] != len(self.records):
+            return ECONFLICT, 0
+        if len(self.records) == 64:
+            return EIO, 0
+        if kind == 'genesis':
+            return EPERM, 0
+        if kind == 'generation':
+            if not all(k in fields for k in ('generation', 'parent', 'slot', 'image')):
+                return EINVAL, 0
+            if not 0 <= fields['slot'] < self.slots:
+                return EINVAL, 0
+            newest = max(r['generation'] for _, r in self.records if r['kind'] in ('genesis', 'generation'))
+            if fields['generation'] != newest + 1:
+                return EPERM, 0
+            if self.generation(fields['parent']) is None or fields['image'] not in self.images:
+                return ENOENT, 0
+        elif kind == 'decision':
+            if 'generation' not in fields or 'verdict' not in fields:
+                return EINVAL, 0
+            if self.generation(fields['generation']) is None:
+                return ENOENT, 0
+        elif kind == 'rollback':
+            if 'generation' not in fields or 'slot' not in fields:
+                return EINVAL, 0
+            g = self.generation(fields['generation'])
+            if g is None:
+                return ENOENT, 0
+            if g['slot'] != fields['slot']:
+                return EPERM, 0
+        else:
+            return EINVAL, 0
+        index = len(self.records)
+        if 'index' not in fields:
+            text = '{"index":%d,' % index + text.lstrip()[1:]
+        self.records.append((text, json.loads(text)))
+        return 0, index
+
+    def start(self, slot, g):
+        """0 and the image of generation g for slot, or a negative status."""
+        if not 0 <= slot < self.slots:
+            return EINVAL, None
+        r = self.generation(g)
+        if r is None:
+            return ENOENT, None
+        if r['slot'] != slot:
+            return EPERM, None
+        return 0, r['image']
+
+
+def command(text):
+    """The core's canonical command (runtime/lib/machine.h) as a dict, or None."""
+    try:
+        c = json.loads(text, object_pairs_hook=lambda pairs: pairs)
+    except ValueError:
+        return None
+    if not isinstance(c, list) or not c or c[0][0] != 'do':
+        return None
+    d = dict(c)
+    if d['do'] == 'record':
+        prefix = '{"do":"record",'
+        if not text.startswith(prefix):
+            return None
+        d['record'] = '{' + text[len(prefix):]
+    return d
+
+
+def answer(status, body=b''):
+    return struct.pack('<i', status) + body
+
+
+class Futex:
+    """Wakes an instance waiting on its doorbell (Linux), or its wake-up pipe."""
+
+    def __init__(self, mm, path):
+        self.mm, self.path = mm, path
+        self.libc = None
+        if sys.platform.startswith('linux'):
+            self.libc = ctypes.CDLL(None, use_errno=True)
+            self.number = {'x86_64': 202, 'aarch64': 98}.get(platform.machine())
+
+    def wake(self, i):
+        at = HEADER + i * INSTANCE + 16
+        bell = (struct.unpack_from('<I', self.mm, at)[0] + 1) & 0xffffffff
+        struct.pack_into('<I', self.mm, at, bell)
+        if self.libc is not None and self.number is not None:
+            address = ctypes.addressof(ctypes.c_uint32.from_buffer(self.mm, at))
+            self.libc.syscall(self.number, ctypes.c_void_p(address), 1, 1 << 30, None, None, 0)
+        else:
+            try:
+                fd = os.open('%s.%d.wake' % (self.path, i), os.O_WRONLY | os.O_NONBLOCK)
+                os.write(fd, b'\0')
+                os.close(fd)
+            except OSError:
+                pass
+
+
+class Machine:
+    def __init__(self, images, genesis, out, delay_ms):
+        self.work = tempfile.mkdtemp(prefix='amae-machine-')
+        self.binaries = {}
+        for name, source in images.items():
+            binary = os.path.join(self.work, 'image-' + name)
+            subprocess.run([os.path.join(HOME, 'bin/tc'), source, '-o', binary], check=True)
+            self.binaries[name] = binary
+        self.lineage = Lineage(images, genesis)
+        self.out = out
+        self.delay = delay_ms / 1000.0
+        self.path = os.path.join(self.work, 'machine')
+        fd = os.open(self.path, os.O_RDWR | os.O_CREAT | os.O_EXCL | getattr(os, 'O_NOFOLLOW', 0), 0o600)
+        os.ftruncate(fd, SIZE)
+        self.mm = mmap.mmap(fd, SIZE)
+        os.close(fd)
+        struct.pack_into('<Q', self.mm, 8, VERSION)
+        struct.pack_into('<q', self.mm, KERNEL, os.getpid())
+        struct.pack_into('<Q', self.mm, 0, MAGIC)
+        self.bell = Futex(self.mm, self.path)
+        self.slots = [None] * len(genesis)     # the process running in each slot
+        self.codes = [None] * len(genesis)
+        self.later = []                         # (when, slot, id, bytes): delayed answers
+        self.printers = []
+        self.log = open(os.path.join(out, 'machine.log'), 'w') if out else None
+
+    def say(self, line):
+        if self.log:
+            self.log.write(line + '\n')
+            self.log.flush()
+        else:
+            sys.stderr.write('machine: ' + line + '\n')
+            sys.stderr.flush()
+
+    def u64(self, at, value=None):
+        if value is None:
+            return struct.unpack_from('<Q', self.mm, at)[0]
+        struct.pack_into('<Q', self.mm, at, value)
+
+    def box(self, k):
+        return BOXES + k * BOX
+
+    # ---------------------------------------------------------- the slots
+
+    def start(self, k, g, image):
+        self.stop(k)
+        b = self.box(k)
+        self.u64(b + 64, self.u64(b))               # requests of an earlier start are dropped
+        self.later = [x for x in self.later if x[1] != k]
+        env = dict(os.environ, AMAE_MACHINE=self.path, AMAE_INSTANCE=str(k), AMAE_GENERATION=str(g))
+        if self.out:
+            out = open(os.path.join(self.out, '%d.out' % k), 'ab')
+            err = open(os.path.join(self.out, '%d.err' % k), 'ab')
+            p = subprocess.Popen([self.binaries[image]], env=env, stdout=out, stderr=err, stdin=subprocess.DEVNULL)
+            out.close()
+            err.close()
+            with open(os.path.join(self.out, '%d.pid' % k), 'w') as f:
+                f.write('%d\n' % p.pid)
+        else:
+            p = subprocess.Popen([self.binaries[image]], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                 stdin=subprocess.DEVNULL)
+            t = threading.Thread(target=self.show, args=(k, p), daemon=True)
+            t.start()
+            self.printers.append(t)
+        self.slots[k] = p
+        self.say('slot %d started generation %d' % (k, g))
+
+    def show(self, k, p):
+        for line in p.stdout:
+            sys.stdout.write('%d: %s' % (k, line.decode(errors='replace')))
+            sys.stdout.flush()
+
+    def stop(self, k):
+        p = self.slots[k]
+        if p is None:
+            return
+        running = p.poll() is None
+        if running:
+            p.kill()
+        p.wait()
+        if not running:
+            self.ended(k, p)
+        self.slots[k] = None
+        if running:
+            self.say('slot %d stopped' % k)
+
+    def ended(self, k, p):
+        self.codes[k] = p.returncode
+        if self.out:
+            with open(os.path.join(self.out, '%d.code' % k), 'w') as f:
+                f.write('%d\n' % p.returncode)
+        else:
+            sys.stdout.write('%d: exit %d\n' % (k, p.returncode))
+            sys.stdout.flush()
+
+    # ------------------------------------------------------ the requests
+
+    def serve(self, k, request_id, text):
+        c = command(text)
+        if c is None:
+            return answer(EINVAL)
+        op = c['do']
+        if op == 'lineage':
+            status, body = self.lineage.read(c['index'])
+            return answer(status, body)
+        if op == 'record':
+            status, index = self.lineage.write(c['record'])
+            return answer(status, struct.pack('<I', index) if status == 0 else b'')
+        if op == 'stop':
+            if not 0 <= c['slot'] < len(self.slots):
+                return answer(EINVAL)
+            self.stop(c['slot'])
+            return None if c['slot'] == k else answer(0, struct.pack('<I', 1))
+        status, image = self.lineage.start(c['slot'], c['gen'])
+        if status:
+            return answer(status)
+        self.start(c['slot'], c['gen'], image)
+        return None if c['slot'] == k else answer(0, struct.pack('<I', 1))
+
+    def reply(self, k, request_id, data):
+        if self.slots[k] is None or self.slots[k].poll() is not None:
+            return
+        b = self.box(k)
+        head, tail = self.u64(b + 72), self.u64(b + 8)
+        if head - tail >= BOX_ENTRIES:
+            return                              # it does not read: the request times out
+        at = b + 128 + (BOX_ENTRIES + head % BOX_ENTRIES) * MAIL
+        struct.pack_into('<II', self.mm, at, request_id, len(data))
+        self.mm[at + 8:at + 8 + len(data)] = data
+        self.u64(b + 72, head + 1)
+        self.bell.wake(k)
+
+    def requests(self):
+        for k in range(len(self.slots)):
+            if self.slots[k] is None:
+                continue
+            b = self.box(k)
+            while self.slots[k] is not None and self.u64(b + 64) != self.u64(b):
+                tail = self.u64(b + 64)
+                at = b + 128 + (tail % BOX_ENTRIES) * MAIL
+                request_id, n = struct.unpack_from('<II', self.mm, at)
+                text = bytes(self.mm[at + 8:at + 8 + min(n, MAIL - 8)]).decode(errors='replace')
+                self.u64(b + 64, tail + 1)
+                data = self.serve(k, request_id, text)
+                if data is None:
+                    continue
+                if self.delay:
+                    self.later.append((time.monotonic() + self.delay, k, request_id, data))
+                else:
+                    self.reply(k, request_id, data)
+
+    def run(self):
+        for k, text in enumerate(self.lineage.records):
+            self.start(k, k + 1, json.loads(text[0])['image'])
+        while True:
+            self.requests()
+            now = time.monotonic()
+            due = [x for x in self.later if x[0] <= now]
+            self.later = [x for x in self.later if x[0] > now]
+            for _, k, request_id, data in due:
+                self.reply(k, request_id, data)
+            for k, p in enumerate(self.slots):
+                if p is not None and p.poll() is not None:
+                    self.ended(k, p)
+                    self.slots[k] = None
+            if all(p is None for p in self.slots):
+                break
+            time.sleep(0.002)
+        for t in self.printers:
+            t.join()
+        if self.out:
+            with open(os.path.join(self.out, 'lineage.jsonl'), 'w') as f:
+                for text, _ in self.lineage.records:
+                    f.write(text + '\n')
+        struct.pack_into('<q', self.mm, KERNEL, 0)
+        code = next((c for c in self.codes if c), 0)
+        return code if code is not None else 0
+
+    def close(self):
+        for p in self.slots:
+            if p is not None and p.poll() is None:
+                p.kill()
+        shutil.rmtree(self.work, ignore_errors=True)
+
+
+def usage():
+    sys.stderr.write('amae: usage: amae-machine [-o dir] [--answer-delay=MS] '
+                     '(count program.amae | program.amae... | --image name=program.amae... --genesis name,...)\n')
+    sys.exit(64)
+
+
+def main(argv):
+    out, images, genesis, delay = None, {}, None, 0
+    rest = []
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a == '-o' and i + 1 < len(argv):
+            out = argv[i + 1]
+            i += 2
+            continue
+        if a == '--image' and i + 1 < len(argv) and '=' in argv[i + 1]:
+            name, source = argv[i + 1].split('=', 1)
+            images[name] = source
+            i += 2
+            continue
+        if a == '--genesis' and i + 1 < len(argv):
+            genesis = argv[i + 1].split(',')
+            i += 2
+            continue
+        if a.startswith('--answer-delay='):
+            try:
+                delay = int(a.split('=', 1)[1])
+            except ValueError:
+                usage()
+            i += 1
+            continue
+        if a.startswith('-'):
+            usage()
+        rest.append(a)
+        i += 1
+    if images or genesis:
+        if rest or not images or not genesis or any(g not in images for g in genesis):
+            usage()
+    elif len(rest) == 2 and rest[0].isdigit():
+        count = int(rest[0])
+        if not 1 <= count <= INSTANCES:
+            usage()
+        images = {'program': rest[1]}
+        genesis = ['program'] * count
+    elif rest:
+        if len(rest) > INSTANCES:
+            usage()
+        images = {'program%d' % k: source for k, source in enumerate(rest)}
+        genesis = list(images)
+    else:
+        usage()
+    if len(genesis) > INSTANCES:
+        usage()
+    if out:
+        os.makedirs(out, exist_ok=True)
+    try:
+        machine = Machine(images, genesis, out, delay)
+    except subprocess.CalledProcessError as error:
+        sys.stderr.write('amae: an image did not compile: %s\n' % error.cmd[1])
+        return 1
+    try:
+        return machine.run()
+    finally:
+        machine.close()
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,10 @@
+{"index":0,"kind":"genesis","generation":1,"slot":0,"image":"slot-0"}
+{"index":1,"kind":"genesis","generation":2,"slot":1,"image":"slot-1"}
+{"index":2,"kind":"genesis","generation":3,"slot":2,"image":"slot-2"}
+{"index":3,"kind":"generation","round":1,"generation":4,"parent":1,"slot":0,"author":1,"image":"slot-0"}
+{"index":4,"kind":"decision","round":1,"generation":4,"author":2,"verdict":"keep"}
+{"index":5,"kind":"generation","round":2,"generation":5,"parent":2,"slot":1,"author":2,"image":"bad-1"}
+{"index":6,"kind":"decision","round":2,"generation":5,"author":0,"verdict":"reject"}
+{"index":7,"kind":"rollback","round":2,"generation":2,"slot":1,"author":0}
+{"index":8,"kind":"generation","round":3,"generation":6,"parent":3,"slot":2,"author":0,"image":"slot-2"}
+{"index":9,"kind":"decision","round":3,"generation":6,"author":1,"verdict":"keep"}

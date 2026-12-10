@@ -1,0 +1,6 @@
+keeper0: generation 1 begins
+keeper0: generation 4 begins
+keeper0: generation 4 is kept
+keeper0: generation 5 of slot 1 is rejected; slot 1 returns to generation 2
+keeper0: round 3 writes generation 6 for slot 2
+keeper0: the circle is closed

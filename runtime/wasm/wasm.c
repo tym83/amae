@@ -13,6 +13,10 @@
 #include "alloc.h"
 #include "events.h"
 #include "imports.h"
+#include "../lib/machine.h"
+
+/* stop and start the machine itself (shared/spec.md, SLOT_RESET) */
+#define AMAE_SLOT_RESET 0x100
 
 extern const Program *amae_program(void);
 
@@ -59,20 +63,33 @@ int pf_letter_send(int instance, const void *msg, size_t n) {
 uint64_t pf_epoch(void) { return start.wall_clock_ns ? start.wall_clock_ns : start.seed | 1; }
 uint64_t pf_absence_ns(void) { return start.absence_ns; }
 
-/* The machine's requests (PR 4) use the remaining imports. They are bound
- * from the first interface version, so the module's import section is the
- * same list in every version that speaks it. */
-__attribute__((used)) int wasm_lineage_read(uint32_t request, uint32_t generation) {
-    return amae_import_lineage_read((int32_t)request, (int32_t)generation);
-}
-__attribute__((used)) int wasm_lineage_write(uint32_t request, const void *record, size_t n) {
-    return amae_import_lineage_write((int32_t)request, (int32_t)(uintptr_t)record, (int32_t)n);
-}
-__attribute__((used)) int wasm_slot_stop(uint32_t request, uint32_t slot) {
-    return amae_import_slot_stop((int32_t)request, (int32_t)slot);
-}
-__attribute__((used)) int wasm_slot_start(uint32_t request, uint32_t slot, uint32_t generation) {
-    return amae_import_slot_start((int32_t)request, (int32_t)slot, (int32_t)generation);
+/* `ask machine` (design 6.5): the core's canonical command becomes one of
+ * the four asynchronous imports; the answer comes as an answer event. A
+ * lineage record travels as its JSON, {FIELDS} of the command; the newest
+ * record is index -1, which the kernel reads as LINEAGE_HEAD. Kept
+ * when no program asks, so every module imports all seven functions. */
+__attribute__((used)) int pf_machine(uint32_t request_id, const char *json, size_t n) {
+    AmaeMachineCommand c;
+    if (!amae_machine_command(json, n, &c)) return -22;
+    int32_t id = (int32_t)request_id;
+    switch (c.op) {
+    case AMAE_MC_LINEAGE:
+        return amae_import_lineage_read(id, (int32_t)c.index);   /* -1 is LINEAGE_HEAD */
+    case AMAE_MC_RECORD: {
+        size_t m = c.nfields + 2;
+        char *record = oom(pf_alloc(m));
+        record[0] = '{';
+        amae_memcpy(record + 1, c.fields, c.nfields);
+        record[m - 1] = '}';
+        int r = amae_import_lineage_write(id, (int32_t)(uintptr_t)record, (int32_t)m);
+        pf_free(record);
+        return r;
+    }
+    case AMAE_MC_STOP:
+        return amae_import_slot_stop(id, (int32_t)(c.slot | (c.reset ? AMAE_SLOT_RESET : 0)));
+    default:
+        return amae_import_slot_start(id, (int32_t)c.slot, (int32_t)c.gen);
+    }
 }
 
 /* ------------------------------------------------------------- the exports */

@@ -298,10 +298,12 @@ void pf_end_world(World *w) {
  * platform drains the rings, notices space and decides absence, and hands the
  * core what it found as events. */
 #define MACHINE_MAGIC 0x48434d45414d41ULL   /* "AMAEMCH" */
-#define MACHINE_VERSION 1
+#define MACHINE_VERSION 2
 #define MACHINE_INSTANCES 8
 #define RING_SIZE 65536
 #define LETTER_MAX 4096
+#define BOX_ENTRIES 4
+#define BOX_BYTES 4088
 
 typedef struct {
     uint64_t head, reset, waiting, pad0[5];     /* written by the sender */
@@ -316,10 +318,22 @@ typedef struct {
     uint64_t pad1[4];
 } MachineInstance;
 
+/* Requests to the kernel and its answers (design 6.5): bin/amae-machine plays
+ * the kernel. Each direction is a ring of BOX_ENTRIES mails with one writer. */
+typedef struct { uint32_t id, len; unsigned char bytes[BOX_BYTES]; } MachineMail;
+typedef struct {
+    uint64_t req_head, ans_tail, pad0[6];       /* written by the instance */
+    uint64_t req_tail, ans_head, pad1[6];       /* written by the kernel */
+    MachineMail req[BOX_ENTRIES], ans[BOX_ENTRIES];
+} MachineBox;
+
 typedef struct {
     uint64_t magic, version, epochs, pad[5];
     MachineInstance inst[MACHINE_INSTANCES];
     MachineRing ring[MACHINE_INSTANCES][MACHINE_INSTANCES];   /* [from][to] */
+    int64_t kernel;                             /* the pid of the kernel, 0 when none plays it */
+    uint64_t pad2[7];
+    MachineBox box[MACHINE_INSTANCES];
 } Machine;
 
 static Machine *machine;
@@ -433,6 +447,8 @@ static void machine_open(void) {
         peer[j].state = -1;
         peer[j].space = LOAD(&out->space);
     }
+    /* answers meant for an earlier start of this instance are not for us */
+    STORE(&machine->box[me].ans_tail, LOAD(&machine->box[me].ans_head));
     STORE(&mine->epoch, my_epoch);
 #ifdef __linux__
     pthread_t thread;
@@ -486,6 +502,22 @@ int pf_letter_send(int to, const void *msg, size_t n) {
     return 1;
 }
 
+/* A command for the kernel goes into this instance's box; its answer comes
+ * back through the box and the doorbell. */
+int pf_machine(uint32_t request_id, const char *json, size_t n) {
+    if (!machine || !LOAD(&machine->kernel)) return -38;
+    if (n > BOX_BYTES) return -22;
+    MachineBox *b = &machine->box[me];
+    uint64_t head = b->req_head;
+    if (head - LOAD(&b->req_tail) >= BOX_ENTRIES) return -11;
+    MachineMail *m = &b->req[head % BOX_ENTRIES];
+    m->id = request_id;
+    m->len = (uint32_t)n;
+    memcpy(m->bytes, json, n);
+    STORE(&b->req_head, head + 1);
+    return 0;
+}
+
 static int machine_event(World *w, int kind, int from, uint32_t state, const char *bytes, size_t n) {
     AmaeEvent e = {0};
     e.kind = (uint32_t)kind;
@@ -504,6 +536,22 @@ static int machine_event(World *w, int kind, int from, uint32_t state, const cha
 static int machine_events(World *w) {
     if (!machine) return -1;
     int last = -1;
+    MachineBox *box = &machine->box[me];
+    while (last < AMAE_EXIT_BASE && box->ans_tail != LOAD(&box->ans_head)) {
+        MachineMail *m = &box->ans[box->ans_tail % BOX_ENTRIES];
+        unsigned char answer[BOX_BYTES];
+        uint32_t id = m->id, len = m->len <= BOX_BYTES ? m->len : 0;
+        memcpy(answer, m->bytes, len);
+        STORE(&box->ans_tail, box->ans_tail + 1);
+        AmaeEvent e = {0};
+        e.kind = AMAE_EVENT_ANSWER;
+        e.time_ns = pf_monotonic_ns();
+        e.number = id;
+        e.bytes = (const char *)answer;
+        e.n = len;
+        last = amae_world_event(w, &e);
+        machine_progress();
+    }
     uint64_t now = pf_monotonic_ns();
     for (int j = 0; j < MACHINE_INSTANCES && last < AMAE_EXIT_BASE; j++) {
         if (j == me) continue;

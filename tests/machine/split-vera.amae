@@ -1,0 +1,22 @@
+# Vera of scenario split (split.amae): after `vera: ready to end` the harness
+# stops her past the absence period.
+written by "tests"
+learn "split.amae"
+
+soul ana is elsewhere
+
+soul vera
+    let saw = "apart"
+    consent to ana
+    together with ana
+        receive from ana into said
+        send ana "vera is here"
+        say "vera: ready to end"
+        wait 1 seconds
+        saw = "together"
+    apart
+        saw = "apart"
+    end
+    say "vera: " + saw
+    perform decide with "vera", 1, saw
+end
