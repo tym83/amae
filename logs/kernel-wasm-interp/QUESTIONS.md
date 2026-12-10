@@ -170,7 +170,12 @@ bench-wasm on hosted, and no shell module exists yet.
   Amae shell (tests/kernel/bench/shell.amae) answering fifteen lines sent as
   letters, as the latency of one shell event; and `gs_match` for 64 modules
   and four processors of sixteen slices (tests/kernel/bench/gs-match.amae),
-  the difference between five passes and none. `--record` writes them into
+  the difference between five passes and none. gs_match is the relations
+  kernel's own code, compiled natively, not a module the interpreter runs,
+  so this program is compiled by bin/tc and timed as a process (the best of
+  three runs); its number is `kernel_hosted_gs_match_64_ms`. Run through the
+  interpreter, one pass took over an hour, which measures nothing the kernel
+  does. `--record` writes them into
   tests/limits.json under `wasm_interp_*`; the TCG and hardware numbers
   belong to the bare-metal steps, which run the same programs.
 

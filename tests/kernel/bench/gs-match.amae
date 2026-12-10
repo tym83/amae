@@ -3,7 +3,7 @@
 # module ranks the processors in a rotation that depends on its number; a
 # processor ranks the modules in a stride through them that depends on its
 # own, so each processor has a different first choice. The matching runs
-# GS_REPEAT times (an --env pair), so bench-wasm subtracts the cost of
+# GS_REPEAT times (from the environment), so bench-wasm subtracts the cost of
 # building the input and keeps that of gs_match alone.
 
 written by "bench"

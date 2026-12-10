@@ -11,9 +11,11 @@
    lines from the user as letters; the median of the deliveries (amae_alloc,
    the copy into memory, amae_step and the settling of the debt), and the
    instructions an event runs, which carry the latency to another target.
-4. gs_match per pass for 64 modules: a compiled Amae program matches 64
-   modules to four processors of sixteen slices, once with no passes and once
-   with GS_PASSES passes; the difference per pass, in fuel and milliseconds.
+4. gs_match per pass for 64 modules. The relations kernel runs gs_match as
+   its own compiled code, not as a module in the interpreter, so the program
+   is compiled natively by bin/tc: it matches 64 modules to four processors
+   of sixteen slices, once with no passes and once with GS_PASSES passes; the
+   difference per pass, in milliseconds.
 
 `--record` writes the numbers into tests/limits.json. Without it the bench
 prints them and compares with what is recorded. It fails when a case gives a
@@ -29,6 +31,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 
 HERE = Path(__file__).resolve().parent
 HARNESS = HERE.parent.parent
@@ -42,14 +45,10 @@ BENCH = re.compile(r'bench (\d+) (\d+)')
 PASS_SECONDS = 0.1
 # the recorded fuel per pass leaves a fifth of the 100 ms for slower runs
 HEADROOM = 0.8
-# one pass of gs_match for 64 modules takes minutes in the interpreter, so one
-# pass is measured, with a timeout long enough for it
-GS_PASSES = 1
-GS_TIMEOUT = 3600
+GS_PASSES = 5
 EPOCH = 1000
 KEYS = ('wasm_interp_hosted_instructions_per_second', 'wasm_interp_fuel_per_pass',
-        'wasm_interp_hosted_shell_event_ms', 'wasm_interp_shell_event_fuel', 'wasm_interp_hosted_gs_match_64_ms',
-        'wasm_interp_gs_match_64_fuel')
+        'wasm_interp_hosted_shell_event_ms', 'wasm_interp_shell_event_fuel', 'kernel_hosted_gs_match_64_ms')
 
 failures = []
 
@@ -118,9 +117,9 @@ def compile_bench(name, work):
     return module
 
 
-def program(module, options, timeout=600):
+def program(module, options):
     """(stdout, [(fuel, ns) per amae_step call], exit code) of a program run."""
-    r = subprocess.run([str(AMAE), *options, str(module)], capture_output=True, text=True, timeout=timeout,
+    r = subprocess.run([str(AMAE), *options, str(module)], capture_output=True, text=True, timeout=600,
                        env=dict(os.environ, AMAE_WASM_BENCH='1'))
     steps = [tuple(map(int, m.groups())) for m in BENCH.finditer(r.stderr)]
     return r.stdout, steps, r.returncode, r.stderr
@@ -157,19 +156,25 @@ def shell(work):
 
 
 def gs_match(work):
-    """(fuel, seconds) of one gs_match pass for 64 modules."""
-    module = compile_bench('gs-match.amae', work)
-    totals = {}
+    """Milliseconds of one gs_match pass for 64 modules, compiled natively."""
+    binary = work / 'gs-match-native'
+    subprocess.run([str(HARNESS / 'bin' / 'tc'), str(HERE / 'bench' / 'gs-match.amae'), '-o', str(binary)],
+                   check=True, capture_output=True)
+    took = {}
     for passes in (0, GS_PASSES):
-        out, steps, code, err = program(module, ['--env', f'GS_REPEAT={passes}', f'--budget={10 ** 9}'],
-                                         timeout=GS_TIMEOUT)
-        check(f'gs_match with {passes} passes ends ({out.strip()})',
-              code == 0 and f'{passes} passes' in out and (passes == 0 or '64 of 64 modules placed' in out),
-              (out[-500:], err[-500:]))
-        totals[passes] = (sum(f for f, _ in steps), sum(n for _, n in steps) / 1e9)
-    fuel = (totals[GS_PASSES][0] - totals[0][0]) / GS_PASSES
-    seconds = (totals[GS_PASSES][1] - totals[0][1]) / GS_PASSES
-    return fuel, seconds
+        best = None
+        for _ in range(3):
+            started = time.monotonic()
+            r = subprocess.run([str(binary)], capture_output=True, text=True, timeout=600,
+                               env=dict(os.environ, GS_REPEAT=str(passes),
+                                        AMAE_HISTORY=str(work / f'gs-history-{passes}')))
+            seconds = time.monotonic() - started
+            best = seconds if best is None else min(best, seconds)
+        check(f'gs_match with {passes} passes ends ({r.stdout.strip()})',
+              r.returncode == 0 and f'{passes} passes' in r.stdout
+              and (passes == 0 or '64 of 64 modules placed' in r.stdout), (r.stdout[-500:], r.stderr[-500:]))
+        took[passes] = best
+    return (took[GS_PASSES] - took[0]) / GS_PASSES
 
 
 def main(argv):
@@ -190,15 +195,14 @@ def main(argv):
         print(f'shell event: median {event_ns / 1e6:.2f} ms and {event_fuel:,.0f} instructions over {events} '
               f'events ({"within" if event_ns <= 16e6 else "beyond"} the 16 ms the leader needs; '
               f'{event_fuel / rate * 1000 if rate else 0:.1f} ms of it at the mix rate)', flush=True)
-        gs_fuel, gs_seconds = gs_match(work)
-        print(f'gs_match for 64 modules: {gs_fuel:,.0f} instructions, {gs_seconds * 1000:.1f} ms per pass', flush=True)
+        gs_seconds = gs_match(work)
+        print(f'gs_match for 64 modules, compiled natively: {gs_seconds * 1000:.1f} ms per pass', flush=True)
     measured = {
         'wasm_interp_hosted_instructions_per_second': int(rate),
         'wasm_interp_fuel_per_pass': per_pass,
         'wasm_interp_hosted_shell_event_ms': round(event_ns / 1e6, 2),
         'wasm_interp_shell_event_fuel': int(event_fuel),
-        'wasm_interp_hosted_gs_match_64_ms': round(gs_seconds * 1000, 1),
-        'wasm_interp_gs_match_64_fuel': int(gs_fuel),
+        'kernel_hosted_gs_match_64_ms': round(gs_seconds * 1000, 1),
     }
     check(f'the shared/wasm mix ran {calls} calls', calls >= 40 and rate > 0, calls)
     limits = json.loads(LIMITS.read_text())
