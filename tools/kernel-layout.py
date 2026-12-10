@@ -86,10 +86,22 @@ def render(tree):
             used |= set(re.findall(r"\b[A-Z][A-Z0-9_]+\b", open(os.path.join(os.path.dirname(C_HEADER), src)).read()))
     # Only the names the layer's sources use: every header line counts
     # against its 1,500 lines (6.2).
+    # Small values as enumerators, several to a line; the rest as 64-bit
+    # macros. Every header line counts against the layer's 1,500 (6.2).
+    small, row = [], "enum {"
     for name, value in consts:
-        if C_WANTED.match(name) and name in used:
+        if not (C_WANTED.match(name) and name in used):
+            continue
+        if value > 0x7FFFFFFF:
             header.append(f"#define {name} 0x{value:X}ULL")
-    header += ["#endif", ""]
+            continue
+        item = f" {name} = 0x{value:X},"
+        if len(row) + len(item) > 96:
+            small.append(row)
+            row = "     "
+        row += item
+    small.append(row.rstrip(",") + " };")
+    header += small + ["#endif", ""]
     return "\n".join(amae), "\n".join(header)
 
 

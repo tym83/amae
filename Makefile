@@ -178,7 +178,7 @@ build/kernel/handoff.o: build/kernel/os.stamp
 .PHONY: kernel test-kernel join
 kernel: $(BUILD)/tc-core $(KERNEL_OBJECTS) build/kernel/handoff.o
 	bin/tc --platform=kernel $(KERNEL_PROG) -o build/kernel/$(KERNEL_NAME).o
-	$(CC) -nostdlib -no-pie -static -Wl,-z,max-page-size=0x1000 -Wl,-z,noexecstack -Wl,--build-id=none -Wl,--no-dynamic-linker $(KERNEL_OBJECTS) build/kernel/$(KERNEL_NAME).o build/kernel/handoff.o -T runtime/kernel/kernel.ld -o build/kernel/$(KERNEL_NAME).elf
+	$(CC) -nostdlib -no-pie -static -Wl,-z,max-page-size=0x1000 -Wl,-z,noexecstack -Wl,--build-id=none -Wl,--no-dynamic-linker $(KERNEL_OBJECTS) build/kernel/$(KERNEL_NAME).o build/kernel/handoff.o -T runtime/kernel/kernel.ld -Wl,-Map=build/kernel/$(KERNEL_NAME).map -o build/kernel/$(KERNEL_NAME).elf
 	build/kernel/os/tools/check-inv2.sh build/kernel/$(KERNEL_NAME).elf
 
 # The layer's own checks (6.2), then the image joins the operating system's

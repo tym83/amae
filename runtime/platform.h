@@ -16,15 +16,16 @@ int64_t  pf_runs(const char key[65]);        /* runs of this program so far, the
 int      pf_args(char ***argv);
 /* the world's life on the platform */
 void     pf_start(World *w, int argc, char **argv);  /* world sources, signals */
-void     pf_end_world(World *w);                     /* what ends with the world: processes, output */
+void     pf_end_world(World *w);                     /* what ends with the world */
 uint64_t pf_entropy(void);                           /* seed for chance */
 /* events */
-int      pf_timer_set(uint64_t deadline_ns);         /* a timer event at the deadline; negative on error */
+int      pf_timer_set(uint64_t deadline_ns);         /* a timer event; negative on error */
 void     pf_finish(int code);                        /* the world ended with this code; returns */
-_Noreturn void pf_out_of_memory(void);               /* after "amae: out of memory": exit 1, halt, or trap */
+_Noreturn void pf_out_of_memory(void);               /* exit 1, halt, or trap */
 /* letters between instances (design 6.4) */
-int      pf_letter_send(int instance, const void *msg, size_t n);  /* 1 sent, 0 when full (a space event follows), negative on error */
-uint64_t pf_epoch(void);                             /* this start of the instance; later starts are larger */
+/* 1 sent, 0 when full (a space event follows), negative on error */
+int      pf_letter_send(int instance, const void *msg, size_t n);
+uint64_t pf_epoch(void);                             /* this start; later starts are larger */
 uint64_t pf_absence_ns(void);                        /* how long a silent neighbour is waited for */
 /* the machine (design 6.5): a command as canonical JSON; 0 when accepted, its
  * answer comes later as an answer event with the same request; negative when
@@ -43,7 +44,7 @@ typedef struct PfGrant {
     unsigned char *base;    /* a region: where its memory is mapped */
     uint64_t first;         /* a port range: its first port */
     uint64_t length;        /* bytes of a region, ports of a range */
-    unsigned flags;         /* PF_ rights, PF_MMIO for a device's registers, PF_PORTS for a port range */
+    unsigned flags;         /* PF_ rights, PF_MMIO for registers, PF_PORTS for ports */
 } PfGrant;
 int      pf_grants(const PfGrant **table, const char **error);
 uint32_t pf_port_in(const PfGrant *range, uint64_t port, int size);
@@ -54,10 +55,10 @@ enum { PF_KERNEL = 16 };
 /* The kernel platform (docs/design/kernel.md 6.4-6.7); elsewhere processor
  * 0, no interrupts, nothing to load, nothing to stamp and no pieces. */
 int      pf_cpu(void);                               /* the processor whose world runs */
-int64_t  pf_interrupts(const char *name, size_t n);  /* the exact count of the named interrupt, -1 for none */
-void     pf_entered(World *w);                       /* the soul on entry has ended, or there is none */
+int64_t  pf_interrupts(const char *name, size_t n);  /* the exact count, -1 for none */
+void     pf_entered(World *w);                       /* the soul on entry has ended */
 void     pf_beat(void);                              /* the soul heart has sent its letter */
 void     pf_released(const PfGrant *region, uint64_t offset);  /* a release store into a region */
 void     pf_step(const char *soul, int line);       /* the soul about to step, for a fault report */
-size_t   pf_bulk_piece(void);                        /* bytes a copy or fill moves in one step, 0 for all */
+size_t   pf_bulk_piece(void);                        /* bytes a copy moves a step, 0 all */
 #endif

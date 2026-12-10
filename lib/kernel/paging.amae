@@ -12,10 +12,16 @@
 # so neither is mapped. When the soul on entry ends, the layer checks the
 # tables leaf by leaf and loads them; a leaf outside a grant stops the kernel.
 #
+# Every ritual declares its parameters durable: a parameter fades like any
+# variable, and these rituals run for more than fifty steps.
+#
 # The layout comes from notes written by load_layout (lib/kernel/letters.amae).
 
 # 1 when descriptor i of d is named by the hex of a name and its NUL.
 ritual desc_named d, i, hex
+    durable d = d
+    durable i = i
+    durable hex = hex
     durable nb = bytes ((length of hex) / 2)
     copy (length of nb) from d at (i * note "KL_DESC_SIZE" + note "KL_DESC_NAME") to nb at 0
     give back ("" + nb) == hex
@@ -23,6 +29,10 @@ end
 
 # A leaf at level 1 (4 KiB) or 2 (2 MiB) for address a.
 ritual map_one pt, a, level, entry
+    durable pt = pt
+    durable a = a
+    durable level = level
+    durable entry = entry
     durable mask = 4503599627366400
     durable t = 0
     durable l = 4
@@ -47,6 +57,10 @@ ritual map_one pt, a, level, entry
 end
 
 ritual map_range pt, base, len, leaf
+    durable pt = pt
+    durable base = base
+    durable len = len
+    durable leaf = leaf
     durable a = base
     durable e = base + len
     durable ok = 1

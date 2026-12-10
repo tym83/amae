@@ -58,6 +58,8 @@ soul heartbeat
         k = k + 1
     end
     note "hears" = 4
+    perform ring_open with 0
+    perform ring_open with 1
     durable second = 0
     durable echo_seen = 0
     durable quiet = 0
@@ -86,6 +88,9 @@ end
 
 # Every tick: each ring in, each ring out.
 ritual serve crc, at_second, gen
+    durable crc = crc
+    durable at_second = at_second
+    durable gen = gen
     durable k = 0
     while k < 2
         durable got = 0
@@ -99,6 +104,9 @@ end
 
 # Letters that met a full ring wait here, in order, and are never dropped.
 ritual flush crc, d, gen
+    durable crc = crc
+    durable d = d
+    durable gen = gen
     durable q = note ("pending " + d)
     durable sent = 1
     while length of q > 0 and sent
@@ -111,6 +119,9 @@ ritual flush crc, d, gen
 end
 
 ritual queue d, type, payload
+    durable d = d
+    durable type = type
+    durable payload = payload
     durable q = note ("pending " + d)
     durable i = 1
     while i <= length of q
@@ -128,6 +139,10 @@ end
 # Once a second (section 3): who is heard, the status page, a heartbeat to
 # every running kernel and, the first time, the boot letter.
 ritual heartbeat_step crc, at_second, gen, status
+    durable crc = crc
+    durable at_second = at_second
+    durable gen = gen
+    durable status = status
     durable hears = 4
     durable k = 0
     durable names = "relations"

@@ -48,10 +48,10 @@ typedef struct {                    /* a private ring from one world to the othe
 typedef struct Cpu {
     struct Cpu *self;               /* %fs:0 */
     struct Kernel *k;
-    int slot, stamped, wedged, answering;
-    uint32_t apic, answer[2];
+    int slot, stamped, wedged;
+    uint32_t apic;
     volatile uint64_t count[IRQ_NAMES], ticks, stamp, head;
-    uint64_t tail, lost, answer_id;
+    uint64_t tail, lost;
     struct { uint32_t vector, count; uint64_t time; } box[KL_BOX];
     uint64_t pm_last, pm_ticks, armed[KL_ARMED];
     int narmed, peer_state, line_no;
@@ -96,7 +96,8 @@ static inline uint64_t kl_irq_off(void) {
     __asm__ volatile("pushfq; pop %0; cli" : "=r"(f) : : "memory");
     return f;
 }
-static inline void kl_irq_restore(uint64_t f) { __asm__ volatile("push %0; popfq" : : "r"(f) : "memory", "cc"); }
+static inline void kl_irq_restore(uint64_t f) { __asm__ volatile("push %0; popfq" : : "r"(f)
+        : "memory", "cc"); }
 
 /* The kernel layer's functions (6.2), called by kernel.c and pf.c. */
 void kl_load_idt(void);

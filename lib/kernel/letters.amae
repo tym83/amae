@@ -9,6 +9,9 @@
 #   perform drain with t, s, at_second         reads ring s -> 2, handles each letter
 #   perform sender_service with d        a reset request or a space notice
 #
+# Every ritual declares its parameters durable: a parameter fades like any
+# variable, and these rituals run for more than fifty steps.
+#
 # A soul that uses these keeps the layout and its counters in notes, which
 # never fade and which the rituals it performs share.
 
@@ -27,6 +30,7 @@ ritual load_layout
 end
 
 ritual kernel_name k
+    durable k = k
     if k == 0
         give back "time"
     end
@@ -58,6 +62,9 @@ ritual crc_table
 end
 
 ritual crc32c t, b, n
+    durable t = t
+    durable b = b
+    durable n = n
     durable tb = t
     durable x = 4294967295
     durable i = 0
@@ -70,6 +77,9 @@ end
 
 # n bytes of a ring's data area from the byte counter pos, wrapping.
 ritual ring_take data, pos, n
+    durable data = data
+    durable pos = pos
+    durable n = n
     durable got = bytes n
     durable o = pos % (length of data)
     durable lead = (length of data) - o
@@ -84,6 +94,9 @@ ritual ring_take data, pos, n
 end
 
 ritual ring_give data, pos, b
+    durable data = data
+    durable pos = pos
+    durable b = b
     durable n = length of b
     durable o = pos % (length of data)
     durable lead = (length of data) - o
@@ -97,6 +110,7 @@ ritual ring_give data, pos, b
 end
 
 ritual partition_state k
+    durable k = k
     durable t = region "partition table"
     give back byte (note "SO_PTABLE_PARTS" + k * note "SIZEOF_SO_PARTITION" + note "SO_PARTITION_STATE") of t
 end
@@ -104,6 +118,7 @@ end
 # The producer header of ring 2 -> d: kept across restarts, initialised with
 # epoch 1 and next_seq 1 only when it has no magic (section 2).
 ritual ring_open d
+    durable d = d
     durable h = region ("ring 2 to " + d + " header")
     if u32 0 of h != note "RING_MAGIC_LO" or u32 4 of h != note "RING_MAGIC_HI"
         fill h at 0 with 0 for note "SIZEOF_SO_RING_HEADER"
@@ -120,6 +135,11 @@ end
 # One letter into ring 2 -> d. The release store of the new head makes the
 # kernel layer wake d with VEC_LETTER through the handoff code.
 ritual post t, d, type, payload, gen
+    durable t = t
+    durable d = d
+    durable type = type
+    durable payload = payload
+    durable gen = gen
     durable h = region ("ring 2 to " + d + " header")
     durable data = region ("ring 2 to " + d + " data")
     durable cons = region ("ring 2 to " + d + " consumer")
@@ -160,6 +180,7 @@ end
 # The sender's side of ring 2 -> d: a reset the receiver asked for (clear,
 # head 0, reset_ack, then epoch + 1 last) and whether room was announced.
 ritual sender_service d
+    durable d = d
     durable h = region ("ring 2 to " + d + " header")
     durable cons = region ("ring 2 to " + d + " consumer")
     durable epoch = u32 (note "SO_RING_HEADER_EPOCH") of h
@@ -186,6 +207,12 @@ end
 # ask the sender for a reset, and report to the third kernel, or to the
 # sender itself when the third is not running or is silent.
 ritual corrupt t, s, epoch, seq, reason, gen
+    durable t = t
+    durable s = s
+    durable epoch = epoch
+    durable seq = seq
+    durable reason = reason
+    durable gen = gen
     durable cons = region ("ring " + s + " to 2 consumer")
     release u32 epoch at note "SO_RING_CONSUMER_RESET_REQ" in cons
     durable r = bytes note "SIZEOF_SO_CORRUPT_REPORT"
@@ -209,6 +236,10 @@ end
 
 # One letter that passed the checks.
 ritual handle s, lh, payload, at_second
+    durable s = s
+    durable lh = lh
+    durable payload = payload
+    durable at_second = at_second
     durable type = u16 (note "SO_LETTER_TYPE") of lh
     durable who = ""
     perform kernel_name with s into who
@@ -254,6 +285,10 @@ end
 # Reads ring s -> 2 with the checks of section 2, at most 64 letters a call;
 # gives back how many it read.
 ritual drain t, s, at_second, gen
+    durable t = t
+    durable s = s
+    durable at_second = at_second
+    durable gen = gen
     durable h = region ("ring " + s + " to 2 header")
     durable data = region ("ring " + s + " to 2 data")
     durable cons = region ("ring " + s + " to 2 consumer")

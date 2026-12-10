@@ -5,7 +5,6 @@
  * kernel write each other letters through the private rings. */
 #include "kernel.h"
 #include "../lib/mem.h"
-#include "../lib/machine.h"
 
 /* A heap of power-of-two blocks with a free list per size, from this
  * world's half of region "heap". A 16-byte header keeps the size. */
@@ -50,7 +49,8 @@ _Noreturn void pf_out_of_memory(void) {
 
 uint64_t pf_monotonic_ns(void) { return kl_monotonic_ns(); }
 double pf_wall_seconds(void) { return (double)kl_monotonic_ns() / 1e9; }
-uint64_t pf_entropy(void) { uint32_t lo, hi; __asm__ volatile("rdtsc" : "=a"(lo), "=d"(hi)); return (uint64_t)hi << 32 ^ lo; }
+uint64_t pf_entropy(void) { uint32_t lo, hi; __asm__ volatile("rdtsc" : "=a"(lo),
+        "=d"(hi)); return (uint64_t)hi << 32 ^ lo; }
 
 /* Every stream goes to COM3, the partition's one port, a whole line at a
  * time under the kernel's lock. */
@@ -80,7 +80,8 @@ const char *pf_env(const char *name) { (void)name; return 0; }
 int64_t pf_runs(const char key[65]) {
     (void)key;
     Kernel *k = me()->k;
-    uint64_t boots = kl_rd(k->ptable, SO_PTABLE_PARTS + (uint64_t)k->id * SIZEOF_SO_PARTITION + SO_PARTITION_BOOTS, 4);
+    uint64_t boots = kl_rd(k->ptable,
+            SO_PTABLE_PARTS + (uint64_t)k->id * SIZEOF_SO_PARTITION + SO_PARTITION_BOOTS, 4);
     return boots ? (int64_t)boots - 1 : 0;
 }
 int pf_args(char ***argv) { *argv = 0; return 0; }
@@ -128,56 +129,13 @@ int pf_letter_send(int to, const void *msg, size_t n) {
     return 1;
 }
 
-/* The machine (6.5): stopping and starting a partition through the handoff
- * code, which may take 10 s and therefore belongs on processor 1; the
- * lineage has no service on this platform yet. The answer comes as an
- * event: the status and the processors that reached the trampoline. */
-static int32_t handoff(int start, int64_t slot, int64_t gen) {
-    Kernel *k = me()->k;
-    const unsigned char *t = k->ptable, *p = t + SO_PTABLE_PARTS + (uint64_t)slot * SIZEOF_SO_PARTITION, *im = 0;
-    if (slot < 0 || slot >= (int64_t)kl_rd(t, SO_PTABLE_NPART, 1) || slot == k->id) return -22;
-    for (uint64_t i = 0; start && i < kl_rd(t, SO_PTABLE_NIMAGE, 1); i++) {
-        const unsigned char *e = t + SO_PTABLE_IMAGES + i * SIZEOF_SO_IMAGE;
-        if (kl_rd(e, SO_IMAGE_KERNEL, 1) == (uint64_t)slot && kl_rd(e, SO_IMAGE_GENERATION, 4) == (uint64_t)gen) im = e;
-    }
-    if (start && !im) return -2;
-    unsigned char q[SIZEOF_SO_HANDOFF_REQ] = {0};
-    uint64_t n = kl_rd(p, SO_PARTITION_NCPUS, 1);
-    kl_wr(q, SO_HANDOFF_REQ_KERNEL, 4, (uint64_t)slot);
-    kl_wr(q, SO_HANDOFF_REQ_PART_BASE, 8, kl_rd(p, SO_PARTITION_BASE, 8));
-    kl_wr(q, SO_HANDOFF_REQ_PART_SIZE, 8, kl_rd(p, SO_PARTITION_SIZE, 8));
-    kl_wr(q, SO_HANDOFF_REQ_TRAMP_PAGE, 8, TRAMP_BASE + 0x1000 * (uint64_t)slot);
-    kl_wr(q, SO_HANDOFF_REQ_PARK_PAGE, 8, PARK_PAGE);
-    kl_wr(q, SO_HANDOFF_REQ_SCRATCH, 8, k->base + PART_SCRATCH_OFFSET);
-    kl_wr(q, SO_HANDOFF_REQ_PMTIMER_PORT, 4, k->pm);
-    kl_wr(q, SO_HANDOFF_REQ_BSP_APIC, 4, kl_rd(t, SO_PTABLE_BSP_APIC, 1));
-    kl_wr(q, SO_HANDOFF_REQ_NCPUS, 4, n);
-    kl_wr(q, SO_HANDOFF_REQ_GENERATION, 4, (uint64_t)gen);
-    kl_wr(q, SO_HANDOFF_REQ_REASON, 4, BOOT_BY_SUCCESSOR);
-    kl_wr(q, SO_HANDOFF_REQ_STARTER, 4, (uint64_t)k->id);
-    kl_wr(q, SO_HANDOFF_REQ_PTABLE, 8, PTABLE_ADDR);
-    for (uint64_t i = 0; i < n && i < 8; i++)
-        kl_wr(q, SO_HANDOFF_REQ_APIC_IDS + 4 * i, 4, kl_rd(p, SO_PARTITION_APIC_IDS + i, 1));
-    if (!start) return kl_ho_stop_cpus(q);
-    uint64_t base = kl_rd(im, SO_IMAGE_BASE, 8);
-    kl_wr(q, SO_HANDOFF_REQ_IMAGE_ADDR, 8, base);
-    kl_wr(q, SO_HANDOFF_REQ_IMAGE_SIZE, 8, kl_rd(im, SO_IMAGE_SIZE, 8));
-    kl_wr(q, SO_HANDOFF_REQ_ENTRY, 8, kl_rd((const void *)base, 24, 8));
-    return kl_ho_start_partition(q);
-}
-
+/* The machine (6.5): lineage, record, stop and start belong to the duty
+ * souls of the relations kernel (rollout step 5), which relieve a silent
+ * neighbour from processor 1 through kl_ho_stop_cpus and
+ * kl_ho_start_partition; until then every request is answered ENOSYS. */
 int pf_machine(uint32_t request_id, const char *json, size_t n) {
-    Cpu *c = me();
-    AmaeMachineCommand m;
-    if (!amae_machine_command(json, n, &m)) return -22;
-    if (m.op != AMAE_MC_STOP && m.op != AMAE_MC_START) return -38;
-    if (c->answering) return -11;
-    int32_t r = handoff(m.op == AMAE_MC_START, m.slot, m.gen);
-    c->answer[0] = (uint32_t)(r < 0 ? r : 0);
-    c->answer[1] = (uint32_t)(r < 0 ? 0 : r);
-    c->answer_id = request_id;
-    c->answering = 1;
-    return 0;
+    (void)request_id; (void)json; (void)n;
+    return -38;
 }
 
 /* Grants: the table kernel_main made from the partition record (6.4). */
@@ -189,7 +147,8 @@ int pf_grants(const PfGrant **table, const char **error) {
 
 uint32_t pf_port_in(const PfGrant *range, uint64_t port, int size) {
     (void)range;
-    return size == 1 ? kl_port_in8((uint16_t)port) : size == 2 ? kl_port_in16((uint16_t)port) : kl_port_in32((uint16_t)port);
+    return size == 1 ? kl_port_in8((uint16_t)port) : size == 2
+            ? kl_port_in16((uint16_t)port) : kl_port_in32((uint16_t)port);
 }
 
 void pf_port_out(const PfGrant *range, uint64_t port, int size, uint32_t x) {
@@ -207,7 +166,8 @@ int64_t pf_interrupts(const char *name, size_t n) {
     static const char *const names[] = {"timer", "letter", "wake", "com3", "mailbox", "space"};
     Cpu *c = me();
     for (int i = 0; i < 6; i++)
-        if (amae_strlen(names[i]) == n && !amae_memcmp(names[i], name, n)) return (int64_t)c->count[i == 5 ? IRQ_LETTER : i];
+        if (amae_strlen(names[i]) == n && !amae_memcmp(names[i], name,
+                n)) return (int64_t)c->count[i == 5 ? IRQ_LETTER : i];
     return -1;
 }
 
@@ -248,7 +208,8 @@ void pf_released(const PfGrant *g, uint64_t offset) {
     to = amae_memcmp(g->name + g->nlen - 8, "consumer", 8) ? d : s;
     if (to == k->id || to < 0 || to > 2) return;
     const unsigned char *p = k->ptable + SO_PTABLE_PARTS + (uint64_t)to * SIZEOF_SO_PARTITION;
-    if (kl_rd(p, SO_PARTITION_STATE, 1) == PART_RUNNING) kl_ho_send_ipi((uint32_t)kl_rd(p, SO_PARTITION_WAKE_APIC, 1), VEC_LETTER);
+    if (kl_rd(p, SO_PARTITION_STATE, 1) == PART_RUNNING) kl_ho_send_ipi((uint32_t)kl_rd(p,
+            SO_PARTITION_WAKE_APIC, 1), VEC_LETTER);
 }
 
 size_t pf_bulk_piece(void) { return KL_PIECE; }

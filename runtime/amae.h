@@ -204,8 +204,10 @@ Value t_load(World *w, int width, int acquire, Value at, Value b);
 Value t_mach(World *w, int op, Value a, Value b);
 Value t_mach1(World *w, int op, Value a);
 Value t_low(World *w, int bits, int sign, Value x);
-int t_store(World *w, Soul *s, int width, int release, int slot, int n, const Value *path, Value x, Value at);
-int t_copy(World *w, Soul *s, int slot, int n, const Value *path, Value count, Value from, Value at, Value to);
+int t_store(World *w, Soul *s, int width, int release, int slot, int n, const Value *path,
+            Value x, Value at);
+int t_copy(World *w, Soul *s, int slot, int n, const Value *path, Value count, Value from,
+           Value at, Value to);
 int t_fill(World *w, Soul *s, int slot, int n, const Value *path, Value at, Value x, Value count);
 
 /* Regions, ports and C functions (docs/design/kernel.md 6.3, 6.4). A region
