@@ -82,6 +82,7 @@ ritual NAME a, b     a ritual (a subroutine) with parameters a and b
 - Имя начинается с буквы или `_`, а дальше в нём идут буквы, цифры и `_`.
   Заглавные и строчные буквы в именах различаются.
 - Операторы: `+ - * / % == != < <= > >= = ( ) , [ ] { } :`.
+<!-- TODO ru: Lexical rules (operators `+% -% *%` for machine words) -->
 
 ### Зарезервированные слова
 
@@ -99,6 +100,7 @@ keys json meaning whole fate now put remove lines send receive letters thank
 hope hoping resentment toward apologize tenderly take distance jealous ashamed
 before longing admit consent withdraw together apart guard crossings
 is anxious avoidant secure eros ludus storge pragma mania agape knowingly deterministic chemistry love phase core lineage hash source written by
+bytes durable interrupt
 ```
 
 Среди них есть и самые обиходные слова вроде `word`, `words`, `first`,
@@ -113,6 +115,8 @@ is anxious avoidant secure eros ludus storge pragma mania agape knowingly determ
 Объявления вроде `soul machine`, которые уже есть в программах, остаются
 правильными.
 
+<!-- TODO ru: Contextual words (the words of bytes and machine words; bytes, durable and interrupt are reserved) -->
+
 ## Значения
 
 | Значение | Запись | Пояснения |
@@ -122,6 +126,8 @@ is anxious avoidant secure eros ludus storge pragma mania agape knowingly determ
 | строка | `"hello"` | UTF-8; длины и части считаются в символах |
 | список | `[1, "two", [3]]` | элементы считаются с 1 |
 | словарь | `{"name": "ana", "age": 30}` | ключи — слова, и хранятся они в том порядке, в каком их впервые записали |
+
+<!-- TODO ru: Values (bytes; empty bytes are false) -->
 
 Логического типа нет: сравнение даёт `1` или `0`, а условие ложно, когда оно
 равно `0`, `0.0`, пустой строке, пустому списку или пустому словарю. Ключ
@@ -242,6 +248,8 @@ is anxious avoidant secure eros ludus storge pragma mania agape knowingly determ
 `word i + 1 of s` — ошибка, писать нужно `word (i + 1) of s`. То же касается
 `note`: `note ("likes " + name)`.
 
+<!-- TODO ru: Expressions (precedence levels of the machine operators) and Bytes and machine words -->
+
 ## Инструкции
 
 | Инструкция | Что делает | Ждёт ли? |
@@ -303,6 +311,8 @@ is anxious avoidant secure eros ludus storge pragma mania agape knowingly determ
 Всем инструкциям, где упомянута `S`, нужна душа, которая существует и не
 совпадает с самой этой душой. Всем, кроме `meet`, нужна душа, с которой эта
 уже встречалась и от которой не ушла.
+
+<!-- TODO ru: Statements (durable x = e and the statements that write bytes) -->
 
 ### Блоки
 
@@ -606,6 +616,8 @@ Amaenetes и операторы.
 
 Параметры ритуала свежи в тот миг, когда ритуал начинается, а переменные
 совершающей его души хранятся, пока он длится.
+
+<!-- TODO ru: Memory (durable variables and bytes never fade) -->
 
 ### Воспоминание переписывает
 
@@ -940,6 +952,7 @@ build it without --platform=bare, or pass values on the kernel command line and 
 загрузок. Сейчас в наборе 120 таких случаев: 99 программ загружаются дважды,
 21 сверяется с записанными ошибками компилятора, а ещё 19 программам нужна
 операционная система.
+<!-- TODO ru: Bare platform (the suite now has 129 eligible cases: 105 boot twice and 24 match compiler-error recordings) -->
 
 ## Компилятор
 
@@ -1102,7 +1115,7 @@ a program, from 51fa19e57b34, made by generation 5
 | `trust_forgive st, at, reason` | Отмечает прощёнными все непрощённые сейчас шрамы, сохраняя их опознание и общее число, и возвращает новое состояние. |
 | `trust_wariness st, weighty` | Число шрамов плюс три при здоровье `at risk` или плюс десять при `failing`; удваивается, если `weighty` не ноль. |
 | `trust_bytes st` | Состояние в JSON с постоянным порядком ключей верхнего уровня, числовыми флагами и без логических значений и `null`. |
-| `trust_from_bytes bytes` | Читает JSON и дополняет недостающие поля значениями по умолчанию; неизвестные расширения верхнего уровня отбрасывает. |
+| `trust_from_bytes text` | Читает JSON и дополняет недостающие поля значениями по умолчанию; неизвестные расширения верхнего уровня отбрасывает. |
 | `mediate_observe st, seen, look, settings` | Возвращает `{state, said, restore}` для одного спорного поля ресурса. |
 | `mediate_restored st, side, at` | Записывает успешное восстановление и возвращает новое состояние. |
 | `part_reconcile state, leaving, held, ticking` | Возвращает `{state, acts}` для одного наблюдения бережного расставания. |

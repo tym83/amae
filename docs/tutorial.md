@@ -39,6 +39,7 @@ here are of first runs.
 - [21. A long love](#21-a-long-love)
 - [22. The second time](#22-the-second-time)
 - [23. An operator](#23-an-operator)
+- [24. Bytes, and what must not fade](#24-bytes-and-what-must-not-fade)
 - [Where to go next](#where-to-go-next)
 
 ## 1. A soul
@@ -1325,6 +1326,67 @@ bin/tc watchman.amae && KUBE_CONTEXT=<context> ./watchman --patience=0
 
 `kube/parting.amae` is a larger one: it lets a node leave the cluster
 gently, one pod at a time, waiting for each replacement.
+
+## 24. Bytes, and what must not fade
+
+Some programs speak in bytes: a network packet, a checksum, a page of memory.
+Strings count characters and numbers refuse to overflow, so Amae has a third
+kind of value for this, bytes, and a handful of operations that compute the
+way a processor does.
+
+```amae
+written by "amae"
+
+soul clerk
+    let packet = bytes 6
+    put u16 513 at 0 in packet
+    put u32 3735928559 at 2 in packet
+    say packet
+    say u16 0 of packet
+    say byte 2 of packet
+
+    durable sum = 2166136261
+    let i = 0
+    while i < length of packet
+        sum = low 32 of ((sum bxor byte i of packet) *% 16777619)
+        i = i + 1
+    end
+    let copy_of_sum = sum
+    say sum
+
+    let waited = 0
+    while waited < 100
+        waited = waited + 1
+    end
+    say "the durable sum: " + sum + ", the copy: " + copy_of_sum
+    say "the packet: " + packet
+end
+```
+
+```output
+0102efbeadde
+513
+239
+1484284748
+the durable sum: 1484284748, the copy: 1484000000
+the packet: 0102efbeadde
+```
+
+`bytes 6` makes six zero bytes. `put u16 513 at 0 in packet` writes the
+number 513 into the two bytes at offset 0, lowest byte first, as processors
+store it, and `u16 0 of packet` reads it back; offsets count from 0, not from
+1 as lists do. `say` shows bytes as hex, two digits a byte.
+
+The loop computes FNV-1a, a well-known hash. `bxor` is an exclusive or, bit by
+bit, and `*%` multiplies modulo 2⁶⁴: where `*` would stop the program because
+the number grew too large, `*%` keeps the low 64 bits, as a processor does.
+`low 32 of` keeps the low 32 of them.
+
+The sum is declared `durable`, so it never fades, however long nobody reads
+it. The copy is an ordinary `let`: a hundred turns later it has lost its last
+digits, as [Memory fades](#8-memory-fades) showed. Bytes never fade either. A
+program keeps in durable variables and bytes what a later decision depends on
+exactly, and lets its relationships fade as they always do.
 
 ## Where to go next
 

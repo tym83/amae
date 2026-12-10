@@ -1346,6 +1346,8 @@ bin/tc watchman.amae && KUBE_CONTEXT=<context> ./watchman --patience=0
 `kube/parting.amae` — оператор побольше: он бережно отпускает ноду из
 кластера, по одному поду за раз, дожидаясь замены каждого.
 
+<!-- TODO ru: 24. Bytes, and what must not fade (a new chapter of docs/tutorial.md) -->
+
 ## Куда двигаться дальше
 
 - [Справочник](reference.ru.md): каждая инструкция, каждое правило чувств,

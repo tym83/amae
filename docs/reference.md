@@ -72,7 +72,8 @@ learn anything from another is to be told.
 - A number written in the program must fit in 64 bits.
 - A name starts with a letter or `_` and goes on with letters, digits and `_`.
   Names are case-sensitive.
-- Operators: `+ - * / % == != < <= > >= = ( ) , [ ] { } :`.
+- Operators: `+ - * / % == != < <= > >= = ( ) , [ ] { } :`, and `+% -% *%`
+  for [machine words](#bytes-and-machine-words).
 
 ### Reserved words
 
@@ -90,6 +91,7 @@ keys json meaning whole fate now put remove lines send receive letters thank
 hope hoping resentment toward apologize tenderly take distance jealous ashamed
 before longing admit consent withdraw together apart guard crossings
 is anxious avoidant secure eros ludus storge pragma mania agape knowingly deterministic chemistry love phase core lineage hash source written by
+bytes durable interrupt
 ```
 
 Common words such as `word`, `words`, `first`, `back` and `kind` are among
@@ -103,6 +105,18 @@ something else.
 stage 3; neither construct is implemented in stage 1. Existing declarations
 such as `soul machine` remain valid.
 
+The words of [bytes and machine words](#bytes-and-machine-words) are
+contextual as well: `byte`, `u16`, `u32`, `u64`, `s16`, `s32`, `acquire`,
+`release`, `low`, `signed`, `clz`, `ctz`, `popcount`, `bits`, `decimal`,
+`copy`, `fill`, `at`, `bnot` and the operator words `band`, `bor`, `bxor`,
+`shl`, `shr`, `sar`, `rotl`, `rotr`, `udiv`, `urem`, `ult` and `ule`. Each of
+them is read as a construct only where the construct fits, for example `byte`
+followed by an offset or `low` followed by a number of bits, and stays an
+ordinary name everywhere else, so `let low = 3` and `put u32 into list` mean
+what they meant before. `bytes`, `durable` and `interrupt` are reserved;
+`interrupt` is kept for the kernel's interrupts, which a later step of the
+kernel design adds.
+
 ## Values
 
 | Value | Written | Notes |
@@ -112,9 +126,11 @@ such as `soul machine` remain valid.
 | a string | `"hello"` | UTF-8; lengths and parts count characters |
 | a list | `[1, "two", [3]]` | items counted from 1 |
 | a map | `{"name": "ana", "age": 30}` | keys are words, kept in the order they were first written |
+| bytes | `bytes 16` | a buffer of a fixed number of bytes, all zero at first; `say` shows them as hex ([Bytes](#bytes-and-machine-words)) |
 
 There are no booleans: a comparison gives `1` or `0`, and a condition is false
-when it is `0`, `0.0`, the empty string, an empty list or an empty map. A key
+when it is `0`, `0.0`, the empty string, an empty list, an empty map or bytes
+of length 0. A key
 of a map, like the key of a [note](#notes), is turned into a word: `m[1]` and
 `m["1"]` are the same.
 
@@ -131,10 +147,10 @@ From the loosest binding to the tightest:
 | 1 | `a or b` | `1` if either is true, else `0`; `b` is looked at only if `a` is false |
 | 2 | `a and b` | `1` if both are true, else `0`; `b` is looked at only if `a` is true |
 | 3 | `not a` | `1` if `a` is false, else `0` |
-| 4 | `== != < <= > >=` | one comparison per level; `a < b < c` is an error |
-| 5 | `+ -` | left to right |
-| 6 | `* / %` | left to right |
-| 7 | `-a` | numbers only |
+| 4 | `== != < <= > >= ult ule` | one comparison per level; `a < b < c` is an error |
+| 5 | `+ - +% -%` | left to right |
+| 6 | `* / % *% band bor bxor shl shr sar rotl rotr udiv urem` | left to right |
+| 7 | `-a`, `bnot a` | numbers only |
 | 8 | everything below, a name, a literal, `( … )` | |
 
 `+` joins two values into a string if either of them is a string, joins two
@@ -229,11 +245,70 @@ The operand after `of` and `in`, and the indexes of `word`, `part` and
 something in parentheses. `word i + 1 of s` is an error; write
 `word (i + 1) of s`. The same holds for `note`: `note ("likes " + name)`.
 
+### Bytes and machine words
+
+Binary formats, such as a checksum, a hash or a page of WebAssembly memory,
+need bytes and the arithmetic of a processor, which strings and checked
+numbers do not give. A bytes value is a buffer of a fixed length; it is read
+and written at offsets counted from 0, and every value of more than one byte
+is little-endian. A machine operation takes whole numbers and works on their
+64-bit two's-complement patterns: it wraps around instead of failing, and a
+pattern above 2⁶³ − 1 is the negative whole number with the same bits. The
+checked operators `+ - * /` keep their meaning, so a program that does not
+use these words behaves as before.
+
+| Expression | Value |
+|---|---|
+| `bytes n` | `n` bytes, all zero; `length of b` is `n` |
+| `byte i of b`, `u16 i of b`, `u32 i of b`, `u64 i of b` | the unsigned value at offset `i`; `u64` gives the 64-bit pattern as a whole number |
+| `s16 i of b`, `s32 i of b` | the same, sign-extended |
+| `acquire u32 i of b`, `acquire u64 i of b` | an ordered load for memory shared with others; the offset must be a multiple of the width |
+| `a +% b`, `a -% b`, `a *% b` | addition, subtraction and multiplication modulo 2⁶⁴ |
+| `a band b`, `a bor b`, `a bxor b`, `bnot a` | and, or, exclusive or and not, bit by bit |
+| `a shl n`, `a shr n`, `a sar n` | shift left, shift right filling with zeros, shift right keeping the sign; `n` is taken modulo 64 |
+| `a rotl n`, `a rotr n` | rotation left and right, `n` modulo 64 |
+| `a udiv b`, `a urem b` | unsigned division and remainder; dividing by zero is an error |
+| `a ult b`, `a ule b` | unsigned `<` and `<=`: `1` or `0` |
+| `low 8 of x`, `low 16 of x`, `low 32 of x` | the low 8, 16 or 32 bits of `x`, as a number from 0 |
+| `signed 8 of x`, `signed 16 of x`, `signed 32 of x` | the same bits, sign-extended |
+| `clz of x`, `ctz of x`, `popcount of x` | leading zero bits, trailing zero bits and one bits of the pattern; `clz of 0` and `ctz of 0` are 64 |
+| `bits of d` | the IEEE-754 bit pattern of the decimal `d` |
+| `decimal of bits w` | the decimal whose bit pattern is `w` |
+
+A load or a store that reaches outside the buffer is an error that names the
+width, the offset and the length, `u32 at offset 6 does not fit in bytes of
+length 8`, and the line it happened on. An offset or a value of the wrong kind
+is an error too: machine operations and stores take whole numbers, and
+`bits of` takes a decimal.
+
+Bytes are written with four statements, which change the bytes in a variable
+or in an item of it (`in shelf[2]`):
+
+| Statement | Effect |
+|---|---|
+| `put byte x at i in b` (and `u16`, `u32`, `u64`) | stores the low bits of `x` at offset `i` |
+| `release u32 x at i in b`, `release u64 x at i in b` | an ordered store, on an offset that is a multiple of the width |
+| `copy n from a at i to b at j` | copies `n` bytes of `a` from offset `i` to offset `j` of `b`; `a` may be `b` itself, and the two ranges may overlap |
+| `fill b at i with x for n` | sets `n` bytes from offset `i` to the low 8 bits of `x` |
+
+`put e into x` still adds to a list: the word after the width tells the two
+apart, so `put u32 into list` puts the variable `u32` into `list`.
+
+Bytes are copied like lists: storing them in another variable, telling,
+sending or giving them to a ritual makes a copy, and only the variable that
+holds them changes them. Bytes never [fade](#memory). Two bytes values are
+equal when they have the same length and the same bytes; `<` and `+` with a
+number are errors. `say` and `+` with a string show them as hex, two digits a
+byte from offset 0, and `json of` writes the same hex as a string. `hash of b`
+is the SHA-256 of the bytes themselves, so `hash of bytes 0` equals
+`hash of ""`. A letter to a soul that lives elsewhere carries bytes as bytes.
+
 ## Statements
 
 | Statement | Effect | Waits? |
 |---|---|---|
 | `let x = e` or `x = e` | stores `e` in the variable `x` | no |
+| `durable x = e` | stores `e` in `x`, which never [fades](#memory) | no |
 | `say e` | prints `e` and a new line to standard output | no |
 | `cry e` | prints `e` and a new line to standard error | no |
 | `meet S` | [meets](#meeting) `S` | until `S` meets back |
@@ -274,6 +349,7 @@ something in parentheses. `word i + 1 of s` is an error; write
 | `x[i] = e` | changes an item of a list or a map, however deep: `grid[2][1] = 9` | no |
 | `put e into x` | adds `e` to the end of the list in `x` (or `x[i]…`) | no |
 | `remove k from x` | takes item `k` out of a list, or key `k` out of a map | no |
+| `put u32 x at i in b`, `release u32 x at i in b`, `copy …`, `fill …` | write [bytes](#bytes-and-machine-words) | no |
 | `ask world c into x` | runs the command `c` and waits for what it prints ([The world](#the-world)) | until it ends |
 | `ask world c telling t into x` | the same, with `t` as the command's input | until it ends |
 | `listen to world c` | starts the command `c`; every line it prints comes to `hear world` | no |
@@ -583,6 +659,14 @@ the loop does not use fades while it runs.
 Parameters of a ritual are fresh when the ritual starts, and the variables of
 the soul that performs it are held while the ritual lasts.
 
+Some state must not fade: a count of what was sent, an offset into a buffer,
+anything a later decision depends on exactly. `durable x = e` declares such a
+variable. A variable declared durable anywhere in a soul, kind or ritual is
+durable everywhere in it: later assignments `x = e` keep it durable, and it is
+never touched by fading, however long nobody reads it. Bytes never fade
+either, whatever variable holds them; a list that holds bytes still loses its
+last items.
+
 ### Remembering rewrites
 
 A memory cannot be read without being rewritten. When a soul reads a variable
@@ -887,7 +971,7 @@ requests runs 0 and 1. The exclusion list contains only the six constructs
 above. Intentional compiler-error fixtures compile on the host with
 `--platform=bare`; their stdout, stderr and exit code must match `out0`, `err0`
 and `code0`. They count as eligible passing cases, separately from boots.
-The suite currently has 120 eligible cases: 99 boot twice and 21 match
+The suite currently has 129 eligible cases: 105 boot twice and 24 match
 compiler-error recordings; 19 cases require an operating system.
 
 ## The compiler
@@ -1038,7 +1122,7 @@ turn. `lib/kube.amae` learns this library automatically.
 | `trust_forgive st, at, reason` | Marks every currently unforgiven scar, preserving its identity and the total count; returns updated state. |
 | `trust_wariness st, weighty` | Scars plus three for at-risk health or ten for failing health; doubled when `weighty` is nonzero. |
 | `trust_bytes st` | JSON status with a fixed top-level key order, numeric flags and no boolean or null values. |
-| `trust_from_bytes bytes` | Reads JSON and supplies missing status defaults. Unknown top-level extensions are omitted. |
+| `trust_from_bytes text` | Reads JSON and supplies missing status defaults. Unknown top-level extensions are omitted. |
 | `mediate_observe st, seen, look, settings` | Returns `{state, said, restore}` for one disputed resource field. |
 | `mediate_restored st, side, at` | Records a successful restoration and returns the updated state. |
 | `part_reconcile state, leaving, held, ticking` | Returns `{state, acts}` for one observation of gentle parting. |
