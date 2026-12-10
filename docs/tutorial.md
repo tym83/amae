@@ -40,6 +40,7 @@ here are of first runs.
 - [22. The second time](#22-the-second-time)
 - [23. An operator](#23-an-operator)
 - [24. Bytes, and what must not fade](#24-bytes-and-what-must-not-fade)
+- [25. Memory that is not yours](#25-memory-that-is-not-yours)
 - [Where to go next](#where-to-go-next)
 
 ## 1. A soul
@@ -1387,6 +1388,109 @@ it. The copy is an ordinary `let`: a hundred turns later it has lost its last
 digits, as [Memory fades](#8-memory-fades) showed. Bytes never fade either. A
 program keeps in durable variables and bytes what a later decision depends on
 exactly, and lets its relationships fade as they always do.
+
+## 25. Memory that is not yours
+
+Bytes are a buffer the program made itself. A kernel also needs memory it did
+not make: a page it shares with another kernel, a table that a loader wrote
+before it started, the registers of a device. Amae reaches such memory only
+through a region, a window on memory that was granted to the program, with a
+fixed length and the rights to read it or to write it as well. There are no
+pointers: every access goes through the region and is checked against its
+grant.
+
+```amae
+# beat.amae: a heartbeat counter in a page shared with a neighbour.
+
+written by "amae"
+
+ritual beat page
+    put u64 (u64 0 of page) + 1 at 0 in page
+end
+
+soul keeper
+    let page = region "status page"
+    let mine = page
+    perform beat with page
+    perform beat with mine
+    say "beats: " + u64 0 of page
+    let seen = bytes 8
+    copy 8 from page at 0 to seen at 0
+    say seen
+    let table = region "partition table"
+    say "table starts with " + u32 0 of table
+    endure
+        put u32 0 at 0 in table
+    when it hurts as pain
+        say pain
+    end
+end
+```
+
+On an ordinary computer the grants come from a file that `AMAE_REGIONS`
+names. Each line grants a region: its name, its size in bytes, `r` or `rw`,
+and the file that holds its memory:
+
+```
+status page, 4096, rw, status.bin
+partition table, 64, r, table.bin
+```
+
+```
+$ head -c 4096 /dev/zero > status.bin
+$ printf 'AMAE' > table.bin; head -c 60 /dev/zero >> table.bin
+$ bin/tc beat.amae
+$ AMAE_REGIONS=grants ./beat
+beats: 2
+0200000000000000
+table starts with 1161907521
+u32 at offset 0 is a write into region "partition table", which is granted read-only
+$ od -An -tu8 -N8 status.bin
+                    2
+```
+
+`region "status page"` gives the window, and `let mine = page` does not copy
+it: both names, and the ritual's parameter, look at the same memory, so the
+two beats add up and the file itself changed. That is the difference from
+bytes, which are copied wherever they go. `copy` is how a program takes the
+bytes of a region into a buffer of its own. The partition table is granted
+for reading only, so the store into it is refused with the region and the
+offset, and nothing is written; an offset past the end of a region is
+refused the same way. In the kernel the same program gets its regions from
+the partition table instead of a file, and its ports, which `port "com3"`,
+`in u8 of p` and `out u8 x to p` reach, from the same table.
+
+A few things only a processor instruction can do. For them a program
+declares a C function and links the object that defines it:
+
+```
+written by "amae"
+
+use c function crc_step whole, whole gives whole
+
+soul clerk
+    say crc_step of 0, 97
+end
+```
+
+```
+$ cat crc.c
+#include <stdint.h>
+int64_t amae_c_crc_step(int64_t crc, int64_t byte) {
+    return __builtin_ia32_crc32qi((uint32_t)crc, (uint8_t)byte);
+}
+$ cc -c -msse4.2 crc.c -o crc.o
+$ bin/tc clerk.amae --link crc.o
+$ ./clerk
+2477592673
+```
+
+`use c function` names the function and the kinds of its values, `whole`,
+`decimal` or `bytes`, and what it gives back; the program reaches the C
+symbol `amae_c_crc_step` and nothing else. Every call checks the kinds of
+the values before the C code runs, so `crc_step of 0, "a"` is an error with
+its line rather than a crash. The [reference](reference.md#c-functions) has
+the whole bridge. Keep it small: everything that decides belongs in Amae.
 
 ## Where to go next
 

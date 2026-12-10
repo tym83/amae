@@ -127,6 +127,8 @@ bytes durable interrupt
 зарезервированы; `interrupt` оставлено для прерываний ядра, которые добавит
 один из следующих шагов проекта ядра.
 
+<!-- TODO ru: Contextual words (region, port, out, use c function, gives) -->
+
 ## Значения
 
 | Значение | Запись | Пояснения |
@@ -148,6 +150,8 @@ bytes durable interrupt
 или заметку, говорят другой душе, передают ритуалу или сохраняют шрамом, оно
 копируется целиком, до самого дна, так что изменить список можно только через
 ту переменную, в которой он лежит.
+
+<!-- TODO ru: Values (a region row; a region is the exception to copying) -->
 
 ## Выражения
 
@@ -383,6 +387,8 @@ bytes of length 8`, а также строка, где это случилось
 Всем инструкциям, где упомянута `S`, нужна душа, которая существует и не
 совпадает с самой этой душой. Всем, кроме `meet`, нужна душа, с которой эта
 уже встречалась и от которой не ушла.
+
+<!-- TODO ru: Statements (out u8 x to p; perform F with a, b for a C function) -->
 
 ### Блоки
 
@@ -900,6 +906,8 @@ learn "kube.amae"
 изученном файле называет его: `line 7 of kube.amae, s: …`. Изученные файлы
 входят в исходный текст программы, а значит, и в историю её запусков.
 
+<!-- TODO ru: Regions, ports and C functions -->
+
 ## Как кончается программа
 
 | Код выхода | Когда |
@@ -959,6 +967,8 @@ alice -> bob: romantic love; trust 3, intimacy 4, passion 3, commitment 0, scars
 
 Программа, которая не компилируется, завершает компилятор с кодом выхода 1 и
 объяснением: `amae: line 4: expected 'of'`.
+
+<!-- TODO ru: The command line (--link) -->
 
 ## Платформа bare
 
@@ -1029,6 +1039,8 @@ build it without --platform=bare, or pass values on the kernel command line and 
 загрузок. Сейчас в наборе 129 таких случаев: 105 программ загружаются дважды,
 24 сверяются с записанными ошибками компилятора, а ещё 19 программам нужна
 операционная система.
+
+<!-- TODO ru: Bare platform (run-bare --link; no regions or ports granted) -->
 
 ## Компилятор
 
