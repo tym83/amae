@@ -1625,6 +1625,8 @@ int t_send(World *w, Soul *s, const Ins *ins) {
     l->v = keep(v);
     l->read = 0;
     in_touch(r, s);
+    /* the kernel's beat word waits for heart's letters (kernel.md 6.5) */
+    if (s->nlen == 5 && !amae_memcmp(s->name, "heart", 5)) pf_beat();
     advance(s);
     return 1;
 }
@@ -2125,7 +2127,28 @@ int t_store(World *w, Soul *s, int width, int release, int slot, int n, const Va
     } else {
         le_write(p, size, (uint64_t)x.i);
     }
+    if (release && box->i) region_released(w, *box, at.i);
     advance(s);
+    return 1;
+}
+
+/* How much of a copy or fill of `count` bytes this step moves, and from
+ * which offset: all of it, or on the kernel one piece, so that a pass
+ * between two drains of the mailbox stays short (kernel.md 6.5). Backwards
+ * when the target lies above an overlapping source. 1 when the deed is
+ * done with this piece. */
+static int bulk_piece(World *w, Soul *s, int64_t count, int backwards, int64_t *off, int64_t *len) {
+    size_t piece = pf_bulk_piece();
+    const Ins *ins = current(w, s);
+    if (!piece || (uint64_t)count <= piece) { *off = 0; *len = count; return 1; }
+    if (s->bulk_ins != ins) { s->bulk_ins = ins; s->bulk = 0; }
+    int64_t left = count - s->bulk;
+    *len = left < (int64_t)piece ? left : (int64_t)piece;
+    *off = backwards ? left - *len : s->bulk;
+    s->bulk += *len;
+    if (s->bulk < count) return 0;
+    s->bulk = 0;
+    s->bulk_ins = NULL;
     return 1;
 }
 
@@ -2138,8 +2161,12 @@ int t_copy(World *w, Soul *s, int slot, int n, const Value *path, Value count, V
     if (POISONED(w)) return 0;
     within(w, "the target of copy", to, count.i, *box, ACCESS_BULK | ACCESS_WRITE);
     if (POISONED(w)) return 0;
-    amae_memmove((char *)box->s + to.i, from.s + at.i, (size_t)count.i);
-    advance(s);
+    char *dst = (char *)box->s + to.i;
+    const char *src = from.s + at.i;
+    int64_t off, len;
+    int done = bulk_piece(w, s, count.i, dst > src && dst < src + count.i, &off, &len);
+    amae_memmove(dst + off, src + off, (size_t)len);
+    if (done) advance(s);
     return 1;
 }
 
@@ -2152,8 +2179,10 @@ int t_fill(World *w, Soul *s, int slot, int n, const Value *path, Value at, Valu
     if (POISONED(w)) return 0;
     within(w, "fill", at, count.i, *box, ACCESS_BULK | ACCESS_WRITE);
     if (POISONED(w)) return 0;
-    amae_memset((char *)box->s + at.i, (int)(x.i & 255), (size_t)count.i);
-    advance(s);
+    int64_t off, len;
+    int done = bulk_piece(w, s, count.i, 0, &off, &len);
+    amae_memset((char *)box->s + at.i + off, (int)(x.i & 255), (size_t)len);
+    if (done) advance(s);
     return 1;
 }
 
@@ -2457,6 +2486,8 @@ static int endure_pain(World *w, Soul *s) {
  * a mistake nobody endures (the error is then in w->error). The attempt owns
  * the poison: it clears it once endure has the pain or the error is told. */
 static int attempt(World *w, Soul *s) {
+    const Ins *now = current(w, s);
+    pf_step(s->name, now ? now->line : 0);
     int r = step_soul(w, s);
     if (POISONED(w)) {
         w->poisoned = 0;
@@ -2548,6 +2579,15 @@ enum { ROUND_ENDED = -1, ROUND_WAITS = 0, ROUND_ON = 1 };
 static int one_round(World *w) {
     size_t nalive = 0;
     Soul **alive = scratch(sizeof(Soul *) * (w->nsouls ? w->nsouls : 1));
+    /* the soul on entry runs alone until it ends; then the platform hears
+     * of it once, before any other soul steps (kernel.md 6.7) */
+    if (w->entry && w->entry->done) w->entry = NULL;
+    if (!w->entry && !w->entered) {
+        w->entered = 1;
+        pf_entered(w);
+    }
+    if (w->entry) alive[nalive++] = w->entry;
+    else
     for (size_t i = 0; i < w->nsouls; i++) if (!w->order[i]->done && !w->order[i]->elsewhere) alive[nalive++] = w->order[i];
     if (!nalive) { finish_world(w, w->ending); return ROUND_ENDED; }
     Soul **list = oom(pf_alloc(sizeof(Soul *) * nalive));
@@ -2801,7 +2841,10 @@ int amae_world_start(World **world, const Program *p, int argc, char **argv, uin
     w->show_feelings = show_feelings;
     w->budget = budget;
     for (int u = 0; u < p->nunits; u++)
-        if (p->units[u].decl == D_SOUL) new_soul(w, p->units[u].name, (int64_t)amae_strlen(p->units[u].name), u);
+        if (p->units[u].decl == D_SOUL && unit_here(w, u)) {
+            Soul *made = new_soul(w, p->units[u].name, (int64_t)amae_strlen(p->units[u].name), u);
+            if (p->units[u].entry) w->entry = made;
+        }
     char run_key[65];
     sha256((const unsigned char *)p->source, amae_strlen(p->source), run_key);
     w->runs = pf_runs(run_key);

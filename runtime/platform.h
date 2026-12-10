@@ -48,4 +48,16 @@ typedef struct PfGrant {
 int      pf_grants(const PfGrant **table, const char **error);
 uint32_t pf_port_in(const PfGrant *range, uint64_t port, int size);
 void     pf_port_out(const PfGrant *range, uint64_t port, int size, uint32_t x);
+/* Grants the kernel maps for itself (its image, stacks and heap): page
+ * tables see them, `region` does not bind them. */
+enum { PF_KERNEL = 16 };
+/* The kernel platform (docs/design/kernel.md 6.4-6.7); elsewhere processor
+ * 0, no interrupts, nothing to load, nothing to stamp and no pieces. */
+int      pf_cpu(void);                               /* the processor whose world runs */
+int64_t  pf_interrupts(const char *name, size_t n);  /* the exact count of the named interrupt, -1 for none */
+void     pf_entered(World *w);                       /* the soul on entry has ended, or there is none */
+void     pf_beat(void);                              /* the soul heart has sent its letter */
+void     pf_released(const PfGrant *region, uint64_t offset);  /* a release store into a region */
+void     pf_step(const char *soul, int line);       /* the soul about to step, for a fault report */
+size_t   pf_bulk_piece(void);                        /* bytes a copy or fill moves in one step, 0 for all */
 #endif

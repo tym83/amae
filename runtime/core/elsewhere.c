@@ -115,7 +115,8 @@ static Peer *aw_peer_of(World *w, uint32_t id) {
  * always was. */
 void away_declare(World *w) {
     for (int u = 0; u < w->p->nunits; u++) {
-        if (w->p->units[u].decl != D_ELSEWHERE) continue;
+        int placed = w->p->units[u].decl == D_SOUL && !unit_here(w, u);
+        if (w->p->units[u].decl != D_ELSEWHERE && !placed) continue;
         away_begin(w);
         Soul *e = new_soul(w, w->p->units[u].name, (int64_t)amae_strlen(w->p->units[u].name), -1);
         e->elsewhere = 1;
@@ -148,7 +149,14 @@ static int aw_where(World *w, Soul *b) {
 
 int away_outward(World *w, Soul **alive, size_t n) {
     (void)alive; (void)n;
-    return (w->away && w->away->outward_round == w->round) || machine_outward(w);
+    return (w->away && w->away->outward_round == w->round) || machine_outward(w) || w->irq_round == w->round;
+}
+
+/* A soul placed on a processor lives in that processor's world; every other
+ * world knows it as a soul elsewhere (kernel.md 6.7). */
+int unit_here(World *w, int unit) {
+    int place = w->p->units[unit].place;
+    return (place ? place - 1 : 0) == pf_cpu();
 }
 
 /* An elsewhere soul is an acquaintance from the start: nobody can meet it. */
@@ -1378,8 +1386,75 @@ Value t_region(World *w, Value name) {
     if (POISONED(w)) return NO_VALUE;
     int at = 0;
     const PfGrant *g = grant_named(name.s, name.n, 0, &at);
-    if (!g) { t_fail(w, "no region \"%s\" is granted to this program", cs(name)); return NO_VALUE; }
+    if (!g || (g->flags & PF_KERNEL)) { t_fail(w, "no region \"%s\" is granted to this program", cs(name)); return NO_VALUE; }
     return region_view(g, at);
+}
+
+/* A release store into a region publishes something; the platform may
+ * wake whoever reads it (kernel.md 6.5: the letter wake-up). */
+void region_released(World *w, Value region, int64_t at) {
+    if (POISONED(w)) return;
+    const PfGrant *g = grant_of(region);
+    if (g) pf_released(g, (uint64_t)at);
+}
+
+/* ------------------------------------------------- the kernel's processors */
+
+/* `when interrupt "NAME"`: waits until the interrupt has arrived since the
+ * soul last looked, which the soul keeps in its variable ins->var. The
+ * first time it only looks. A soul that waits here waits outward, for an
+ * event, so a world of such souls is never stuck (kernel.md 6.5). */
+int t_interrupt(World *w, Soul *s, const Ins *ins) {
+    if (POISONED(w)) return 0;
+    Value name = ins->a(w, s);
+    if (POISONED(w)) return 0;
+    if (name.tag != T_STR) { t_fail(w, "when interrupt needs a name in words, not %s", cs(name)); return 0; }
+    int64_t count = pf_interrupts(name.s, (size_t)name.n);
+    if (count < 0) {
+        t_fail(w, "no interrupt \"%s\" reaches this program; interrupts reach programs of the kernel platform", cs(name));
+        return 0;
+    }
+    Slot *seen = &s->mem[ins->var];
+    if (seen->set && seen->v.tag == T_INT && seen->v.i < count) {
+        store(seen, t_int(count), s->step);
+        advance(s);
+        return 1;
+    }
+    if (!seen->set || seen->v.tag != T_INT) store(seen, t_int(count), s->step);
+    w->irq_round = w->round;
+    return 0;
+}
+
+Value t_interrupts(World *w, Value name) {
+    if (POISONED(w)) return NO_VALUE;
+    if (name.tag != T_STR) { t_fail(w, "interrupts needs a name in words, not %s", cs(name)); return NO_VALUE; }
+    int64_t count = pf_interrupts(name.s, (size_t)name.n);
+    if (count < 0) {
+        t_fail(w, "no interrupt \"%s\" reaches this program; interrupts reach programs of the kernel platform", cs(name));
+        return NO_VALUE;
+    }
+    return t_int(count);
+}
+
+Value t_cpu(World *w) {
+    if (POISONED(w)) return NO_VALUE;
+    return t_int(pf_cpu());
+}
+
+/* The physical address of bytes a device may read and write: only a buffer
+ * of the world's own heap, which the kernel maps one to one, never a region
+ * and never anything outside the heap (kernel.md 6.4). */
+Value t_dma(World *w, Value b) {
+    if (POISONED(w)) return NO_VALUE;
+    if (b.tag != T_BYTES || b.i) { t_fail(w, "dma address of needs bytes of the program's own, not %s", cs(b)); return NO_VALUE; }
+    int at = 0;
+    const PfGrant *heap = grant_named("heap", 4, 0, &at);
+    uintptr_t p = (uintptr_t)b.s, base = heap ? (uintptr_t)heap->base : 0;
+    if (!heap || p < base || p - base > heap->length || (uint64_t)b.n > heap->length - (p - base)) {
+        t_fail(w, "dma address of needs bytes in the heap region, which a device may reach, and these are not");
+        return NO_VALUE;
+    }
+    return t_int((int64_t)p);
 }
 
 Value t_port(World *w, Value name) {

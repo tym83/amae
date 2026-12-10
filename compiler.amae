@@ -104,7 +104,7 @@ end
 
 # Collect platform errors while parsing so every unavailable statement is named.
 ritual needs_host construct
-    if note "platform" == "bare" or note "platform" == "wasm"
+    if note "platform" == "bare" or note "platform" == "wasm" or note "platform" == "kernel"
         perform where with note "cj" into at
         cry "amae: " + at + ": " + construct + " needs an operating system, and the " + note "platform" + " platform has none;"
         cry "build it without --platform=" + note "platform" + ", or pass values on the kernel command line and read them with world \"NAME\""
@@ -782,6 +782,10 @@ ritual e_primary
     if t != ""
         give back t
     end
+    perform kernel_primary with v into t
+    if t != ""
+        give back t
+    end
     perform grant_primary with v into t
     if t != ""
         give back t
@@ -892,6 +896,44 @@ ritual machine_primary v
             perform take_token into skipped
             perform e_unary into x
             perform tmp with "t_mach1(w, MW_DECIMAL, " + x + ")" into t
+            give back t
+        end
+    end
+    give back ""
+end
+
+# `interrupts "NAME"`, `cpu` and `dma address of b` (kernel.md 6.1, 6.4,
+# 6.7); "" when v is none of them here. `interrupts` is a name unless a name,
+# a string or a bracket follows; `cpu` is the processor unless the unit has
+# a variable of that name; `dma` begins the construct only before `address of`.
+ritual kernel_primary v
+    let k = note "ck"
+    if v == "interrupts"
+        perform naming_at with k into nameable
+        if nameable
+            perform needs_machine with "interrupts", "the interrupts of a processor"
+            perform e_unary into name
+            perform tmp with "t_interrupts(w, " + name + ")" into t
+            give back t
+        end
+        give back ""
+    end
+    if v == "cpu"
+        if place of "cpu" in note ("as " + note "u") == 0
+            perform tmp with "t_cpu(w)" into t
+            give back t
+        end
+        give back ""
+    end
+    if v == "dma"
+        perform word_at with k into after
+        perform word_at with k + 1 into then
+        if after == "address" and then == "of"
+            perform take_token into skipped
+            perform take_token into skipped
+            perform needs_machine with "dma address", "memory a device can reach"
+            perform e_unary into b
+            perform tmp with "t_dma(w, " + b + ")" into t
             give back t
         end
     end
@@ -2125,14 +2167,42 @@ ritual statement_of_world head, j
         note "j" = note "j" + 1
         give back 0
     end
+    if head == "when"
+        perform when_interrupt
+        give back 0
+    end
     perform fail with "'" + head + "' cannot start a line"
+end
+
+# `when interrupt "NAME"` ... `end` (kernel.md 6.5): the soul waits until the
+# named interrupt has arrived since it last looked, runs the body, and waits
+# again, for as long as it lives. Interrupts that arrive while the body runs
+# are taken together; `interrupts "NAME"` counts every one. What the soul has
+# seen lives in a variable of its own that never fades.
+ritual when_interrupt
+    perform expect_word with "interrupt"
+    perform needs_machine with "when interrupt", "the interrupts of a processor"
+    perform expr_fn into e
+    perform line_done
+    let top = note "pc"
+    let seen = "%" + top + "%"
+    perform slot_of with seen into slot
+    note ("dur " + note "u") = note ("dur " + note "u") + " " + seen
+    perform here into at
+    perform add_ins with "OP_INTERRUPT", ", .a=" + e + ", .var=" + slot + ", .var2=-1, .unit=-1", "return t_interrupt(w, s, " + at + ");"
+    perform inner_block with "end"
+    perform jmp_to with top
+    note "j" = note "j" + 1
 end
 
 ritual at_when
     if note "j" > note "lines"
         perform fail_plain with "the program ends before an 'end'"
     end
-    give back note ("tk " + note "j" + " 1") == "id" and note ("tv " + note "j" + " 1") == "when"
+    if note ("tk " + note "j" + " 1") != "id" or note ("tv " + note "j" + " 1") != "when"
+        give back 0
+    end
+    give back note ("tv " + note "j" + " 2") != "interrupt"
 end
 
 # ------------------------------------------------------------- declarations
@@ -2193,7 +2263,7 @@ ritual finish_unit
         perform cquote with note "ufile" into quoted
         origin = "\"" + quoted + "\""
     end
-    note ("unit " + u2) = "    {.decl=" + decl + ", .name=\"" + note "uname" + "\", .nins=" + note "pc" + ", .ins=I" + u2 + ", .nslots=" + note ("sc " + u2) + ", .slots=N" + u2 + ", .nparams=" + note "nparams" + ", .params=P" + u2 + ", .step=S" + u2 + ", .file=" + origin + ", .style=" + note "ustyle" + note "durable field" + "},"
+    note ("unit " + u2) = "    {.decl=" + decl + ", .name=\"" + note "uname" + "\", .nins=" + note "pc" + ", .ins=I" + u2 + ", .nslots=" + note ("sc " + u2) + ", .slots=N" + u2 + ", .nparams=" + note "nparams" + ", .params=P" + u2 + ", .step=S" + u2 + ", .file=" + origin + ", .style=" + note "ustyle" + note "durable field" + note "uplace" + "},"
 end
 
 # Which variables of the unit never fade: a table of flags, one per slot,
@@ -2336,16 +2406,23 @@ ritual declaration
         end
     end
     note "ustyle" = 0
+    note "uplace" = ""
     perform is_word with "is" into styled
     let away = 0
+    let placed = 0
     if styled
         perform is_word with "elsewhere" into away
+        perform is_word with "on" into placed
     end
     if away
         perform elsewhere_soul with j, decl, name, u
         give back 0
     end
     recall j decl name u
+    if placed
+        perform soul_placement with decl, name
+        styled = 0
+    end
     if styled
         let ways = "anxious avoidant secure eros ludus storge pragma mania agape"
         let flags = [1, 2, 4, 8, 16, 32, 64, 128, 256]
@@ -2494,6 +2571,37 @@ ritual c_wrapper name, kinds, result
         ending = "    return t_dec(" + made + ");"
     end
     note "c code" = note "c code" + [ctype + " amae_c_" + name + "(" + params + ");", "static Value C_" + name + "(World *w, int n, const Value *a) {", "    (void)a;", "    if (!t_c_args(w, \"" + name + "\", \"" + kinds + "\", n, a)) return t_int(0);", ending, "}"]
+end
+
+# `soul boot is on entry`: the soul that runs alone before every other soul
+# of processor 0's world, and `soul worker is on cpu 1`: a soul of the world
+# of processor 1, which every other world knows as a soul elsewhere
+# (kernel.md 6.7). A soul without a place lives on processor 0.
+ritual soul_placement decl, name
+    if decl != "soul"
+        perform fail with "only a soul has a place; a " + decl + " lives where it is brought or performed"
+    end
+    perform is_word with "entry" into entry
+    if entry
+        if note "entry soul" != ""
+            perform fail with "there is already a soul on entry: " + note "entry soul"
+        end
+        note "entry soul" = name
+        note "uplace" = ", .entry=1"
+        give back 0
+    end
+    perform expect_word with "cpu"
+    perform take_token into k
+    perform kind_of with k into kd
+    perform value_of with k into which
+    if kd != "num"
+        perform fail with "a soul is placed on cpu 0 to cpu 7, not on '" + which + "'"
+    end
+    let n = number of ("" + which)
+    if n > 7
+        perform fail with "a soul is placed on cpu 0 to cpu 7, not on cpu " + which
+    end
+    note "uplace" = ", .place=" + (n + 1)
 end
 
 # `soul vera is elsewhere`: a soul of another instance, known here only by its
@@ -2891,6 +2999,7 @@ soul compiler
     note "lexfile" = ""
     note "c functions" = ""
     note "c code" = []
+    note "entry soul" = ""
 
     note "src" = 0
     hear world into line
@@ -2963,7 +3072,7 @@ soul compiler
     perform remember_making
     perform trust_the_author
     perform out_body with "static const Program PROGRAM = {" + note "units" + ", UNITS, SOURCE, " + note "deterministic" + ", LINEAGE};"
-    if note "platform" == "bare" or note "platform" == "wasm"
+    if note "platform" == "bare" or note "platform" == "wasm" or note "platform" == "kernel"
         perform out_body with "const Program *amae_program(void) { return &PROGRAM; }"
     else
         perform out_body with "int main(int argc, char **argv) { return amae_main(&PROGRAM, argc, argv); }"
