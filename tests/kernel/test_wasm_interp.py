@@ -176,7 +176,7 @@ def spec_suites(work):
         passed, skipped, failed = wast.run(AMAE, programs.WASM_DIR / f'spec/{name}.wast', directory,
                                            programs.tool('wast2json'), programs.tool('wasm-validate'))
         # a module refused for a later proposal is skipped with its commands
-        later = [f for f in failed if 'module not loaded' in f and 'which is not accepted' in f]
+        later = [f for f in failed if 'module not loaded' in f and ('which is not accepted' in f or 'which are not accepted' in f)]
         failed = [f for f in failed if f not in later]
         skipped += len(later)
         total_passed += passed
