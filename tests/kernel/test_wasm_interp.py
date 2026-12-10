@@ -34,7 +34,7 @@ HERE = Path(__file__).resolve().parent
 HARNESS = HERE.parent.parent
 sys.path.insert(0, str(HARNESS / 'tests' / 'wasm'))
 import programs  # noqa: E402 -- the wasm test helpers
-import wast  # noqa: E402
+import wast  # noqa: E402 -- the .wast runner next to the wasm test helpers
 
 ROOT = programs.ROOT
 AMAE = HARNESS / 'tests' / 'wasm' / 'host-amae' / 'amae-wasm'
