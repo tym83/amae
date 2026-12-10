@@ -42,7 +42,10 @@ BENCH = re.compile(r'bench (\d+) (\d+)')
 PASS_SECONDS = 0.1
 # the recorded fuel per pass leaves a fifth of the 100 ms for slower runs
 HEADROOM = 0.8
-GS_PASSES = 5
+# one pass of gs_match for 64 modules takes minutes in the interpreter, so one
+# pass is measured, with a timeout long enough for it
+GS_PASSES = 1
+GS_TIMEOUT = 3600
 EPOCH = 1000
 KEYS = ('wasm_interp_hosted_instructions_per_second', 'wasm_interp_fuel_per_pass',
         'wasm_interp_hosted_shell_event_ms', 'wasm_interp_shell_event_fuel', 'wasm_interp_hosted_gs_match_64_ms',
@@ -115,9 +118,9 @@ def compile_bench(name, work):
     return module
 
 
-def program(module, options):
+def program(module, options, timeout=600):
     """(stdout, [(fuel, ns) per amae_step call], exit code) of a program run."""
-    r = subprocess.run([str(AMAE), *options, str(module)], capture_output=True, text=True, timeout=600,
+    r = subprocess.run([str(AMAE), *options, str(module)], capture_output=True, text=True, timeout=timeout,
                        env=dict(os.environ, AMAE_WASM_BENCH='1'))
     steps = [tuple(map(int, m.groups())) for m in BENCH.finditer(r.stderr)]
     return r.stdout, steps, r.returncode, r.stderr
@@ -158,7 +161,8 @@ def gs_match(work):
     module = compile_bench('gs-match.amae', work)
     totals = {}
     for passes in (0, GS_PASSES):
-        out, steps, code, err = program(module, ['--env', f'GS_REPEAT={passes}', f'--budget={10 ** 9}'])
+        out, steps, code, err = program(module, ['--env', f'GS_REPEAT={passes}', f'--budget={10 ** 9}'],
+                                         timeout=GS_TIMEOUT)
         check(f'gs_match with {passes} passes ends ({out.strip()})',
               code == 0 and f'{passes} passes' in out and (passes == 0 or '64 of 64 modules placed' in out),
               (out[-500:], err[-500:]))
