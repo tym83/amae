@@ -113,7 +113,9 @@ class ReservedWords(unittest.TestCase):
     def test_no_program_uses_a_new_reserved_word_as_a_name(self):
         sources = [p for p in ROOT.rglob('*.amae') if 'build' not in p.parts]
         sources = [p for p in sources if p.parent.name != 'rule-bytes-reserved']
-        self.assertGreater(len(sources), 100)
+        # CI compiles in a checkout without tests/golden, which leaves about
+        # 90 programs; the bound only guards against scanning an empty tree.
+        self.assertGreater(len(sources), 50)
         misuse = []
         for path in sources:
             for number, line in enumerate(path.read_text().splitlines(), 1):
