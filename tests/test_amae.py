@@ -2531,9 +2531,16 @@ class Documentation(unittest.TestCase):
                     with open(os.path.join(d, module), "w") as f:
                         f.write(body)
                     if re.search(r"^soul ", body, re.M):
-                        # a whole program that needs a cluster to run: it must compile
+                        # a whole program that needs a cluster or a grant to run: it must compile
+                        link = []
+                        if 'learn "wasm.amae"' in body:
+                            # the interpreter's floating point lives in the kernel layer
+                            fp = os.path.join(d, "fp.o")
+                            subprocess.run([CC, "-c", os.path.join(ROOT, "runtime", "kernel", "fp.c"),
+                                            "-o", fp], check=True)
+                            link = ["--link", fp]
                         subprocess.run([os.path.join(ROOT, "bin", "tc"), os.path.join(d, module),
-                                        "-o", os.path.join(d, module + ".out")], check=True)
+                                        "-o", os.path.join(d, module + ".out"), *link], check=True)
                     continue
                 source = os.path.join(d, f"program{checked}.amae")
                 with open(source, "w") as f:
