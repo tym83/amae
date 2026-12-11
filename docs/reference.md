@@ -29,6 +29,7 @@ and how every feeling is counted.
 - [Regions, ports and C functions](#regions-ports-and-c-functions)
 - [How a program ends](#how-a-program-ends)
 - [The command line](#the-command-line)
+- [Kernel platform](#kernel-platform)
 - [The compiler](#the-compiler)
 - [Constants](#constants)
 - [What Amae does not have](#what-amae-does-not-have)

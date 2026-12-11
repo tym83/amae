@@ -42,6 +42,7 @@ here are of first runs.
 - [24. Bytes, and what must not fade](#24-bytes-and-what-must-not-fade)
 - [25. Memory that is not yours](#25-memory-that-is-not-yours)
 - [26. A machine inside the machine](#26-a-machine-inside-the-machine)
+- [27. A kernel of two processors](#27-a-kernel-of-two-processors)
 - [Where to go next](#where-to-go-next)
 
 ## 1. A soul
