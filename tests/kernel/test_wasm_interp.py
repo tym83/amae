@@ -20,6 +20,8 @@ parallel (default 2); AMAE_WASM_ONLY=a,b limits the golden programs (a
 filtered run never passes as a whole).
 """
 import concurrent.futures
+import importlib.machinery
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -101,6 +103,18 @@ def build():
 
 
 # -------------------------------------------------------- 2. the OS set
+
+def host_program():
+    """Build the host program before anything times a call: amae-wasm compiles
+    lib/wasm.amae on first use, which takes longer on a fresh checkout than
+    the operating system's runner gives one call."""
+    loader = importlib.machinery.SourceFileLoader('amae_wasm', str(AMAE))
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader('amae_wasm', loader))
+    loader.exec_module(module)
+    started = time.monotonic()
+    module.program()
+    check(f'the host program over lib/wasm.amae is built ({time.monotonic() - started:.0f} s)', True)
+
 
 def os_set():
     tools = {'WAT2WASM': str(programs.tool('wat2wasm')), 'WASM_VALIDATE': str(programs.tool('wasm-validate')),
@@ -309,6 +323,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='amae-test-wasm-interp-') as tmp:
         tmp = Path(tmp)
         build()
+        host_program()
         os_set()
         (tmp / 'reject').mkdir()
         rejections(tmp / 'reject')
