@@ -14,9 +14,10 @@ class Formatter(unittest.TestCase):
     def test_source_formats(self):
         formats = set()
         for source in (ROOT / 'runtime').rglob('*.c'):
-            # top-level assembly (the kernel layer's _start and stubs) names
-            # registers such as %cr0 and %ds, which are not conversions
-            text = re.sub(r'(?ms)^__asm__\(.*?\);$', '', source.read_text())
+            # assembly (the kernel layer's _start, stubs and inline asm)
+            # names registers and operands such as %cr0, %ds and %0, which
+            # are not conversions
+            text = re.sub(r'(?s)__asm__\s*(?:volatile\s*)?\(.*?\);', '', source.read_text())
             for literal in re.findall(r'"(?:[^"\\]|\\.)*"', text):
                 if CONVERSION.search(literal):
                     formats.add(literal)
