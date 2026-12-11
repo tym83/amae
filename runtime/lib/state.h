@@ -11,8 +11,15 @@ typedef struct { Entry *e; size_t cap, n; } Table;
 
 typedef struct { Value *v; size_t n, cap; } List;
 
+/* A list or a map. One made during a step (temporary) lives in the step's
+ * list of temporaries and is freed when the step is over. One that is kept
+ * (in a variable, a note, an item, a letter) is shared by everything that
+ * keeps it: refs counts them, and a deed that changes it first gives the
+ * changer a copy of its own when refs is above 1 (docs/design/no-copy.md). */
 struct Obj {
     int kind;
+    int temporary;
+    int64_t refs;
     Value *v;
     char **keys;
     int64_t *klen;
