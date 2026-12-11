@@ -1,7 +1,7 @@
 """The constructs of the kernel platform (docs/design/kernel.md 6.5, 6.7;
-rollout step 4) where a golden recording cannot show them: the compiler's
-answer on each platform. tests/golden/kernel-placement records what they do
-on hosted; make test-kernel shows them in the kernel.
+rollout step 4): the compiler's answer on each platform, and what
+tests/kernel/placement prints on hosted. It is not a golden recording, because
+wasm refuses the program; make test-kernel shows the constructs in the kernel.
 """
 import os
 from pathlib import Path
@@ -11,7 +11,7 @@ import unittest
 
 ROOT = Path(os.environ.get('AMAE_TEST_ROOT', Path(__file__).resolve().parents[1]))
 CORE = ROOT / 'build' / 'tc-core'
-PROGRAM = (ROOT / 'tests' / 'golden' / 'kernel-placement' / 'prog.amae').read_text()
+PROGRAM = (ROOT / 'tests' / 'kernel' / 'placement' / 'prog.amae').read_text()
 
 
 def setUpModule():
@@ -42,6 +42,16 @@ class Platforms(unittest.TestCase):
         self.assertIn('amae_program', out)
         self.assertIn('.entry=1', out.replace(' ', ''))
         self.assertIn('.place=2', out.replace(' ', ''))
+
+    def test_hosted_runs_entry_first_and_refuses_interrupts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(os.environ, AMAE_LIB=str(ROOT / 'lib'), AMAE_MEMORY=tmp + '/memory.json',
+                       AMAE_HISTORY=tmp + '/history.json')
+            subprocess.run([str(ROOT / 'bin' / 'tc'), str(ROOT / 'tests' / 'kernel' / 'placement' / 'prog.amae'),
+                            '-o', tmp + '/prog'], check=True, env=env)
+            r = subprocess.run([tmp + '/prog'], capture_output=True, text=True, env=env, cwd=tmp, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, (ROOT / 'tests' / 'kernel' / 'placement' / 'out').read_text())
 
     def test_placement_is_a_number_of_a_processor(self):
         r = compile_for('hosted', 'written by "tests"\nsoul a is on cpu x\n    say 1\nend\n')

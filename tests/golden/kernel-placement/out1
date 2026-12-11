@@ -1,7 +1,0 @@
-opening runs alone, on processor 0
-opening ends
-ana starts after opening, on processor 0
-interrupts: no interrupt "timer" reaches this program; interrupts reach programs of the kernel platform
-when interrupt: no interrupt "letter" reaches this program; interrupts reach programs of the kernel platform
-dma: dma address of needs bytes in the heap region, which a device may reach, and these are not
-ana ends
