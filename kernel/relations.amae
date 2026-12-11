@@ -1,0 +1,206 @@
+# kernel/relations.amae: the relations kernel as it joins the operating
+# system's rounds in rollout step 4 (docs/design/kernel.md 6.4-6.7, 14):
+#
+#   make kernel PROG=kernel/relations.amae     build/kernel/relations.elf
+#
+# The soul on entry builds the page tables and opens the rings; when it ends
+# the kernel layer loads the tables and releases processor 1. heartbeat
+# serves the rings on every timer interrupt of processor 0 and, once a
+# second, sends the heartbeat letters and a letter to courier, which is what
+# keeps the beat word moving (6.5). echo lives on processor 1 and writes
+# heartbeat a private letter every second; without one for two seconds,
+# heartbeat stops, so a wedged processor 1 silences the kernel too.
+
+written by "tym83"
+
+learn "kernel/letters.amae"
+learn "kernel/paging.amae"
+
+soul opening is on entry
+    perform load_layout
+    durable mapped = 0
+    perform build_tables into mapped
+    if mapped < 0
+        say "PAGING kernel=relations failed: region \"page tables\" is too small"
+        goodbye
+    end
+    durable status = region "status page"
+    if u32 0 of status != note "STATUS_MAGIC_LO" or u32 4 of status != note "STATUS_MAGIC_HI"
+        fill status at 0 with 0 for note "SIZEOF_SO_STATUS"
+        put u32 (note "STATUS_MAGIC_HI") at 4 in status
+        put u32 (note "STATUS_MAGIC_LO") at 0 in status
+    end
+    put u32 2 at note "SO_STATUS_KERNEL" in status
+    put u32 (u32 (note "SO_BOOTINFO_GENERATION") of region "boot record") at note "SO_STATUS_GENERATION" in status
+    perform ring_open with 0
+    perform ring_open with 1
+    say "PAGING kernel=relations grants=" + mapped + " tables=" + ((note "tables next") / 4096) + " pages"
+end
+
+soul heartbeat
+    perform load_layout
+    meet courier
+    durable crc = bytes 0
+    perform crc_table into crc
+    durable gen = u32 (note "SO_BOOTINFO_GENERATION") of region "boot record"
+    durable status = region "status page"
+    durable k = 0
+    while k < 2
+        note ("heard " + k) = 0
+        note ("hears of " + k) = 0
+        note ("beat seen " + k) = 0
+        note ("data " + k) = 0
+        note ("data bad " + k) = 0
+        note ("stream " + k) = 0
+        note ("protocol " + k) = 0
+        note ("pending " + k) = []
+        note ("booted " + k) = 0
+        k = k + 1
+    end
+    note "hears" = 4
+    perform ring_open with 0
+    perform ring_open with 1
+    durable second = 0
+    durable echo_seen = 0
+    durable quiet = 0
+    when interrupt "timer"
+        durable at_second = (interrupts "timer") / note "TICK_HZ"
+        perform serve with crc, at_second, gen
+        if at_second > second
+            second = at_second
+            while letters from echo > 0
+                receive from echo into said
+                echo_seen = at_second
+            end
+            if at_second - echo_seen > 2 and at_second > 3
+                if not quiet
+                    say "SILENT kernel=relations cpu=1 since=" + echo_seen
+                end
+                quiet = 1
+            else
+                quiet = 0
+                perform heartbeat_step with crc, at_second, gen, status
+                send courier at_second
+            end
+        end
+    end
+end
+
+# Every tick: each ring in, each ring out.
+ritual serve crc, at_second, gen
+    durable crc = crc
+    durable at_second = at_second
+    durable gen = gen
+    durable k = 0
+    while k < 2
+        durable got = 0
+        perform drain with crc, k, at_second, gen into got
+        durable room = 0
+        perform sender_service with k into room
+        perform flush with crc, k, gen
+        k = k + 1
+    end
+end
+
+# Letters that met a full ring wait here, in order, and are never dropped.
+ritual flush crc, d, gen
+    durable crc = crc
+    durable d = d
+    durable gen = gen
+    durable q = note ("pending " + d)
+    durable sent = 1
+    while length of q > 0 and sent
+        perform post with crc, d, q[1][1], q[1][2], gen into sent
+        if sent
+            remove 1 from q
+        end
+    end
+    note ("pending " + d) = q
+end
+
+ritual queue d, type, payload
+    durable d = d
+    durable type = type
+    durable payload = payload
+    durable q = note ("pending " + d)
+    durable i = 1
+    while i <= length of q
+        if type == note "TYPE_HEARTBEAT" and q[i][1] == type
+            q[i][2] = payload
+            note ("pending " + d) = q
+            give back 0
+        end
+        i = i + 1
+    end
+    put [type, payload] into q
+    note ("pending " + d) = q
+end
+
+# Once a second (section 3): who is heard, the status page, a heartbeat to
+# every running kernel and, the first time, the boot letter.
+ritual heartbeat_step crc, at_second, gen, status
+    durable crc = crc
+    durable at_second = at_second
+    durable gen = gen
+    durable status = status
+    durable hears = 4
+    durable k = 0
+    durable names = "relations"
+    while k < 2
+        durable beat = u64 (note "SO_STATUS_BEAT") of region ("status page " + k)
+        if beat != note ("beat seen " + k)
+            note ("beat seen " + k) = beat
+            note ("heard " + k) = at_second
+        end
+        if note ("heard " + k) > 0 and at_second - note ("heard " + k) <= note "SILENCE_BEATS"
+            hears = hears bor (1 shl k)
+            durable who = ""
+            perform kernel_name with k into who
+            names = names + "," + who
+        end
+        k = k + 1
+    end
+    note "hears" = hears
+    put u32 hears at note "SO_STATUS_HEARS" in status
+    durable hb = bytes note "SIZEOF_SO_HEARTBEAT"
+    durable mine = u64 (note "SO_STATUS_BEAT") of status
+    put u64 mine at note "SO_HEARTBEAT_BEAT" in hb
+    put u32 hears at note "SO_HEARTBEAT_HEARS" in hb
+    put u32 gen at note "SO_HEARTBEAT_GENERATION" in hb
+    k = 0
+    while k < 2
+        durable st = 0
+        perform partition_state with k into st
+        if st == note "PART_RUNNING"
+            if note ("booted " + k) == 0
+                note ("booted " + k) = 1
+                perform queue with k, note "TYPE_BOOT", bytes 0
+            end
+            perform queue with k, note "TYPE_HEARTBEAT", hb
+            perform flush with crc, k, gen
+        end
+        k = k + 1
+    end
+    say "HB kernel=relations t=" + at_second + " beat=" + mine + " hears=" + names
+end
+
+soul courier
+    meet heartbeat
+    durable beats = 0
+    while 1
+        receive from heartbeat into beat
+        beats = beats + 1
+        if beats % 10 == 0
+            say "COURIER kernel=relations beats=" + beats
+        end
+    end
+end
+
+soul echo is on cpu 1
+    durable n = 0
+    while 1
+        wait 1 seconds
+        n = n + 1
+        send heartbeat n
+    end
+end

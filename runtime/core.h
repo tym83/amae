@@ -22,7 +22,7 @@ enum {
     AMAE_BAD_VERSION = 4,   /* a start event of an interface version this module does not speak;
                                the host treats the start as failed */
     AMAE_OUT_OF_ORDER = 5,  /* an event before the start or after the end, or a second start */
-    AMAE_FAULT = 6,         /* the world was poisoned outside a soul's attempt: a fault of the runtime */
+    AMAE_FAULT = 6,         /* poisoned outside a soul's attempt: a fault of the runtime */
     AMAE_EXIT_BASE = 256    /* + the program's exit code, 0 to 255 */
 };
 
@@ -36,7 +36,7 @@ enum {
      * rounds that hear it run. */
     AMAE_EVENT_WORLD = 64,      /* bytes source `number` said: a line, several, or part of one */
     AMAE_EVENT_WORLD_END = 65,  /* source `number` fell silent for good */
-    AMAE_EVENT_TERM = 66        /* asked to go (SIGTERM, SIGINT): the world ends with code `number` */
+    AMAE_EVENT_TERM = 66        /* asked to go (SIGTERM, SIGINT): ends with code `number` */
 };
 
 /* An event as the core sees it; the wasm platform decodes its wire layout

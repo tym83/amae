@@ -153,6 +153,42 @@ test-letters: $(BUILD)/tc-core build/bare/libamae.a runtime/bare/kernel.o wasm-h
 test-machine: $(BUILD)/tc-core build/bare/libamae.a runtime/bare/kernel.o wasm-hosts
 	AMAE_WASM_BUILD=$(abspath $(WASM_BUILD)) python3 tests/machine/run.py $(MACHINE)
 
+# The relations kernel (docs/design/kernel.md 6.9): the bare core with the
+# kernel layer, an ELF64 image at 0x30100000 with the operating system's
+# accepted handoff blob in .handoff. The operating system comes from
+# tests/kernel/os.sh: its checkout at the pin of tests/limits.json.
+KERNEL_CFLAGS := $(BARE_CFLAGS) -fno-asynchronous-unwind-tables -fcf-protection=none
+KERNEL_SOURCES := runtime/core/runtime.c runtime/core/elsewhere.c runtime/lib/mem.c runtime/lib/num.c runtime/lib/fmt.c runtime/kernel/kernel.c runtime/kernel/pf.c runtime/kernel/fp.c
+KERNEL_OBJECTS := $(patsubst runtime/%.c,build/kernel/%.o,$(KERNEL_SOURCES))
+PROG_KERNEL ?= kernel/relations.amae
+KERNEL_PROG = $(if $(filter command line,$(origin PROG)),$(PROG),$(PROG_KERNEL))
+KERNEL_NAME = $(basename $(notdir $(KERNEL_PROG)))
+
+build/kernel/%.o: runtime/%.c $(RUNTIME) runtime/kernel/kernel.h runtime/kernel/so.h
+	mkdir -p $(dir $@)
+	$(CC) $(KERNEL_CFLAGS) -c $< -o $@
+
+build/kernel/os.stamp: tests/limits.json tests/kernel/os.sh
+	tests/kernel/os.sh build/kernel/os
+	touch $@
+
+build/kernel/handoff.o: build/kernel/os.stamp
+	objcopy -I binary -O elf64-x86-64 -B i386:x86-64 --rename-section .data=.handoff,alloc,load,readonly,code,contents build/kernel/os/build/handoff.bin $@
+
+.PHONY: kernel test-kernel join
+kernel: $(BUILD)/tc-core $(KERNEL_OBJECTS) build/kernel/handoff.o
+	bin/tc --platform=kernel $(KERNEL_PROG) -o build/kernel/$(KERNEL_NAME).o
+	$(CC) -nostdlib -no-pie -static -Wl,-z,max-page-size=0x1000 -Wl,-z,noexecstack -Wl,--build-id=none -Wl,--no-dynamic-linker $(KERNEL_OBJECTS) build/kernel/$(KERNEL_NAME).o build/kernel/handoff.o -T runtime/kernel/kernel.ld -Wl,-Map=build/kernel/$(KERNEL_NAME).map -o build/kernel/$(KERNEL_NAME).elf
+	build/kernel/os/tools/check-inv2.sh build/kernel/$(KERNEL_NAME).elf
+
+# The layer's own checks (6.2), then the image joins the operating system's
+# rounds in QEMU beside its time and graph kernels (6.9, test plan).
+test-kernel: kernel join
+	python3 tests/test_kernel_layer.py build/kernel/$(KERNEL_NAME).elf
+
+join: kernel
+	python3 tests/kernel/join.py build/kernel/$(KERNEL_NAME).elf
+
 # Use bin/run-bare when the caller needs the program's exit status.
 run-bare:
 	@bin/run-bare $(PROG) $(ARGS); code=$$?; echo "exit $$code"

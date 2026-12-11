@@ -7,6 +7,7 @@
 #   tc compiler.amae --give-heart  the heart of the compiler, rebuilt
 #   tc --platform=bare program.amae   an object for the bare test kernel
 #   tc --platform=wasm program.amae   a WebAssembly 1.0 module (program.wasm)
+#   tc --platform=kernel program.amae an object for the relations kernel (make kernel)
 #   tc program.amae --link f.o   links f.o, which defines the C functions the
 #                                program declares with `use c function`
 #                                (hosted and bare; repeat for more objects)
@@ -20,7 +21,7 @@ home=${AMAE_HOME:-$(cd "$(dirname "$0")/.." && pwd)}
 core=${AMAE_CORE:-$home/build/tc-core}
 cc=${CC:-cc}
 usage() {
-    echo 'amae: usage: tc [--platform=hosted|bare|wasm] [-o output | -c] [--link object.o]... [--give-heart] [--forgive] program.amae'
+    echo 'amae: usage: tc [--platform=hosted|bare|wasm|kernel] [-o output | -c] [--link object.o]... [--give-heart] [--forgive] program.amae'
 }
 links=
 source=
@@ -30,7 +31,7 @@ platform=${AMAE_PLATFORM:-hosted}
 while [ $# -gt 0 ]; do
     case $1 in
         --help) usage; exit 0 ;;
-        --platform=hosted|--platform=bare|--platform=wasm) platform=${1#--platform=}; shift ;;
+        --platform=hosted|--platform=bare|--platform=wasm|--platform=kernel) platform=${1#--platform=}; shift ;;
         -o) [ $# -ge 2 ] || { usage >&2; exit 64; }; output=$2; shift 2 ;;
         --link) [ $# -ge 2 ] || { usage >&2; exit 64; }
             [ -f "$2" ] || { echo "amae: --link $2: no such object" >&2; exit 64; }
@@ -43,7 +44,7 @@ while [ $# -gt 0 ]; do
     esac
 done
 [ -n "$source" ] || { usage >&2; exit 64; }
-case $platform in hosted|bare|wasm) ;; *) usage >&2; exit 64 ;; esac
+case $platform in hosted|bare|wasm|kernel) ;; *) usage >&2; exit 64 ;; esac
 if [ "$platform" = wasm ] && [ -n "$links" ]; then
     echo "amae: --link works on hosted and bare; a WebAssembly module imports only the seven amae functions" >&2
     exit 64
@@ -52,7 +53,7 @@ AMAE_PLATFORM=$platform
 export AMAE_PLATFORM
 if [ -z "$output" ]; then
     output=$(basename "$source" .amae)
-    [ "$platform" != bare ] || output=$output.o
+    case $platform in bare|kernel) output=$output.o ;; esac
     [ "$platform" != wasm ] || output=$output.wasm
 fi
 if [ ! -x "$core" ]; then
@@ -68,7 +69,10 @@ fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 "$core" < "$source" > "$work/program.c"
-if [ "$platform" = bare ]; then
+if [ "$platform" = bare ] || [ "$platform" = kernel ]; then
+    # The kernel platform is bare with the kernel layer instead of the
+    # Multiboot test kernel (kernel.md 6.9): the same object, linked by
+    # make kernel into an image at 0x30100000.
     "$cc" -std=c11 -O2 -ffreestanding -fno-builtin -fno-stack-protector \
         -mno-red-zone -fno-pic -fno-pie -Iruntime -I"$home/runtime" \
         -c "$work/program.c" -o "$work/program.o"

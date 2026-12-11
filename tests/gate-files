@@ -27,3 +27,6 @@ lib/wasm.amae
 tools/wasm-interp/
 tests/kernel/
 tests/regions/
+# The relations kernel and the generator of its layout (rollout step 4).
+kernel/
+tools/kernel-layout.py

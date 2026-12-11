@@ -1,0 +1,375 @@
+# lib/kernel/letters.amae: the letters of the operating system's shared
+# contract (shared/spec.md sections 2, 3 and 5), spoken by the relations
+# kernel in Amae (docs/design/kernel.md 6.2: no CRC in C).
+#
+#   perform load_layout                  every constant as a note
+#   perform crc_table into t             the CRC32C table, 1 KiB of bytes
+#   perform ring_open with d             the producer header of ring 2 -> d
+#   perform post with t, d, type, payload, gen      1 sent, 0 the ring is full
+#   perform drain with t, s, at_second         reads ring s -> 2, handles each letter
+#   perform sender_service with d        a reset request or a space notice
+#
+# Every ritual declares its parameters durable: a parameter fades like any
+# variable, and these rituals run for more than fifty steps.
+#
+# A soul that uses these keeps the layout and its counters in notes, which
+# never fade and which the rituals it performs share.
+
+learn "kernel/layout.amae"
+
+ritual load_layout
+    durable m = {}
+    perform layout into m
+    durable ks = keys of m
+    durable i = 1
+    while i <= length of ks
+        note (ks[i]) = m[ks[i]]
+        i = i + 1
+    end
+    note "me" = note "KERNEL_TABLE"
+end
+
+ritual kernel_name k
+    durable k = k
+    if k == 0
+        give back "time"
+    end
+    if k == 1
+        give back "graph"
+    end
+    give back "relations"
+end
+
+# CRC32C, Castagnoli, reflected: the table of the 256 byte values.
+ritual crc_table
+    durable t = bytes 1024
+    durable i = 0
+    while i < 256
+        durable c = i
+        durable j = 0
+        while j < 8
+            if (c band 1) != 0
+                c = (c shr 1) bxor 2197175160
+            else
+                c = c shr 1
+            end
+            j = j + 1
+        end
+        put u32 c at (i * 4) in t
+        i = i + 1
+    end
+    give back t
+end
+
+ritual crc32c t, b, n
+    durable t = t
+    durable b = b
+    durable n = n
+    durable tb = t
+    durable x = 4294967295
+    durable i = 0
+    while i < n
+        x = (u32 (((x bxor (byte i of b)) band 255) * 4) of tb) bxor (x shr 8)
+        i = i + 1
+    end
+    give back x bxor 4294967295
+end
+
+# n bytes of a ring's data area from the byte counter pos, wrapping.
+ritual ring_take data, pos, n
+    durable data = data
+    durable pos = pos
+    durable n = n
+    durable got = bytes n
+    durable o = pos % (length of data)
+    durable lead = (length of data) - o
+    if lead > n
+        lead = n
+    end
+    copy lead from data at o to got at 0
+    if lead < n
+        copy (n - lead) from data at 0 to got at lead
+    end
+    give back got
+end
+
+ritual ring_give data, pos, b
+    durable data = data
+    durable pos = pos
+    durable b = b
+    durable n = length of b
+    durable o = pos % (length of data)
+    durable lead = (length of data) - o
+    if lead > n
+        lead = n
+    end
+    copy lead from b at 0 to data at o
+    if lead < n
+        copy (n - lead) from b at lead to data at 0
+    end
+end
+
+ritual partition_state k
+    durable k = k
+    durable t = region "partition table"
+    give back byte (note "SO_PTABLE_PARTS" + k * note "SIZEOF_SO_PARTITION" + note "SO_PARTITION_STATE") of t
+end
+
+# The producer header of ring 2 -> d: kept across restarts, initialised with
+# epoch 1 and next_seq 1 only when it has no magic (section 2).
+ritual ring_open d
+    durable d = d
+    durable h = region ("ring 2 to " + d + " header")
+    if u32 0 of h != note "RING_MAGIC_LO" or u32 4 of h != note "RING_MAGIC_HI"
+        fill h at 0 with 0 for note "SIZEOF_SO_RING_HEADER"
+        put byte 2 at note "SO_RING_HEADER_SRC" in h
+        put byte d at note "SO_RING_HEADER_DST" in h
+        put u32 1 at note "SO_RING_HEADER_EPOCH" in h
+        put u64 1 at note "SO_RING_HEADER_NEXT_SEQ" in h
+        put u32 (note "RING_MAGIC_HI") at 4 in h
+        release u32 (note "RING_MAGIC_LO") at 0 in h
+    end
+    note ("space " + d) = u32 (note "SO_RING_CONSUMER_SPACE_NOTICES") of region ("ring 2 to " + d + " consumer")
+end
+
+# One letter into ring 2 -> d. The release store of the new head makes the
+# kernel layer wake d with VEC_LETTER through the handoff code.
+ritual post t, d, type, payload, gen
+    durable t = t
+    durable d = d
+    durable type = type
+    durable payload = payload
+    durable gen = gen
+    durable h = region ("ring 2 to " + d + " header")
+    durable data = region ("ring 2 to " + d + " data")
+    durable cons = region ("ring 2 to " + d + " consumer")
+    durable n = length of payload
+    durable rec = ((32 + n + 63) / 64) * 64
+    durable head = u64 (note "SO_RING_HEADER_HEAD") of h
+    if head + rec - (acquire u64 (note "SO_RING_CONSUMER_TAIL") of cons) > note "RING_DATA_SIZE"
+        put u32 1 at note "SO_RING_HEADER_WAITING" in h
+        put u64 (u64 (note "SO_RING_HEADER_FULL_EVENTS") of h) + 1 at note "SO_RING_HEADER_FULL_EVENTS" in h
+        if head + rec - (acquire u64 (note "SO_RING_CONSUMER_TAIL") of cons) > note "RING_DATA_SIZE"
+            give back 0
+        end
+        put u32 0 at note "SO_RING_HEADER_WAITING" in h
+    end
+    durable seq = u64 (note "SO_RING_HEADER_NEXT_SEQ") of h
+    durable b = bytes (32 + n)
+    put u16 (note "LETTER_VERSION") at note "SO_LETTER_VERSION" in b
+    put byte 2 at note "SO_LETTER_SRC" in b
+    put byte d at note "SO_LETTER_DST" in b
+    put byte (note "LETTER_KIND_SYSTEM") at note "SO_LETTER_KIND" in b
+    put u16 type at note "SO_LETTER_TYPE" in b
+    put u32 n at note "SO_LETTER_PAYLOAD_LEN" in b
+    put u32 (u32 (note "SO_RING_HEADER_EPOCH") of h) at note "SO_LETTER_EPOCH" in b
+    put u64 seq at note "SO_LETTER_SEQ" in b
+    put u32 gen at note "SO_LETTER_SENDER_GEN" in b
+    if n > 0
+        copy n from payload at 0 to b at 32
+    end
+    durable c = 0
+    perform crc32c with t, b, 32 + n into c
+    put u32 c at note "SO_LETTER_CRC" in b
+    perform ring_give with data, head, b
+    put u64 seq + 1 at note "SO_RING_HEADER_NEXT_SEQ" in h
+    release u64 head + rec at note "SO_RING_HEADER_HEAD" in h
+    give back 1
+end
+
+# The sender's side of ring 2 -> d: a reset the receiver asked for (clear,
+# head 0, reset_ack, then epoch + 1 last) and whether room was announced.
+ritual sender_service d
+    durable d = d
+    durable h = region ("ring 2 to " + d + " header")
+    durable cons = region ("ring 2 to " + d + " consumer")
+    durable epoch = u32 (note "SO_RING_HEADER_EPOCH") of h
+    if (acquire u32 (note "SO_RING_CONSUMER_RESET_REQ") of cons) == epoch and epoch != 0
+        durable data = region ("ring 2 to " + d + " data")
+        fill data at 0 with 0 for note "RING_DATA_SIZE"
+        put u64 0 at note "SO_RING_HEADER_HEAD" in h
+        put u32 epoch at note "SO_RING_HEADER_RESET_ACK" in h
+        release u32 epoch + 1 at note "SO_RING_HEADER_EPOCH" in h
+        durable who = ""
+        perform kernel_name with d into who
+        say "RESET kernel=relations ring=relations->" + who + " epoch=" + (epoch + 1)
+    end
+    durable notices = acquire u32 (note "SO_RING_CONSUMER_SPACE_NOTICES") of cons
+    if notices != note ("space " + d)
+        note ("space " + d) = notices
+        put u32 0 at note "SO_RING_HEADER_WAITING" in h
+        give back 1
+    end
+    give back 0
+end
+
+# A corrupted ring s -> 2 (section 2, reset protocol step 1): stop reading,
+# ask the sender for a reset, and report to the third kernel, or to the
+# sender itself when the third is not running or is silent.
+ritual corrupt t, s, epoch, seq, reason, gen
+    durable t = t
+    durable s = s
+    durable epoch = epoch
+    durable seq = seq
+    durable reason = reason
+    durable gen = gen
+    durable cons = region ("ring " + s + " to 2 consumer")
+    release u32 epoch at note "SO_RING_CONSUMER_RESET_REQ" in cons
+    durable r = bytes note "SIZEOF_SO_CORRUPT_REPORT"
+    put byte s at note "SO_CORRUPT_REPORT_RING_SRC" in r
+    put byte 2 at note "SO_CORRUPT_REPORT_RING_DST" in r
+    put byte reason at note "SO_CORRUPT_REPORT_REASON" in r
+    put u32 epoch at note "SO_CORRUPT_REPORT_EPOCH" in r
+    put u64 seq at note "SO_CORRUPT_REPORT_SEQ" in r
+    durable dest = 1 - s
+    durable st = 0
+    perform partition_state with dest into st
+    if st != note "PART_RUNNING" or (note "hears" band (1 shl dest)) == 0
+        dest = s
+    end
+    durable who = ""
+    perform kernel_name with s into who
+    say "CORRUPT kernel=relations ring=" + who + "->relations reason=" + reason + " epoch=" + epoch + " seq=" + seq
+    durable sent = 0
+    perform post with t, dest, note "TYPE_CORRUPT", r, gen into sent
+end
+
+# One letter that passed the checks.
+ritual handle s, lh, payload, at_second
+    durable s = s
+    durable lh = lh
+    durable payload = payload
+    durable at_second = at_second
+    durable type = u16 (note "SO_LETTER_TYPE") of lh
+    durable who = ""
+    perform kernel_name with s into who
+    if byte (note "SO_LETTER_KIND") of lh != note "LETTER_KIND_SYSTEM"
+        note ("protocol " + s) = note ("protocol " + s) + 1
+        give back 0
+    end
+    if type == note "TYPE_HEARTBEAT"
+        note ("heard " + s) = at_second
+        note ("hears of " + s) = u32 (note "SO_HEARTBEAT_HEARS") of payload
+    end
+    if type == note "TYPE_BOOT"
+        note ("heard " + s) = at_second
+        say "PEER kernel=relations peer=" + who + " gen=" + (u32 (note "SO_LETTER_SENDER_GEN") of lh) + " booted"
+    end
+    if type == note "TYPE_DATA"
+        durable seq = u64 (note "SO_LETTER_SEQ") of lh
+        durable i = 0
+        durable good = 1
+        while i < length of payload
+            if byte i of payload != (seq + i) % 256
+                good = 0
+            end
+            i = i + 1
+        end
+        note ("data " + s) = note ("data " + s) + 1
+        if not good
+            note ("data bad " + s) = note ("data bad " + s) + 1
+        end
+        if note ("data " + s) == note "DATA_LETTERS"
+            say "LETTERS from=" + who + " to=relations data=" + note ("data " + s) + " bad=" + note ("data bad " + s)
+        end
+    end
+    if type == note "TYPE_STREAM"
+        note ("stream " + s) = note ("stream " + s) + 1
+    end
+    if type == note "TYPE_CORRUPT"
+        say "REPORT kernel=relations from=" + who + " reason=" + (byte (note "SO_CORRUPT_REPORT_REASON") of payload)
+    end
+    give back 1
+end
+
+# Reads ring s -> 2 with the checks of section 2, at most 64 letters a call;
+# gives back how many it read.
+ritual drain t, s, at_second, gen
+    durable t = t
+    durable s = s
+    durable at_second = at_second
+    durable gen = gen
+    durable h = region ("ring " + s + " to 2 header")
+    durable data = region ("ring " + s + " to 2 data")
+    durable cons = region ("ring " + s + " to 2 consumer")
+    if u32 0 of h != note "RING_MAGIC_LO" or u32 4 of h != note "RING_MAGIC_HI"
+        give back 0
+    end
+    durable epoch = acquire u32 (note "SO_RING_HEADER_EPOCH") of h
+    if epoch != u32 (note "SO_RING_CONSUMER_EPOCH") of cons
+        put u64 0 at note "SO_RING_CONSUMER_TAIL" in cons
+        put u32 epoch at note "SO_RING_CONSUMER_EPOCH" in cons
+        put u32 0 at note "SO_RING_CONSUMER_RESET_REQ" in cons
+        put u64 (u64 (note "SO_RING_CONSUMER_RESETS") of cons) + 1 at note "SO_RING_CONSUMER_RESETS" in cons
+        put u32 (u32 (note "SO_RING_CONSUMER_FLAGS") of cons) bor note "CONS_F_RESYNC" at note "SO_RING_CONSUMER_FLAGS" in cons
+    end
+    if u32 (note "SO_RING_CONSUMER_RESET_REQ") of cons != 0
+        give back 0
+    end
+    durable head = acquire u64 (note "SO_RING_HEADER_HEAD") of h
+    durable tail = u64 (note "SO_RING_CONSUMER_TAIL") of cons
+    durable got = 0
+    while tail < head and got < 64
+        durable lh = bytes 32
+        perform ring_take with data, tail, 32 into lh
+        durable n = u32 (note "SO_LETTER_PAYLOAD_LEN") of lh
+        durable seq = u64 (note "SO_LETTER_SEQ") of lh
+        durable bad = 0
+        if u16 (note "SO_LETTER_VERSION") of lh != note "LETTER_VERSION"
+            bad = 1
+        end
+        if byte (note "SO_LETTER_SRC") of lh != s or byte (note "SO_LETTER_DST") of lh != 2
+            bad = 2
+        end
+        if n > note "LETTER_MAX_PAYLOAD"
+            bad = 3
+        end
+        durable rec = ((32 + n + 63) / 64) * 64
+        if bad == 0 and tail + rec > head
+            bad = 3
+        end
+        durable whole_letter = bytes 0
+        if bad == 0
+            perform ring_take with data, tail, 32 + n into whole_letter
+            durable want = u32 (note "SO_LETTER_CRC") of lh
+            put u32 0 at note "SO_LETTER_CRC" in whole_letter
+            durable c = 0
+            perform crc32c with t, whole_letter, 32 + n into c
+            if c != want
+                bad = 4
+            end
+        end
+        durable last = u64 (note "SO_RING_CONSUMER_LAST_SEQ") of cons
+        durable flags = u32 (note "SO_RING_CONSUMER_FLAGS") of cons
+        if bad == 0 and seq != last + 1
+            if seq > last and ((flags band note "CONS_F_RESYNC") != 0 or last == 0)
+                put u64 (u64 (note "SO_RING_CONSUMER_LOST") of cons) + (seq - last - 1) at note "SO_RING_CONSUMER_LOST" in cons
+            else
+                bad = 5
+            end
+        end
+        if bad != 0
+            release u64 tail at note "SO_RING_CONSUMER_TAIL" in cons
+            perform corrupt with t, s, epoch, seq, bad, gen
+            give back got
+        end
+        durable payload = bytes n
+        if n > 0
+            copy n from whole_letter at 32 to payload at 0
+        end
+        durable handled = 0
+        perform handle with s, lh, payload, at_second into handled
+        put u64 seq at note "SO_RING_CONSUMER_LAST_SEQ" in cons
+        put u64 (u64 (note "SO_RING_CONSUMER_RECEIVED") of cons) + 1 at note "SO_RING_CONSUMER_RECEIVED" in cons
+        put u32 flags band (bnot note "CONS_F_RESYNC") at note "SO_RING_CONSUMER_FLAGS" in cons
+        tail = tail + rec
+        got = got + 1
+    end
+    if got > 0
+        release u64 tail at note "SO_RING_CONSUMER_TAIL" in cons
+        if u32 (note "SO_RING_HEADER_WAITING") of h != 0
+            release u32 (u32 (note "SO_RING_CONSUMER_SPACE_NOTICES") of cons) + 1 at note "SO_RING_CONSUMER_SPACE_NOTICES" in cons
+        end
+    end
+    give back got
+end

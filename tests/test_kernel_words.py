@@ -128,6 +128,8 @@ class ReservedWords(unittest.TestCase):
                         continue                    # bytes n
                     if text == 'durable' and k == 0 and after[0] == 'id':
                         continue                    # durable x = e
+                    if text == 'interrupt' and k == 1 and toks[0][1] == 'when' and after[0] == 'str':
+                        continue                    # when interrupt "NAME"
                     misuse.append(f'{path.relative_to(ROOT)}:{number}: {line.strip()}')
         self.assertEqual(misuse, [])
 

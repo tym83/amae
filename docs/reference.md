@@ -29,6 +29,7 @@ and how every feeling is counted.
 - [Regions, ports and C functions](#regions-ports-and-c-functions)
 - [How a program ends](#how-a-program-ends)
 - [The command line](#the-command-line)
+- [Kernel platform](#kernel-platform)
 - [The compiler](#the-compiler)
 - [Constants](#constants)
 - [What Amae does not have](#what-amae-does-not-have)
@@ -116,8 +117,9 @@ them is read as a construct only where the construct fits, for example `byte`
 followed by an offset or `low` followed by a number of bits, and stays an
 ordinary name everywhere else, so `let low = 3` and `put u32 into list` mean
 what they meant before. `bytes`, `durable` and `interrupt` are reserved;
-`interrupt` is kept for the kernel's interrupts, which a later step of the
-kernel design adds.
+`interrupt` names the kernel's interrupts ([Kernel platform](#kernel-platform)).
+`on`, `entry`, `cpu`, `interrupts`, `dma` and `address` are contextual: `cpu`
+is the processor's number only in a soul that has no variable of that name.
 
 The words of [regions, ports and C functions](#regions-ports-and-c-functions)
 are contextual too. `region` and `port` begin the construct only when a
@@ -1157,6 +1159,75 @@ above. Intentional compiler-error fixtures compile on the host with
 and `code0`. They count as eligible passing cases, separately from boots.
 The suite currently has 129 eligible cases: 105 boot twice and 24 match
 compiler-error recordings; 19 cases require an operating system.
+
+## Kernel platform
+
+The relations kernel of the operating system is an Amae program built with
+`--platform=kernel` (docs/design/kernel.md 6.9):
+
+```
+bin/tc --platform=kernel kernel/relations.amae -o relations.o
+make kernel PROG=kernel/relations.amae      # build/kernel/relations.elf, ELF64 at 0x30100000
+make test-kernel                             # the layer's checks, then the join in QEMU
+```
+
+`--platform=kernel` compiles like bare, and `make kernel` links the program
+with the core and the kernel layer of `runtime/kernel/` instead of the
+Multiboot test kernel, embeds the operating system's accepted handoff blob in
+`.handoff`, and runs the operating system's `check-inv2.sh` on the image. The
+operating system comes from `tests/kernel/os.sh`, which checks it out at the
+commit `tests/limits.json` pins.
+
+### One world per processor
+
+The kernel runs one world on each of its two processors. A soul lives in the
+world of processor 0 unless its declaration places it:
+
+```
+soul opening is on entry      # runs alone, before every other soul, on processor 0
+soul echo is on cpu 1         # lives in the world of processor 1
+```
+
+The other world sees a placed soul as [elsewhere](#letters-and-grief): it
+reaches it with `send` and `receive`, and the two worlds carry the letters
+through a private ring. Hosted, bare and wasm have only the world of
+processor 0, so a soul on another processor never runs there. The soul on
+entry builds the page tables in region `"page tables"`; when it ends, the
+kernel checks them, loads them, makes the region read-only and starts
+processor 1. `cpu` is the number of the processor the soul runs on.
+
+### Interrupts
+
+```
+when interrupt "timer"
+    say "tick " + interrupts "timer"
+end
+```
+
+`when interrupt "NAME"` … `end` waits for the next interrupt of that name and
+runs its body once per arrival, for the rest of the soul's life; interrupts
+that arrive while the body runs make one more run, not several.
+`interrupts "NAME"` is the exact number that have arrived. The names are
+`"timer"` (ten a second), `"letter"` and `"space"` (a letter or room in a ring
+from another kernel), `"wake"` (a letter from the other processor), `"com3"`
+and `"mailbox"` (interrupts the mailbox had no room for). The kernel layer
+acknowledges every interrupt itself; a program never sends EOI. On hosted and
+bare both constructs compile and are errors at run time, `no interrupt
+"timer" reaches this program; interrupts reach programs of the kernel
+platform`; wasm refuses them when compiling.
+
+### Devices
+
+`dma address of b` is the physical address of the bytes `b`, which a device
+may read and write. Only bytes in the kernel's heap have one; anything else is
+an error with its line, and wasm refuses the construct when compiling.
+
+### Liveness
+
+The timer interrupt of processor 0 advances the `beat` word of the kernel's
+status page once a second, and only while the soul named `heartbeat` has sent
+a letter within the last `WEDGE_TICKS` ticks of the spec, so a wedged world
+falls silent. A `WEDGE` line on COM3 records the first missed second.
 
 ## The compiler
 

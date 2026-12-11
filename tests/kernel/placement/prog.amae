@@ -1,0 +1,39 @@
+written by "tests"
+
+# Placement and interrupts (docs/design/kernel.md 6.5, 6.7) on hosted: the
+# soul on entry runs alone first; a soul placed on processor 1 lives
+# elsewhere for the world of processor 0, which is the only world here; no
+# interrupt reaches a hosted program, and dma addresses exist only in a kernel.
+
+soul opening is on entry
+    say "opening runs alone, on processor " + cpu
+    wait
+    say "opening ends"
+end
+
+soul ana
+    say "ana starts after opening, on processor " + cpu
+    endure
+        say interrupts "timer"
+    when it hurts as pain
+        say "interrupts: " + pain
+    end
+    endure
+        when interrupt "letter"
+            say "a letter arrived"
+        end
+    when it hurts as pain
+        say "when interrupt: " + pain
+    end
+    endure
+        let b = bytes 8
+        say dma address of b
+    when it hurts as pain
+        say "dma: " + pain
+    end
+    say "ana ends"
+end
+
+soul vera is on cpu 1
+    say "vera lives on processor 1 and never runs here"
+end
