@@ -1,0 +1,485 @@
+
+# ------------------------------------------- the host side of the contract
+
+# The operating system's contract with a module (shared/spec.md sections 6
+# and 7): events, the seven imports of `amae`, the debt the host owes a
+# module, and snapshots. The debt is kept as bytes in the layout of
+# so_module_debt, so a snapshot is a copy of it:
+#
+#   0 now (u64), 8 timers (16 u64), 136 timer count, 140 request count,
+#   144 incoming count, 148 outgoing count, 152 more, 156 blocked peer,
+#   160 blocked, 164 presence mask, 168 requests (16 of id, op, argument),
+#   360 incoming letters, 66088 outgoing letters (16 of peer, kind, length
+#   and 4,096 bytes each); 131,816 bytes in all.
+
+# Bytes of a snapshot slot's header and of the debt, and the pages one slot
+# of 2 MiB carries after them.
+ritual wasm_layout
+    give back {"header": 72, "debt": 131816, "slot": 2097152, "pages": 29, "letter": 4108, "queue": 16}
+end
+
+# FNV-1a-64 of n bytes of b from `origin`, continuing from `seed` (the
+# offset basis 14695981039346656037 starts it). Eight bytes a statement.
+ritual wasm_fnv b, origin, count, seed
+    durable h = seed
+    durable p = origin
+    durable stop = origin + count
+    durable w = 0
+    while p + 8 <= stop
+        w = u64 p of b
+        h = (((((((((((((((h bxor (w band 255)) *% 1099511628211) bxor ((w shr 8) band 255)) *% 1099511628211) bxor ((w shr 16) band 255)) *% 1099511628211) bxor ((w shr 24) band 255)) *% 1099511628211) bxor ((w shr 32) band 255)) *% 1099511628211) bxor ((w shr 40) band 255)) *% 1099511628211) bxor ((w shr 48) band 255)) *% 1099511628211) bxor (w shr 56)) *% 1099511628211
+        p = p + 8
+    end
+    while p < stop
+        h = (h bxor (byte p of b)) *% 1099511628211
+        p = p + 1
+    end
+    give back h
+end
+
+# The identity of a module in the boot image's registry: FNV-1a-64 of its bytes.
+ritual wasm_module_id module
+    durable h = 0
+    perform wasm_fnv with module, 0, length of module, 0 - 3750763034362895579 into h
+    give back h
+end
+
+# Whether a loaded module offers the Amae interface: exactly one memory, the
+# seven functions of `amae` imported with their types, and exactly the
+# exports memory, amae_init, amae_alloc and amae_step. "" or the problem.
+# Names are compared and reported in hex, as the loader keeps them.
+ritual wasm_amae_interface m
+    durable names = ["6c65747465725f73656e64", "74696d65725f736574", "6c696e656167655f72656164", "6c696e656167655f7772697465", "736c6f745f73746f70", "736c6f745f7374617274", "636f6e736f6c65"]
+    durable types = ["127 127 127 127 > 127", "126 > 127", "127 127 > 127", "127 127 127 > 127", "127 127 > 127", "127 127 127 > 127", "127 127 127 > 0"]
+    durable seen = bytes 8
+    durable k = 1
+    durable op = 0
+    durable item = []
+    durable e = []
+    if m["hasmem"] != 1
+        give back "the module must define exactly one memory"
+    end
+    while k <= length of m["imports"]
+        item = m["imports"][k]
+        if item[1] != "616d6165"
+            give back "import " + item[1] + "." + item[2] + " (hex) is not a function of the module amae"
+        end
+        op = place of item[2] in names
+        if op == 0
+            give back "unknown import amae." + item[2] + " (hex)"
+        end
+        if byte op of seen == 1
+            give back "duplicate import amae." + item[2] + " (hex)"
+        end
+        put byte 1 at op in seen
+        if m["sigs"][item[3] + 1] != types[op]
+            give back "import amae." + item[2] + " (hex) has type " + m["sigs"][item[3] + 1] + ", expected " + types[op]
+        end
+        k = k + 1
+    end
+    if length of m["imports"] != 7
+        give back "the module must import all seven functions of amae"
+    end
+    if length of m["enames"] != 4
+        give back "the module must export memory, amae_init, amae_alloc and amae_step"
+    end
+    names = ["6d656d6f7279", "616d61655f696e6974", "616d61655f616c6c6f63", "616d61655f73746570"]
+    types = ["", "> 127", "127 > 127", "127 127 > 127"]
+    k = 1
+    while k <= 4
+        if place of ("x" + names[k]) in m["exports"] == 0
+            give back "the module must export memory, amae_init, amae_alloc and amae_step"
+        end
+        e = m["exports"]["x" + names[k]]
+        if k == 1 and (e[1] != 2 or e[2] != 0)
+            give back "export memory is not memory 0"
+        end
+        if k > 1
+            if e[1] != 0 or e[2] < m["nimports"]
+                give back "export " + names[k] + " (hex) is not a defined function"
+            end
+            if m["sigs"][u32 (e[2] * 32) of m["funcs"] + 1] != types[k]
+                give back "export " + names[k] + " (hex) has type " + m["sigs"][u32 (e[2] * 32) of m["funcs"] + 1] + ", expected " + types[k]
+            end
+        end
+        k = k + 1
+    end
+    give back ""
+end
+
+# The operation number (0 letter_send to 6 console) of import i.
+ritual wasm_import_op m, i
+    durable names = ["6c65747465725f73656e64", "74696d65725f736574", "6c696e656167655f72656164", "6c696e656167655f7772697465", "736c6f745f73746f70", "736c6f745f7374617274", "636f6e736f6c65"]
+    give back (place of m["imports"][i + 1][2] in names) - 1
+end
+
+# How often each opcode ran in an instance of a module loaded with counting:
+# a map from the opcode as text (256 plus the second byte for 0xfc) to its count.
+# The structural `end` and `else` count when the straight run they close
+# reached its end.
+ritual wasm_counts m, inst
+    durable segs = m["segs"]
+    durable hist = m["seghist"]
+    durable counts = inst[8]
+    durable out = {}
+    durable s = 0
+    durable c = 0
+    durable k = 0
+    durable op = ""
+    durable nsegs = m["nsegs"]
+    while s < nsegs
+        c = u32 (s * 4) of counts
+        if c > 0
+            k = 0
+            while k < u32 (s * 8 + 4) of segs
+                op = "" + u16 (u32 (s * 8) of segs + k * 2) of hist
+                if place of op in out == 0
+                    out[op] = 0
+                end
+                out[op] = out[op] + c
+                k = k + 1
+            end
+        end
+        s = s + 1
+    end
+    give back out
+end
+
+# ------------------------------------------------------------------ events
+
+# The start event. `strings` holds the arguments and the environment pairs
+# as the host was given them: a u32 count of arguments, each a u32 length
+# and its bytes, then a u32 count of pairs, each a name and a value so.
+# `config` is [interface version, runs, round budget, memory limit in pages,
+# absence ns, seed, wall-clock ns].
+ritual wasm_event_start clock, strings, config
+    durable c = config
+    durable s = strings
+    durable pos = 4
+    durable n = u32 0 of s
+    durable envs = 0
+    durable k = 0
+    durable size = 24 + 40
+    durable len = 0
+    durable out = bytes 8
+    durable w = 0
+    # the size first, then the bytes
+    while k < n
+        len = u32 pos of s
+        size = size + 4 + len + (4 - len % 4) % 4
+        pos = pos + 4 + len
+        k = k + 1
+    end
+    envs = u32 pos of s
+    pos = pos + 4
+    k = 0
+    while k < envs * 2
+        len = u32 pos of s
+        size = size + 4 + len + (4 - len % 4) % 4
+        pos = pos + 4 + len
+        k = k + 1
+    end
+    out = bytes size
+    put u32 1 at 0 in out
+    put u64 clock at 8 in out
+    put u32 c[1] at 16 in out
+    put u32 n at 20 in out
+    w = 24
+    pos = 4
+    k = 0
+    while k < n + 1 + envs * 2
+        if k == n
+            # the tail sits between the arguments and the environment
+            put u32 c[2] at w in out
+            put u32 c[3] at (w + 4) in out
+            put u32 c[4] at (w + 8) in out
+            put u64 c[5] at (w + 12) in out
+            put u64 c[6] at (w + 20) in out
+            put u64 c[7] at (w + 28) in out
+            put u32 envs at (w + 36) in out
+            w = w + 40
+            pos = pos + 4
+        else
+            len = u32 pos of s
+            put u32 len at w in out
+            copy len from s at (pos + 4) to out at (w + 4)
+            w = w + 4 + len + (4 - len % 4) % 4
+            pos = pos + 4 + len
+        end
+        k = k + 1
+    end
+    give back out
+end
+
+# The next event the debt owes, in the normative order of spec.md section 6:
+# answers, letters, space, presence, due timers, continue. `hears` is the
+# mask of peers the host hears now, `moment` the event clock. Gives back
+# [kind, event, earliest deadline]: kind 0 when nothing is due, and then the
+# earliest armed deadline (-1 without one) says how long the host may wait.
+# Without a lineage store every request is answered -38 (AMAE_ENOSYS).
+ritual wasm_next_event debt, hears, moment
+    durable d = debt
+    durable e = bytes 8
+    durable k = 0
+    durable n = 0
+    durable earliest = -1
+    durable changed = 0
+    durable peer = 0
+    if u32 140 of d > 0
+        e = bytes 28
+        put u32 5 at 0 in e
+        put u64 moment at 8 in e
+        put u32 u32 168 of d at 16 in e
+        put u32 4 at 20 in e
+        put u32 4294967258 at 24 in e
+        give back [5, e, -1]
+    end
+    if u32 144 of d > 0
+        n = u32 368 of d
+        e = bytes (28 + n + (4 - n % 4) % 4)
+        put u32 2 at 0 in e
+        put u64 moment at 8 in e
+        put u32 u32 360 of d at 16 in e
+        put u32 u32 364 of d at 20 in e
+        put u32 n at 24 in e
+        copy n from d at 372 to e at 28
+        give back [2, e, -1]
+    end
+    if u32 160 of d == 1 and u32 148 of d < 16
+        e = bytes 20
+        put u32 3 at 0 in e
+        put u64 moment at 8 in e
+        put u32 u32 156 of d at 16 in e
+        give back [3, e, -1]
+    end
+    changed = (u32 164 of d) bxor hears
+    if changed != 0
+        peer = ctz of changed
+        e = bytes 24
+        put u32 6 at 0 in e
+        put u64 moment at 8 in e
+        put u32 peer at 16 in e
+        put u32 ((hears shr peer) band 1) at 20 in e
+        give back [6, e, -1]
+    end
+    k = 0
+    while k < u32 136 of d
+        if earliest == -1 or (u64 (8 + k * 8) of d) ult earliest
+            earliest = u64 (8 + k * 8) of d
+        end
+        k = k + 1
+    end
+    if earliest != -1 and earliest ule moment
+        e = bytes 24
+        put u32 4 at 0 in e
+        put u64 moment at 8 in e
+        put u64 earliest at 16 in e
+        give back [4, e, -1]
+    end
+    if u32 152 of d == 1
+        e = bytes 16
+        put u32 7 at 0 in e
+        put u64 moment at 8 in e
+        give back [7, e, -1]
+    end
+    give back [0, e, earliest]
+end
+
+# The debt after event e was delivered and its step returned `result`: an
+# answer, a timer and a letter are consumed, a presence is remembered, the
+# clock moves to the event's time, and `more` records whether the module
+# asked for a continue event.
+ritual wasm_settle debt, e, result
+    durable d = debt
+    durable what = u32 0 of e
+    durable k = 0
+    durable n = 0
+    if what == 5
+        n = u32 140 of d
+        k = 0
+        while k < n
+            if u32 (168 + k * 12) of d == u32 16 of e
+                copy (n - k - 1) * 12 from d at (180 + k * 12) to d at (168 + k * 12)
+                put u32 (n - 1) at 140 in d
+                k = n
+            end
+            k = k + 1
+        end
+    end
+    if what == 4
+        n = u32 136 of d
+        k = 0
+        while k < n
+            if u64 (8 + k * 8) of d == u64 16 of e
+                copy (n - k - 1) * 8 from d at (16 + k * 8) to d at (8 + k * 8)
+                put u32 (n - 1) at 136 in d
+                k = n
+            end
+            k = k + 1
+        end
+    end
+    if what == 2 and u32 144 of d > 0
+        n = u32 144 of d - 1
+        copy n * 4108 from d at 4468 to d at 360
+        put u32 n at 144 in d
+    end
+    if what == 6 and u32 16 of e < 32
+        if u32 20 of e == 1
+            put u32 ((u32 164 of d) bor (1 shl (u32 16 of e))) at 164 in d
+        else
+            put u32 ((u32 164 of d) band (bnot (1 shl (u32 16 of e)))) at 164 in d
+        end
+    end
+    put u64 u64 8 of e at 0 in d
+    put u32 (result == 1) at 152 in d
+    give back d
+end
+
+# An import call of the module, op 0 (letter_send) to 6 (console), with its
+# arguments as 64-bit patterns, against memory `mem`: [result, debt]. With
+# `refusing` 1 the host has no room for a letter now, which the module learns
+# as 0 and a space event later. Console writes nothing here: the host prints
+# the bytes when the result is 0 and the stream is 1 to 3.
+ritual wasm_host_import debt, mem, op, args, refusing
+    durable d = debt
+    durable a = args
+    durable n = 0
+    durable k = 0
+    durable size = length of mem
+    durable refuse = refusing
+    if op == 0
+        if a[2] != 1 or a[4] > 4096 or a[3] + a[4] > size
+            give back [0 - 22, d]
+        end
+        n = u32 148 of d
+        if n == 16 or refuse == 1
+            put u32 a[1] at 156 in d
+            put u32 1 at 160 in d
+            give back [0, d]
+        end
+        put u32 a[1] at (66088 + n * 4108) in d
+        put u32 a[2] at (66092 + n * 4108) in d
+        put u32 a[4] at (66096 + n * 4108) in d
+        copy a[4] from mem at a[3] to d at (66100 + n * 4108)
+        put u32 (n + 1) at 148 in d
+        give back [1, d]
+    end
+    if op == 1
+        n = u32 136 of d
+        k = 0
+        while k < n
+            if u64 (8 + k * 8) of d == a[1]
+                give back [0, d]
+            end
+            k = k + 1
+        end
+        if n == 16
+            give back [0 - 11, d]
+        end
+        put u64 a[1] at (8 + n * 8) in d
+        put u32 (n + 1) at 136 in d
+        give back [0, d]
+    end
+    if op >= 2 and op <= 5
+        if op == 3 and a[2] + a[3] > size
+            give back [0 - 22, d]
+        end
+        n = u32 140 of d
+        if n == 16
+            give back [0 - 11, d]
+        end
+        if op == 3 and a[3] > 4084
+            give back [0 - 22, d]
+        end
+        k = 0
+        while k < n
+            if u32 (168 + k * 12) of d == a[1]
+                give back [0 - 22, d]
+            end
+            k = k + 1
+        end
+        put u32 a[1] at (168 + n * 12) in d
+        put u32 op at (172 + n * 12) in d
+        put u32 a[2] at (176 + n * 12) in d
+        put u32 (n + 1) at 140 in d
+        give back [0, d]
+    end
+    give back [0, d]
+end
+
+# --------------------------------------------------------------- snapshots
+
+# A snapshot of an instance between steps (spec.md section 7): so_snapshot,
+# the debt and the whole memory, checksummed with FNV-1a-64 over the last
+# two. `header` is [sequence, run, source, target, steps, memory limit,
+# phase, launch mode, module id].
+ritual wasm_snapshot debt, mem, header
+    durable h = header
+    durable out = bytes (72 + 131816 + length of mem)
+    durable sum = 0
+    copy 131816 from debt at 0 to out at 72
+    copy length of mem from mem at 0 to out at 131888
+    put u64 3553411910655364417 at 0 in out
+    put u64 h[1] at 8 in out
+    put u64 h[2] at 16 in out
+    put u32 h[3] at 24 in out
+    put u32 h[4] at 28 in out
+    put u32 h[5] at 32 in out
+    put u32 h[6] at 36 in out
+    put u32 (length of mem) at 40 in out
+    put u32 131816 at 44 in out
+    put u32 h[7] at 48 in out
+    put u32 h[8] at 52 in out
+    perform wasm_fnv with out, 72, length of out - 72, 0 - 3750763034362895579 into sum
+    put u64 sum at 56 in out
+    put u64 h[9] at 64 in out
+    give back out
+end
+
+# Reads a snapshot from `slot` (bytes or a region) of `size` bytes for the
+# module `id`: {"error", "debt", "memory", "limit", "steps", "run",
+# "sequence", "source", "phase"}; "error" is "" for a snapshot this host can
+# restore.
+ritual wasm_snapshot_open slot, size, id
+    durable s = slot
+    durable n = size
+    durable sum = 0
+    durable mb = 0
+    durable debt = bytes 131816
+    durable mem = bytes 8
+    if n < 131888
+        give back {"error": "snapshot too short"}
+    end
+    mb = u32 40 of s
+    if u64 0 of s != 3553411910655364417 or u32 44 of s != 131816 or mb == 0 or mb % 65536 != 0
+        give back {"error": "invalid snapshot header"}
+    end
+    if n != 131888 + mb or mb / 65536 > u32 36 of s or u32 36 of s > 29
+        give back {"error": "invalid snapshot header"}
+    end
+    if u32 48 of s != 1 and u32 48 of s != 2
+        give back {"error": "the snapshot is not a transfer or checkpoint (phase " + u32 48 of s + ")"}
+    end
+    perform wasm_fnv with s, 72, n - 72, 0 - 3750763034362895579 into sum
+    if sum != u64 56 of s
+        give back {"error": "snapshot checksum mismatch"}
+    end
+    if u64 64 of s != id
+        give back {"error": "the snapshot belongs to another module"}
+    end
+    copy 131816 from s at 72 to debt at 0
+    if u32 136 of debt > 16 or u32 140 of debt > 16 or u32 144 of debt > 16 or u32 148 of debt > 16
+        give back {"error": "snapshot queue counts out of range"}
+    end
+    mem = bytes mb
+    copy mb from s at 131888 to mem at 0
+    give back {"error": "", "debt": debt, "memory": mem, "limit": u32 36 of s, "steps": u32 32 of s, "run": u64 16 of s, "sequence": u64 8 of s, "source": u32 24 of s, "phase": u32 48 of s}
+end
+
+# An instance whose memory is `mem` (a restored snapshot): its size in pages
+# follows the bytes, its limit stays.
+ritual wasm_memory_set inst, mem
+    durable regs = inst[6]
+    put u32 (length of mem / 65536) at 24 in regs
+    give back [mem, inst[2], inst[3], inst[4], inst[5], regs, inst[7], inst[8], inst[9]]
+end

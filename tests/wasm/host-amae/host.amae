@@ -1,0 +1,264 @@
+# The Amae reference host of lib/wasm.amae: the same modes as the C hosts
+# of tests/wasm/common/host.c, behind the wrapper amae-wasm, which grants
+# the module and the snapshot slots as regions and passes the command line
+# in the environment (an Amae program reads no files and no argv).
+#
+#   AMAE_WASM_MODE=func    AMAE_WASM_FUNC (hex name)  AMAE_WASM_ARGS (decimals)
+#   AMAE_WASM_MODE=script  lines on stdin: invoke HEXNAME DECIMAL...
+#                          answers: ok T:DECIMAL... | trap MESSAGE | missing
+#   AMAE_WASM_MODE=program the operating system's events (host-program.amae)
+written by "tests"
+
+learn "wasm.amae"
+learn "host-program.amae"
+
+# The one-letter type names of the C hosts.
+ritual host_type t
+    if t == 127
+        give back "i"
+    end
+    if t == 126
+        give back "I"
+    end
+    if t == 125
+        give back "f"
+    end
+    give back "F"
+end
+
+# Loads `module`: the loaded module, or a map whose "error" says why not. A
+# module so broken that reading it goes past its end is refused the same way.
+ritual host_load module, counting
+    durable m = {}
+    endure
+        perform wasm_load with module, counting into m
+    when it hurts as pain
+        m = {"error": "malformed module: " + pain}
+    end
+    give back m
+end
+
+# Runs the prepared call to its end, a trap or an import; fuel is only
+# a meter here.
+ritual host_finish m, inst
+    durable st = 5
+    durable i = inst
+    durable started = now
+    durable used = 0
+    durable v = 0
+    while st == 5
+        perform wasm_run with m, i, 1000000000000 into i
+        perform wasm_fuel with i into v
+        used = used + 1000000000000 - v
+        perform wasm_status with i into st
+    end
+    if world "AMAE_WASM_BENCH" == "1"
+        # for bench-wasm: the instructions this call ran and its nanoseconds
+        say "bench " + used + " " + whole of ((now - started) * 1000000000.0)
+    end
+    give back i
+end
+
+# Calls the export named `hexname` with `args` (a list of decimals as text):
+# [status, results as "T:DECIMAL" words or the trap message, instance].
+ritual host_call module, instance, hexname, given
+    durable m = module
+    durable inst = instance
+    durable args = given
+    durable e = []
+    durable f = 0
+    durable ti = 0
+    durable vals = []
+    durable k = 0
+    durable t = 0
+    durable v = 0
+    durable st = 0
+    durable out = ""
+    if place of ("x" + hexname) in m["exports"] == 0
+        give back [0, "missing", inst]
+    end
+    e = m["exports"]["x" + hexname]
+    if e[1] != 0
+        give back [0, "missing", inst]
+    end
+    f = e[2]
+    ti = u32 (f * 32) of m["funcs"]
+    if u32 (ti * 16) of m["types"] != length of args
+        give back [0, "missing", inst]
+    end
+    while k < length of args
+        t = byte (u32 (ti * 16 + 8) of m["types"] + k) of m["tparm"]
+        v = 1 shl 63
+        if args[k + 1] != "min"
+            v = number of args[k + 1]
+        end
+        if t == 127 or t == 125
+            v = low 32 of v
+        end
+        put v into vals
+        k = k + 1
+    end
+    perform wasm_invoke with m, inst, f, vals into inst
+    perform host_finish with m, inst into inst
+    perform wasm_status with inst into st
+    if st == 2
+        give back [3, "unknown import " + m["imports"][u32 20 of inst[6] + 1][2], inst]
+    end
+    if st != 1
+        give back [st, inst[9], inst]
+    end
+    if u32 (ti * 16 + 4) of m["types"] == 1
+        t = byte (ti * 16 + 12) of m["types"]
+        perform wasm_result with inst into v
+        if t == 127
+            v = signed 32 of v
+        end
+        if t == 125
+            v = low 32 of v
+        end
+        perform host_type with t into out
+        out = out + ":" + v
+    end
+    give back [1, out, inst]
+end
+
+# A module and its instance, with the start function run: [m, instance,
+# ""] or [m, instance, why it failed].
+ritual host_open module, pages
+    durable limit = pages
+    durable m = {}
+    durable inst = []
+    durable st = 0
+    durable counting = world "AMAE_WASM_COUNTS" == "1"
+    perform host_load with module, counting into m
+    if m["error"] != ""
+        give back [m, [], m["error"]]
+    end
+    perform wasm_instance with m, limit into inst
+    perform wasm_status with inst into st
+    if st == 3
+        give back [m, inst, inst[9]]
+    end
+    if m["start"] >= 0
+        perform wasm_invoke with m, inst, m["start"], [] into inst
+        perform host_finish with m, inst into inst
+        perform wasm_status with inst into st
+        if st != 1
+            give back [m, inst, "the start function failed: " + inst[9]]
+        end
+    end
+    give back [m, inst, ""]
+end
+
+# Prints how often each opcode ran, for the coverage of wasm-differential.
+ritual host_counts m, inst
+    durable counts = {}
+    durable line = "Counts:"
+    durable k = 1
+    durable ops = []
+    perform wasm_counts with m, inst into counts
+    ops = keys of counts
+    while k <= length of ops
+        line = line + " " + ops[k] + "=" + counts[ops[k]]
+        k = k + 1
+    end
+    say line
+end
+
+ritual host_func
+    durable opened = []
+    durable args = []
+    durable r = []
+    durable k = 1
+    durable line = world "AMAE_WASM_ARGS"
+    perform host_open with region "module", 65536 into opened
+    if opened[3] != ""
+        say "amae-wasm: load module failed: " + opened[3]
+        give back 2
+    end
+    while k <= words of line
+        put word k of line into args
+        k = k + 1
+    end
+    perform host_call with opened[1], opened[2], world "AMAE_WASM_FUNC", args into r
+    if world "AMAE_WASM_COUNTS" == "1" and r[1] != 0
+        perform host_counts with opened[1], r[3]
+    end
+    if r[1] == 0
+        say "amae-wasm: load module failed: no export " + world "AMAE_WASM_NAME" + " taking " + length of args + " arguments"
+        give back 2
+    end
+    if r[1] != 1
+        say "Error: [trap] " + r[2]
+        give back 1
+    end
+    if r[2] != ""
+        say "Result: " + part 3 (length of r[2]) of r[2]
+    end
+    give back 0
+end
+
+ritual host_script
+    durable opened = []
+    durable m = {}
+    durable inst = []
+    durable line = ""
+    durable args = []
+    durable r = []
+    durable k = 0
+    perform host_open with region "module", 65536 into opened
+    if opened[3] != ""
+        say "load-failed " + opened[3]
+        give back 2
+    end
+    m = opened[1]
+    inst = opened[2]
+    say "loaded"
+    hear world into line
+    while 1 == 1
+        if word 1 of line == "invoke"
+            args = []
+            k = 3
+            while k <= words of line
+                put word k of line into args
+                k = k + 1
+            end
+            perform host_call with m, inst, word 2 of line, args into r
+            if r[1] == 0
+                say "missing"
+            else
+                if r[1] == 1
+                    inst = r[3]
+                    say "ok " + r[2]
+                else
+                    # a trapped call leaves the instance as it is, its memory included
+                    inst = r[3]
+                    say "trap " + r[2]
+                end
+            end
+        else
+            if word 1 of line == "quit"
+                give back 0
+            end
+            say "bad-command"
+        end
+        hear world into line
+        recall m inst
+    end
+    give back 0
+end
+
+soul host
+    durable code = 0
+    durable mode = world "AMAE_WASM_MODE"
+    if mode == "func"
+        perform host_func into code
+    end
+    if mode == "script"
+        perform host_script into code
+    end
+    if mode == "program"
+        perform host_program into code
+    end
+    goodbye with code
+end

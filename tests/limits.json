@@ -15,5 +15,10 @@
   "wasm_snapshot_round_budget": 7,
   "letter_p99_ms": 200,
   "absence_slack_ms": 500,
-  "os_commit": "2c584406413431f04a598acff3527904a8902ab9"
+  "os_commit": "2c584406413431f04a598acff3527904a8902ab9",
+  "wasm_interp_hosted_instructions_per_second": 817588,
+  "wasm_interp_fuel_per_pass": 65000,
+  "wasm_interp_hosted_shell_event_ms": 72.0,
+  "wasm_interp_shell_event_fuel": 25415,
+  "kernel_hosted_gs_match_64_ms": 3.3
 }

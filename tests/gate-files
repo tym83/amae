@@ -24,5 +24,6 @@ runtime/wasm/exports
 runtime/kernel/
 lib/kernel/
 lib/wasm.amae
+tools/wasm-interp/
 tests/kernel/
 tests/regions/

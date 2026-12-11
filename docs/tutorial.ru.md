@@ -44,6 +44,7 @@ Amae помнит каждую программу, которую когда-л�
 - [23. Оператор](#23-оператор)
 - [24. Байты и то, что не должно выцветать](#24-байты-и-то-что-не-должно-выцветать)
 - [25. Чужая память](#25-чужая-память)
+- [26. Машина внутри машины](#26-машина-внутри-машины)
 - [Куда двигаться дальше](#куда-двигаться-дальше)
 
 ## 1. Душа
@@ -1512,6 +1513,99 @@ $ ./clerk
 номером строки, а не аварийное завершение. Весь мост описан в
 [справочнике](reference.ru.md#функции-на-c). Держите его маленьким: всё, что
 принимает решения, должно оставаться на Amae.
+
+## 26. Машина внутри машины
+
+Ядра операционной системы исполняют свой протокол как модуль WebAssembly, и
+каждое ядро приносит собственный движок. Ядро отношений, написанное на Amae,
+приносит `lib/wasm.amae` — интерпретатор WebAssembly, написанный тоже на
+Amae. Подключить его может любая программа. Вот модуль с двумя функциями в
+текстовой записи, которую `wat2wasm` из WABT превращает в двоичный файл:
+
+```wat
+(module
+  (func (export "add") (param i32 i32) (result i32)
+    local.get 0
+    local.get 1
+    i32.add)
+  (func (export "spin") (param i32) (result i32)
+    (loop $again
+      local.get 0
+      i32.const 1
+      i32.sub
+      local.tee 0
+      br_if $again)
+    i32.const 7))
+```
+
+Программа читает модуль из области, как ядро читает его из своего
+загрузочного образа, и вызывает обе функции:
+
+```amae
+# machine.amae: две функции WebAssembly, которые исполняет интерпретатор на Amae.
+
+written by "amae"
+learn "wasm.amae"
+
+soul machine
+    let m = {}
+    perform wasm_load with region "module", 0 into m
+    if m["error"] != ""
+        say "refused: " + m["error"]
+        goodbye with 1
+    end
+    perform wasm_instance with m, 1 into inst
+    let add = m["exports"]["x616464"][2]
+    perform wasm_invoke with m, inst, add, [2, 40] into inst
+    perform wasm_run with m, inst, 1000 into inst
+    perform wasm_status with inst into st
+    perform wasm_result with inst into v
+    say "add: status " + st + ", result " + v
+    let spin = m["exports"]["x7370696e"][2]
+    perform wasm_invoke with m, inst, spin, [100] into inst
+    let rounds = 0
+    st = 5
+    while st == 5
+        perform wasm_run with m, inst, 200 into inst
+        perform wasm_status with inst into st
+        rounds = rounds + 1
+    end
+    perform wasm_result with inst into v
+    say "spin: status " + st + " after " + rounds + " runs of 200 instructions, result " + v
+end
+```
+
+```
+$ wat2wasm add.wat -o add.wasm
+$ echo "module, $(stat -c %s add.wasm), r, add.wasm" > grants
+$ cc -c runtime/kernel/fp.c -o fp.o
+$ bin/tc machine.amae --link fp.o
+$ AMAE_REGIONS=grants ./machine
+add: status 1, result 42
+spin: status 1 after 3 runs of 200 instructions, result 7
+```
+
+`wasm_load` проверяет весь модуль до того, как что-либо начнёт исполняться,
+и возвращает словарь. Если модуль не соответствует WebAssembly 1.0 или
+пользуется более поздней возможностью, например SIMD или несколькими
+результатами, он отвергается уже здесь с причиной в `"error"`, а не ловушкой
+посреди исполнения. Экспорты ищутся по
+шестнадцатеричной записи имени (`x616464` для `add`), а числа на входе и на
+выходе передаются как 64-битные последовательности битов. Интерпретатору
+нужны функции плавающей точки из слоя ядра, поэтому программа собирается
+вместе с `fp.o`.
+
+Последний аргумент `wasm_run` — топливо, по одной единице на инструкцию.
+`spin` отсчитывает от 100 до нуля, и на это уходит около 500 инструкций,
+поэтому первые два запуска заканчиваются статусом 5, когда кончается
+топливо, а третий доводит вызов до конца. Между запусками весь вызов вместе
+со стеком и текущим местом ждёт в `inst`, а программа тем временем может
+делать что угодно. Ядро в такие паузы обслуживает соседей, поэтому модуль,
+который долго крутится в цикле, не может заставить ядро замолчать. Состояние
+вызова — это просто байты, поэтому его можно записать как снимок и
+продолжить в wasm3 или WAMR на другом ядре. Остальное — импорты, события из
+договора операционной системы и снимки — описано в
+[справочнике](reference.ru.md#libwasmamae).
 
 ## Куда двигаться дальше
 

@@ -62,6 +62,12 @@ jobs:
       - name: Golden recordings are append-only
         if: github.event_name == 'pull_request'
         run: sh "$HARNESS/tests/ci/golden-gate.sh" "$GITHUB_WORKSPACE/subject"
+      - name: Draw the seed of wasm-differential
+        if: matrix.job == 'wasm'
+        run: |
+          seed=$(od -An -N4 -tu4 /dev/urandom | tr -d ' ')
+          echo "wasm-differential seed $seed"
+          echo "WASM_GEN_SEED=$seed" >> "$GITHUB_ENV"
       - name: Compile without recordings and run selected harness
         env:
           JOB: ${{ matrix.job }}

@@ -1,0 +1,462 @@
+
+# ------------------------------------------------------------- instances
+
+# An instance of a loaded module: [memory, value stack, call frames, globals,
+# table, registers, dropped segments, run counts, message]. `limit` is the
+# memory limit in pages of the start event; memory never grows past it nor
+# past the module's own maximum. Active element and data segments are applied
+# in order and then dropped; the start function is left to the caller (it is
+# m["start"], or -1). On a segment out of bounds the registers say "trap" (3)
+# and the message why, as an instantiation that fails.
+ritual wasm_instance module, limit
+    durable m = module
+    durable pages = m["mmin"]
+    durable maxpages = 65536
+    durable regs = bytes 56
+    durable message = ""
+    durable k = 1
+    durable seg = []
+    durable pos = 0
+    durable n = 0
+    if m["mmax"] >= 0
+        maxpages = m["mmax"]
+    end
+    if limit < maxpages
+        maxpages = limit
+    end
+    if pages > maxpages
+        put u32 3 at 16 in regs
+        give back [bytes 0, bytes 8, bytes 8, bytes 8, bytes 8, regs, bytes 8, bytes 8, "the module needs " + pages + " pages of memory, more than its limit of " + maxpages]
+    end
+    durable mem = bytes (pages * 65536)
+    durable tsize = m["tmin"]
+    durable table = bytes ((((tsize * 4) + 15) / 16) * 16 + 8)
+    fill table at 0 with 255 for tsize * 4
+    durable globals = bytes ((((m["nglobals"] * 8) + 15) / 16) * 16 + 8)
+    copy m["nglobals"] * 8 from m["ginit"] at 0 to globals at 0
+    durable dropped = bytes ((((m["ndata"] + length of m["elems"]) + 15) / 16) * 16 + 8)
+    durable counts = bytes ((((m["nsegs"] * 4) + 15) / 16) * 16 + 8)
+    durable dinfo = m["dinfo"]
+    durable dbytes = m["dbytes"]
+    durable elems = m["elems"]
+    put u32 pages at 24 in regs
+    put u32 maxpages at 28 in regs
+    put u32 tsize at 32 in regs
+    while k <= length of elems
+        seg = elems[k]
+        if seg[1] == 0
+            if seg[2] + seg[3] > tsize
+                put u32 3 at 16 in regs
+                message = "out of bounds table access"
+                give back [mem, bytes 8, bytes 8, globals, table, regs, dropped, counts, message]
+            end
+            copy seg[3] * 4 from seg[4] at 0 to table at (seg[2] * 4)
+            put byte 1 at (m["ndata"] + k - 1) in dropped
+        end
+        k = k + 1
+        recall seg mem table dropped
+    end
+    k = 0
+    while k < m["ndata"]
+        if u32 (k * 16 + 8) of dinfo == 0
+            pos = u32 (k * 16 + 12) of dinfo
+            n = u32 (k * 16 + 4) of dinfo
+            if pos + n > pages * 65536
+                put u32 3 at 16 in regs
+                message = "out of bounds memory access"
+                give back [mem, bytes 8, bytes 8, globals, table, regs, dropped, counts, message]
+            end
+            copy n from dbytes at u32 (k * 16) of dinfo to mem at pos
+            put byte 1 at k in dropped
+        end
+        k = k + 1
+        recall mem dropped
+    end
+    give back [mem, bytes 262152, bytes 8200, globals, table, regs, dropped, counts, message]
+end
+
+# Prepares a call of function f with `args`, a list of 64-bit patterns: the
+# arguments become its first locals and a frame that returns to the halt at
+# code offset 0 sits under it. A call of an import suspends at once, as if
+# the halt had called it, so the host answers it the same way.
+ritual wasm_invoke m, inst, f, given
+    durable args = given
+    durable funcs = m["funcs"]
+    durable stk = inst[2]
+    durable frames = inst[3]
+    durable regs = inst[6]
+    durable i = 0
+    while i < length of args
+        put u64 args[i + 1] at (i * 8) in stk
+        i = i + 1
+    end
+    put u64 0 at 0 in frames
+    put u32 0 at 8 in regs
+    put u32 1 at 12 in regs
+    put u32 0 at 16 in regs
+    if u32 (f * 32 + 28) of funcs == 1
+        put u64 0 at 0 in regs
+        put u32 2 at 16 in regs
+        put u32 u32 (f * 32 + 16) of funcs at 20 in regs
+    else
+        fill stk at (i * 8) with 0 for u32 (f * 32 + 20) of funcs
+        put u64 ((u32 (f * 32 + 16) of funcs) * 1048576 + i * 8 + u32 (f * 32 + 20) of funcs) at 0 in regs
+    end
+    give back [inst[1], stk, frames, inst[4], inst[5], regs, inst[7], inst[8], ""]
+end
+
+# What a suspended call of an import passes: its arguments as 64-bit patterns.
+ritual wasm_import_args m, inst
+    let regs = inst[6]
+    let stk = inst[2]
+    let f = u32 20 of regs
+    let ti = u32 (f * 32) of m["funcs"]
+    let sp = (u64 0 of regs) band 1048575
+    let out = []
+    let i = 0
+    while i < u32 (f * 32 + 8) of m["funcs"]
+        put (u64 (sp + i * 8) of stk) into out
+        i = i + 1
+    end
+    give back out
+end
+
+# Answers a suspended call of an import with `value` (ignored for an import
+# that gives nothing); the next wasm_run goes on after the call.
+ritual wasm_import_return m, inst, value
+    let regs = inst[6]
+    let stk = inst[2]
+    let f = u32 20 of regs
+    let ps = u64 0 of regs
+    if u32 (f * 32 + 12) of m["funcs"] == 1
+        put u64 value at (ps band 1048575) in stk
+        put u64 (ps + 8) at 0 in regs
+    end
+    put u32 0 at 16 in regs
+    give back [inst[1], stk, inst[3], inst[4], inst[5], regs, inst[7], inst[8], ""]
+end
+
+# The result of a finished call, a 64-bit pattern (0 for a function that
+# gives nothing).
+ritual wasm_result inst
+    give back u64 0 of inst[2]
+end
+
+# The state of an instance: 1 done, 2 suspended in an import (wasm_import_args
+# says with what), 3 trapped (inst[9] says why), 4 a fault of the interpreter
+# itself, 5 out of fuel (wasm_run goes on where it stopped).
+ritual wasm_status inst
+    give back u32 16 of inst[6]
+end
+
+# Fuel left after the last wasm_run.
+ritual wasm_fuel inst
+    give back u64 40 of inst[6]
+end
+
+# ---------------------------------------------------------------- running
+
+# Runs a prepared call for at most `budget` instructions (fuel; memory.copy,
+# memory.fill and memory.init also cost their size and memory.grow its pages)
+# and gives back the instance with its new state.
+ritual wasm_run m, inst, budget
+    durable dbytes = m["dbytes"]
+    durable elems = m["elems"]
+    durable code = m["code"]
+    durable funcs = m["funcs"]
+    durable mem = inst[1]
+    durable stk = inst[2]
+    durable frames = inst[3]
+    durable globals = inst[4]
+    durable table = inst[5]
+    durable regs = inst[6]
+    durable dropped = inst[7]
+    durable counts = inst[8]
+    durable message = ""
+    durable ps = u64 0 of regs
+    durable fp = u32 8 of regs
+    durable depth = u32 12 of regs
+    durable status = 0
+    durable aux = u32 20 of regs
+    durable pages = u32 24 of regs
+    durable maxpages = u32 28 of regs
+    durable tsize = u32 32 of regs
+    durable fuel = budget
+    durable ndata = m["ndata"]
+    durable dinfo = m["dinfo"]
+    durable tb = bytes 24
+    durable flag = bytes 8
+    durable sx = 0
+    durable sy = 0
+    durable brt = 0
+    durable callee = 0
+    durable wide = 0
+    durable wide2 = 0
+    durable d = 0
+    durable s = 0
+    durable n = 0
+    durable seg = []
+    durable grown = bytes 8
+    endure
+        mark next
+{{DISPATCH}}
+        mark halted
+        status = 1
+        return to done
+
+        mark suspended
+        status = 2
+        return to done
+
+        mark grow
+        n = (u64 ((ps band 1048575) - 8) of stk)
+        if n > maxpages - pages
+            put u64 4294967295 at ((ps band 1048575) - 8) in stk
+            ps = ps + 16777216
+            return to next
+        end
+        fuel = fuel - n - 0 * (byte ((fuel < n) * 64) of tb)
+        if n > 0
+            grown = bytes ((pages + n) * 65536)
+            copy pages * 65536 from mem at 0 to grown at 0
+            mem = grown
+            grown = bytes 8
+        end
+        put u64 pages at ((ps band 1048575) - 8) in stk
+        pages = pages + n
+        ps = ps + 16777216
+        return to next
+
+        mark memcopy
+        d = u64 ((ps band 1048575) - 24) of stk
+        s = u64 ((ps band 1048575) - 16) of stk
+        n = u64 ((ps band 1048575) - 8) of stk
+        if d + n > length of mem or s + n > length of mem
+            return to outside
+        end
+        fuel = fuel - n - 0 * (byte ((fuel < n) * 64) of tb)
+        copy n from mem at s to mem at d
+        ps = ps + 16777192
+        return to next
+
+        mark memfill
+        d = u64 ((ps band 1048575) - 24) of stk
+        s = u64 ((ps band 1048575) - 16) of stk
+        n = u64 ((ps band 1048575) - 8) of stk
+        if d + n > length of mem
+            return to outside
+        end
+        fuel = fuel - n - 0 * (byte ((fuel < n) * 64) of tb)
+        fill mem at d with s for n
+        ps = ps + 16777192
+        return to next
+
+        mark meminit
+        sy = u32 (((ps shr 20) + 4)) of code
+        d = u64 ((ps band 1048575) - 24) of stk
+        s = u64 ((ps band 1048575) - 16) of stk
+        n = u64 ((ps band 1048575) - 8) of stk
+        sx = u32 (sy * 16 + 4) of dinfo
+        if byte sy of dropped == 1
+            sx = 0
+        end
+        if d + n > length of mem or s + n > sx
+            return to outside
+        end
+        fuel = fuel - n - 0 * (byte ((fuel < n) * 64) of tb)
+        copy n from dbytes at (u32 (sy * 16) of dinfo + s) to mem at d
+        ps = ps + 16777192
+        return to next
+
+        mark tableinit
+        sy = u32 (((ps shr 20) + 4)) of code
+        d = u64 ((ps band 1048575) - 24) of stk
+        s = u64 ((ps band 1048575) - 16) of stk
+        n = u64 ((ps band 1048575) - 8) of stk
+        seg = elems[sy + 1]
+        sx = seg[3]
+        if byte (ndata + sy) of dropped == 1
+            sx = 0
+        end
+        if d + n > tsize or s + n > sx
+            message = "out of bounds table access"
+            return to trapped
+        end
+        copy n * 4 from seg[4] at (s * 4) to table at (d * 4)
+        ps = ps + 16777192
+        return to next
+
+        mark tablecopy
+        d = u64 ((ps band 1048575) - 24) of stk
+        s = u64 ((ps band 1048575) - 16) of stk
+        n = u64 ((ps band 1048575) - 8) of stk
+        if d + n > tsize or s + n > tsize
+            message = "out of bounds table access"
+            return to trapped
+        end
+        copy n * 4 from table at (s * 4) to table at (d * 4)
+        ps = ps + 16777192
+        return to next
+
+        mark outside
+        message = "out of bounds memory access"
+        return to trapped
+        mark exhausted
+        message = "call stack exhausted"
+        return to trapped
+        mark undefined
+        message = "undefined element: out of bounds table access"
+        return to trapped
+        mark uninitialized
+        message = "uninitialized element"
+        return to trapped
+        mark mismatch
+        message = "indirect call type mismatch"
+        return to trapped
+        mark unreachable
+        message = "unreachable"
+        mark trapped
+        status = 3
+        mark done
+    when it hurts as pain
+        status = 3
+        message = "internal fault of the interpreter: " + pain
+        if pain == "byte at offset 64 does not fit in bytes of length 24"
+            status = 5
+            message = ""
+        end
+        if pain == "byte at offset 72 does not fit in bytes of length 24"
+            message = "invalid conversion to integer"
+        end
+        if place of "fit" in pain > 0 and word (words of pain) of pain == "" + length of mem
+            message = "out of bounds memory access"
+        end
+        if pain == "the number grew too large to hold"
+            message = "integer overflow"
+        end
+        if place of "divided" in pain > 0 and place of "word" in pain > 0
+            message = "integer divide by zero"
+        end
+        if status == 3 and place of "internal" in message > 0
+            status = 4
+        end
+    end
+    put u64 ps at 0 in regs
+    put u32 fp at 8 in regs
+    put u32 depth at 12 in regs
+    put u32 status at 16 in regs
+    put u32 aux at 20 in regs
+    put u32 pages at 24 in regs
+    put u64 fuel at 40 in regs
+    give back [mem, stk, frames, globals, table, regs, dropped, counts, message]
+end
+
+# ------------------------------------------------------- floating helpers
+
+# The f64 bit pattern of the f32 bit pattern x: exact, a NaN keeps its payload.
+ritual wasm_f32_wide x
+    let sign = (x shr 31) shl 63
+    let e = (x shr 23) band 255
+    let m = x band 8388607
+    if e == 255
+        give back sign bor (2047 shl 52) bor (m shl 29)
+    end
+    if e == 0
+        if m == 0
+            give back sign
+        end
+        let b = 63 - (clz of m)
+        give back sign bor ((b + 874) shl 52) bor ((m shl (52 - b)) band 4503599627370495)
+    end
+    give back sign bor ((e + 896) shl 52) bor (m shl 29)
+end
+
+# The correctly rounded square root of the f64 bit pattern x, digit by digit:
+# a decimal has no square root, and the kernel layer's C has no libm.
+ritual wasm_f64_sqrt x
+    durable e = (x shr 52) band 2047
+    durable m = x band 4503599627370495
+    durable q = 0
+    durable r = 0
+    durable t = 0
+    durable s = 54
+    durable two = 0
+    if (x band 9223372036854775807) == 0
+        give back x
+    end
+    if e == 2047
+        if m != 0
+            give back x bor 2251799813685248
+        end
+        if x < 0
+            give back 9221120237041090560
+        end
+        give back x
+    end
+    if x < 0
+        give back 9221120237041090560
+    end
+    if e == 0
+        e = 1
+        while m < 4503599627370496
+            m = m shl 1
+            e = e - 1
+        end
+    else
+        m = m bor 4503599627370496
+    end
+    e = e - 1023
+    if (e band 1) == 1
+        m = m shl 1
+        e = e - 1
+    end
+    # q = the integer square root of m * 2^56, 55 bits
+    while s >= 0
+        two = 0
+        if 2 * s >= 56
+            two = (m shr (2 * s - 56)) band 3
+        end
+        r = (r shl 2) bor two
+        t = (q shl 2) bor 1
+        if r ult t
+            q = q shl 1
+        else
+            r = r - t
+            q = (q shl 1) bor 1
+        end
+        s = s - 1
+    end
+    t = q shr 2
+    if ((q shr 1) band 1) == 1 and ((q band 1) bor (r != 0) bor (t band 1)) != 0
+        t = t + 1
+    end
+    give back (((e / 2) + 1023) shl 52) + (t - 4503599627370496)
+end
+
+# The f32 bit pattern nearest to the 64-bit integer x (unsigned when
+# `nosign` is 1): bits below the 53 a decimal holds are kept as one sticky
+# bit, so the decimal is exact and the kernel layer rounds it once.
+ritual wasm_i64_f32 x, nosign
+    let neg = 0
+    let mag = x
+    if nosign == 0 and x < 0
+        neg = 1
+        mag = 0 -% x
+    end
+    if mag == 0
+        give back 0
+    end
+    let s = 64 - (clz of mag) - 53
+    if s < 0
+        s = 0
+    end
+    let v = mag shr s
+    if s > 0 and (mag band ((1 shl s) - 1)) != 0
+        v = v bor 1
+    end
+    let d = (v + 0.0) * (decimal of bits ((1023 + s) shl 52))
+    if neg == 1
+        d = 0.0 - d
+    end
+    give back kl_fp_f32_round of (bits of d)
+end

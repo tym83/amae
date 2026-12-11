@@ -1,0 +1,408 @@
+# Program mode of the Amae reference host: one instance of a compiled Amae
+# program, fed the operating system's events one per amae_step, the same
+# loop as program() in tests/wasm/common/host.c. The encodings, the debt and
+# the snapshots are lib/wasm.amae's; this file decides when and prints.
+#
+# The wrapper amae-wasm passes the options in AMAE_WASM_* variables and
+# grants the regions "module", "strings" (arguments and environment),
+# "letters" (letters waiting at the start), "snapin" (a snapshot to resume)
+# and "snapout" (a slot of 2 MiB for the snapshot to write). The program
+# answers in lines on standard output, which the wrapper turns back into the
+# C host's behaviour:
+#
+#   o HEX            bytes the module wrote to stream 1 (standard output)
+#   e HEX            bytes it wrote to stream 2 or 3 (standard error)
+#   l PEER KIND HEX  a letter the module sent (for --letters-out)
+#   t KIND RESULT    one step (for --steps-out)
+#   s LENGTH         the snapshot in "snapout" is this long
+#   f CODE MESSAGE   the host fails with this code and message
+#   x CODE           the program ended with this code
+
+# A number of the command line; "" is `otherwise`.
+ritual host_option name, otherwise
+    durable text = world ("AMAE_WASM_" + name)
+    if text == ""
+        give back otherwise
+    end
+    if text == "min"
+        give back 1 shl 63
+    end
+    give back number of text
+end
+
+ritual host_fail code, message
+    say "f " + code + " " + message
+    goodbye with code
+end
+
+# The event clock: monotonic nanoseconds, never behind the debt's clock.
+ritual host_clock debt
+    durable t = 0
+    perform host_option with "CLOCK0", 0 into t
+    t = t + whole of ((now - number of world "AMAE_WASM_WALL0") * 1000000000.0)
+    if t ult u64 0 of debt
+        t = u64 0 of debt
+    end
+    give back t
+end
+
+# The state of a running instance: {"m", "inst", "debt", "refused" (letters
+# refused so far, by peer), "oom" (the last import wrote the runtime's out of
+# memory line), "steps", "full" (the --letter-full count), "letters" (print
+# sent letters), "stepsout" (print steps)}.
+
+# Calls function f with `args` and answers its imports until it ends:
+# [the state, its result]. A trap ends the program, as on the C host.
+ritual host_invoke state, f, args
+    durable st = state
+    durable m = st["m"]
+    durable inst = st["inst"]
+    durable status = 0
+    durable op = 0
+    durable a = []
+    durable r = []
+    durable piece = bytes 8
+    durable refuse = 0
+    durable key = ""
+    durable v = 0
+    durable refused = st["refused"]
+    durable bench = world "AMAE_WASM_BENCH" == "1"
+    durable started = now
+    durable used = 0
+    perform wasm_invoke with m, inst, f, args into inst
+    status = 0
+    while status != 1
+        perform wasm_run with m, inst, 1000000000000 into inst
+        perform wasm_fuel with inst into v
+        used = used + 1000000000000 - v
+        perform wasm_status with inst into status
+        if status == 2
+            perform wasm_import_op with m, u32 20 of inst[6] into op
+            perform wasm_import_args with m, inst into a
+            st["oom"] = 0
+            refuse = 0
+            if op == 0 and u32 148 of st["debt"] < 16
+                key = "p" + a[1]
+                if place of key in refused == 0
+                    refused[key] = 0
+                end
+                if refused[key] < st["full"]
+                    refuse = 1
+                end
+                refused[key] = refused[key] + 1
+            end
+            perform wasm_host_import with st["debt"], inst[1], op, a, refuse into r
+            st["debt"] = r[2]
+            if op == 6 and a[1] >= 1 and a[1] <= 3 and a[2] + a[3] <= length of inst[1]
+                piece = bytes a[3]
+                copy a[3] from inst[1] at a[2] to piece at 0
+                if a[1] == 1
+                    say "o " + piece
+                else
+                    say "e " + piece
+                end
+                if a[1] == 2 and a[3] >= 20
+                    piece = bytes 20
+                    copy 20 from inst[1] at (a[2] + a[3] - 20) to piece at 0
+                    if "" + piece == "616d61653a206f7574206f66206d656d6f72790a"
+                        st["oom"] = 1
+                    end
+                end
+            end
+            perform wasm_import_return with m, inst, low 32 of r[1] into inst
+            status = 0
+        end
+        if status == 3
+            if st["oom"] == 1
+                say "x 1"
+                goodbye with 1
+            end
+            perform host_fail with 70, "amae-host: the module trapped: " + inst[9]
+        end
+        if status == 4
+            perform host_fail with 70, "amae-wasm: " + inst[9]
+        end
+    end
+    perform wasm_result with inst into v
+    if bench
+        # the instructions this call ran and its nanoseconds, imports included
+        say "b " + used + " " + whole of ((now - started) * 1000000000.0)
+    end
+    st["inst"] = inst
+    st["refused"] = refused
+    give back [st, low 32 of v]
+end
+
+# The function an export names, by its name in hex.
+ritual host_export m, hexname
+    give back m["exports"]["x" + hexname][2]
+end
+
+# Delivers one event: amae_alloc, the bytes into memory, amae_step; the debt
+# is settled after the step succeeded. [the state, the step's result]
+ritual host_deliver state, e
+    durable st = state
+    durable ev = e
+    durable r = []
+    durable f = 0
+    durable ptr = 0
+    durable inst = []
+    durable mem = bytes 8
+    durable result = 0
+    durable what = u32 0 of ev
+    durable started = now
+    perform host_export with st["m"], "616d61655f616c6c6f63" into f
+    perform host_invoke with st, f, [length of ev] into r
+    st = r[1]
+    ptr = r[2]
+    inst = st["inst"]
+    if ptr + length of ev > length of inst[1] or ptr % 4 != 0
+        perform host_fail with 70, "amae-host: amae_alloc(" + length of ev + ") returned " + ptr + ", outside memory or unaligned"
+    end
+    mem = inst[1]
+    copy length of ev from ev at 0 to mem at ptr
+    perform wasm_memory_set with inst, mem into inst
+    st["inst"] = inst
+    mem = bytes 8
+    if what == 3
+        r = st["debt"]
+        put u32 0 at 160 in r
+        st["debt"] = r
+    end
+    perform host_export with st["m"], "616d61655f73746570" into f
+    perform host_invoke with st, f, [ptr, length of ev] into r
+    st = r[1]
+    result = r[2]
+    st["steps"] = st["steps"] + 1
+    if st["stepsout"] == 1
+        say "t " + what + " " + result
+    end
+    if what == 1 and result == 4
+        perform host_fail with 1, "amae: the module does not speak interface version " + u32 16 of ev + "; the start failed"
+    end
+    if result >= 2 and result < 256
+        if result == 3
+            perform host_fail with 70, "amae-host: amae_step returned error 3 (stack drift)"
+        end
+        perform host_fail with 70, "amae-host: amae_step returned error " + result
+    end
+    if result > 511
+        perform host_fail with 70, "amae-host: amae_step returned " + result + ", beyond 256 + 255"
+    end
+    perform wasm_settle with st["debt"], ev, result into r
+    st["debt"] = r
+    if world "AMAE_WASM_BENCH" == "1"
+        # for bench-wasm: the event's kind and the nanoseconds of its delivery
+        say "d " + what + " " + whole of ((now - started) * 1000000000.0)
+    end
+    give back [st, result]
+end
+
+# Sends the letters the module wrote: printed for --letters-out, then gone.
+ritual host_drain state
+    durable st = state
+    durable d = st["debt"]
+    durable k = 0
+    durable piece = bytes 8
+    while k < u32 148 of d
+        if st["letters"] == 1
+            piece = bytes (u32 (66096 + k * 4108) of d)
+            copy length of piece from d at (66100 + k * 4108) to piece at 0
+            say "l " + u32 (66088 + k * 4108) of d + " " + u32 (66092 + k * 4108) of d + " " + piece
+        end
+        k = k + 1
+    end
+    put u32 0 at 148 in d
+    st["debt"] = d
+    give back st
+end
+
+# The next event, waiting for the earliest timer when nothing else is due.
+ritual host_next state
+    durable st = state
+    durable r = []
+    durable t = 0
+    durable hears = 0
+    perform host_option with "HEARS", 0 into hears
+    while 1 == 1
+        perform host_clock with st["debt"] into t
+        perform wasm_next_event with st["debt"], hears, t into r
+        if r[1] != 0
+            give back r[2]
+        end
+        if r[3] == -1
+            perform host_fail with 70, "amae-host: every soul waits for an event, and none can come"
+        end
+        if t ult r[3]
+            wait ((r[3] - t) / 1000000000.0) seconds
+        end
+    end
+end
+
+# Writes the snapshot of the state into the slot "snapout".
+ritual host_snapshot state, stage
+    durable st = state
+    durable out = bytes 8
+    durable slot = region "snapout"
+    perform wasm_snapshot with st["debt"], st["inst"][1], [st["steps"], st["run"], 2, 0, st["steps"], st["limit"], stage, 1, st["id"]] into out
+    copy length of out from out at 0 to slot at 0
+    say "s " + length of out
+end
+
+ritual host_program
+    durable st = {"refused": {}, "oom": 0, "steps": 0}
+    durable module = region "module"
+    durable m = {}
+    durable opened = []
+    durable problem = ""
+    durable limit = 0
+    durable engine = 0
+    durable snap = {}
+    durable inst = []
+    durable r = []
+    durable e = bytes 8
+    durable f = 0
+    durable result = 0
+    durable snapout = world "AMAE_WASM_SNAPOUT" == "1"
+    durable d = bytes 131816
+    durable k = 0
+    durable pos = 4
+    durable waiting = bytes 8
+    durable n = 0
+    durable config = []
+    durable v = 0
+    durable started = 0
+    perform host_option with "LETTER_FULL", 0 into v
+    st["full"] = v
+    st["letters"] = world "AMAE_WASM_LETTERS_OUT" == "1"
+    st["stepsout"] = world "AMAE_WASM_STEPS_OUT" == "1"
+    perform wasm_module_id with module into v
+    st["id"] = v
+    perform host_load with module, 0 into m
+    if m["error"] != ""
+        perform host_fail with 70, "amae-host: the module does not offer the Amae interface: " + m["error"]
+    end
+    perform wasm_amae_interface with m into problem
+    if problem != ""
+        perform host_fail with 70, "amae-host: the module does not offer the Amae interface: " + problem
+    end
+    perform host_option with "PAGES", 29 into limit
+    perform host_option with "ENGINE_PAGES", 0 into engine
+    if world "AMAE_WASM_SNAPIN" != ""
+        perform wasm_snapshot_open with region "snapin", number of world "AMAE_WASM_SNAPIN", st["id"] into snap
+        if snap["error"] != ""
+            perform host_fail with 70, "amae-host: " + snap["error"]
+        end
+        limit = snap["limit"]
+        if engine == 0
+            engine = limit
+        end
+        if engine < limit
+            perform host_fail with 64, "amae-host: engine memory below the snapshot's limit"
+        end
+        st["steps"] = snap["steps"]
+        st["run"] = snap["run"]
+        st["limit"] = limit
+        st["debt"] = snap["debt"]
+        perform host_open with module, engine into opened
+        if opened[3] != ""
+            perform host_fail with 70, "amae-host: load module failed: " + opened[3]
+        end
+        perform wasm_memory_set with opened[2], snap["memory"] into inst
+        snap = {}
+        st["m"] = opened[1]
+        st["inst"] = inst
+        opened = []
+        inst = []
+    else
+        if limit < m["mmin"]
+            perform host_fail with 1, "amae: memory limit " + limit + " pages is below the module's initial " + m["mmin"] + " pages (-12)"
+        end
+        if limit > 29
+            perform host_fail with 64, "amae-host: memory limit " + limit + " pages exceeds the 29 pages one snapshot can carry"
+        end
+        if engine == 0
+            engine = limit
+        end
+        if engine < limit or engine > 65536
+            perform host_fail with 64, "amae-host: engine memory " + engine + " pages must lie between the limit " + limit + " and 65536"
+        end
+        # letters waiting at the start, and the peers the module was told are back
+        if world "AMAE_WASM_LETTERS" == "1"
+            waiting = region "letters"
+            n = u32 0 of waiting
+            k = 0
+            while k < n
+                put u32 u32 pos of waiting at (360 + k * 4108) in d
+                put u32 1 at (364 + k * 4108) in d
+                put u32 u32 (pos + 4) of waiting at (368 + k * 4108) in d
+                copy u32 (pos + 4) of waiting from waiting at (pos + 8) to d at (372 + k * 4108)
+                pos = pos + 8 + u32 (pos + 4) of waiting
+                k = k + 1
+            end
+            put u32 n at 144 in d
+        end
+        perform host_option with "TOLD", 0 into v
+        put u32 v at 164 in d
+        st["debt"] = d
+        d = bytes 8
+        perform host_option with "RUNS", 0 into v
+        st["run"] = v
+        st["limit"] = limit
+        perform host_open with module, engine into opened
+        if opened[3] != ""
+            perform host_fail with 70, "amae-host: load module failed: " + opened[3]
+        end
+        st["m"] = opened[1]
+        st["inst"] = opened[2]
+        opened = []
+        perform host_export with st["m"], "616d61655f696e6974" into f
+        perform host_invoke with st, f, [] into r
+        st = r[1]
+        if r[2] != 0
+            perform host_fail with 70, "amae-host: amae_init returned error " + r[2]
+        end
+        config = []
+        perform host_option with "IFACE", 1 into v
+        put v into config
+        put st["run"] into config
+        perform host_option with "BUDGET", 10000 into v
+        put v into config
+        put limit into config
+        perform host_option with "ABSENCE", 2000000000 into v
+        put v into config
+        perform host_option with "SEED", 0 into v
+        put v into config
+        perform host_option with "WALL", 0 into v
+        put v into config
+        perform host_clock with st["debt"] into v
+        perform wasm_event_start with v, region "strings", config into e
+        perform host_deliver with st, e into r
+        st = r[1]
+        result = r[2]
+        started = 1
+    end
+    while 1 == 1
+        if started == 0
+            perform host_drain with st into st
+            perform host_next with st into e
+            perform host_deliver with st, e into r
+            st = r[1]
+            result = r[2]
+        end
+        started = 0
+        if result >= 256
+            perform host_drain with st into st
+            if snapout
+                perform host_snapshot with st, 3
+            end
+            say "x " + (result - 256)
+            give back result - 256
+        end
+        if snapout
+            perform host_snapshot with st, 2
+            say "x 0"
+            give back 0
+        end
+    end
+end
