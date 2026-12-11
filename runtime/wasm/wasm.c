@@ -154,3 +154,14 @@ int32_t amae_wasm_step(int32_t ptr, int32_t len) {
     if (r >= AMAE_EXIT_BASE) ended = 1;
     return r;
 }
+
+/* The kernel platform's processors and interrupts (docs/design/kernel.md
+ * 6.4-6.7) do not exist here: one world on processor 0, no interrupt, no
+ * page tables to load, no beat word and every copy in one step. */
+int pf_cpu(void) { return 0; }
+int64_t pf_interrupts(const char *name, size_t n) { (void)name; (void)n; return -1; }
+void pf_entered(World *w) { (void)w; }
+void pf_beat(void) {}
+void pf_released(const PfGrant *region, uint64_t offset) { (void)region; (void)offset; }
+size_t pf_bulk_piece(void) { return 0; }
+void pf_step(const char *soul, int line) { (void)soul; (void)line; }

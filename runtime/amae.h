@@ -44,7 +44,8 @@ enum {
     OP_CONSENT, OP_WITHDRAW, OP_TOGETHER, OP_TOGETHER_END, OP_GUARD,
     OP_MACHINE,
     OP_STORE, OP_COPY, OP_FILL,
-    OP_CALL, OP_OUT
+    OP_CALL, OP_OUT,
+    OP_INTERRUPT
 };
 
 enum { TO_NAMED = 0, TO_ANYONE = 1, TO_WORLD = 2 };
@@ -83,6 +84,8 @@ typedef struct Unit {
     const char *file;   /* the file it was learned from, or 0 for the program itself */
     int style;          /* how a soul of this unit loves: S_ flags */
     const unsigned char *durable;   /* per slot, 1 for a durable variable; 0 when none is */
+    int place;          /* a soul: 1 + the processor whose world it lives in, 0 for processor 0 */
+    int entry;          /* a soul: 1 when it runs alone before every other soul (kernel.md 6.7) */
 } Unit;
 
 enum { S_ANXIOUS = 1, S_AVOIDANT = 2, S_SECURE = 4, S_EROS = 8, S_LUDUS = 16, S_STORGE = 32,
@@ -201,8 +204,10 @@ Value t_load(World *w, int width, int acquire, Value at, Value b);
 Value t_mach(World *w, int op, Value a, Value b);
 Value t_mach1(World *w, int op, Value a);
 Value t_low(World *w, int bits, int sign, Value x);
-int t_store(World *w, Soul *s, int width, int release, int slot, int n, const Value *path, Value x, Value at);
-int t_copy(World *w, Soul *s, int slot, int n, const Value *path, Value count, Value from, Value at, Value to);
+int t_store(World *w, Soul *s, int width, int release, int slot, int n, const Value *path,
+            Value x, Value at);
+int t_copy(World *w, Soul *s, int slot, int n, const Value *path, Value count, Value from,
+           Value at, Value to);
 int t_fill(World *w, Soul *s, int slot, int n, const Value *path, Value at, Value x, Value count);
 
 /* Regions, ports and C functions (docs/design/kernel.md 6.3, 6.4). A region
@@ -216,5 +221,14 @@ Value t_port_in(World *w, int size, Value port);
 int t_port_out(World *w, Soul *s, int size, Value x, Value port);
 int t_c_args(World *w, const char *name, const char *kinds, int n, const Value *args);
 int t_c_done(World *w, Soul *s, Value result);
+
+/* The kernel platform (docs/design/kernel.md 6.4, 6.5, 6.7): `when
+ * interrupt "NAME"` waits for the named interrupt, `interrupts "NAME"` is
+ * its exact count on this processor, `cpu` is the processor whose world
+ * runs, and `dma address of b` is where a device finds bytes in the heap. */
+int t_interrupt(World *w, Soul *s, const Ins *ins);
+Value t_interrupts(World *w, Value name);
+Value t_cpu(World *w);
+Value t_dma(World *w, Value b);
 
 #endif
