@@ -1,0 +1,13 @@
+written by "tests"
+soul s
+ let t0 = now
+ say "before"
+ wait 1 seconds
+ let waited = now - t0
+ if waited >= 1 and waited < 30
+  say "after a second of the monotonic clock"
+ else
+  say "the clock moved by " + waited
+ end
+ goodbye with 3
+end
