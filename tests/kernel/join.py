@@ -146,6 +146,10 @@ def page_tables(qmp, text):
            f"no APIC page {lapic:x}, no user pages, code only in {text[0]:x}-{text[1]:x}"
 
 
+# what tools/build-wasm-host.sh of the operating system provides
+ENGINES = ("deps/wabt-1.0.36/bin/wat2wasm", "deps/wabt-1.0.36/bin/wasm-validate", "deps/wasm3/source/wasm3.h")
+
+
 def symbol(image, name):
     out = subprocess.check_output(["nm", image], text=True)
     return int(next(l.split()[0] for l in out.splitlines() if l.split()[-1] == name), 16)
@@ -153,6 +157,10 @@ def symbol(image, name):
 
 def main():
     image = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "build", "kernel", "relations.elf"))
+    if not all(os.path.exists(os.path.join(OS, tool)) for tool in ENGINES):
+        # a fresh checkout has none of the engines its kernels and modules need;
+        # the operating system's own script fetches and builds them at its pins
+        subprocess.run(["sh", os.path.join(OS, "tools", "build-wasm-host.sh")], check=True)
     subprocess.run(["nice", "make", "-s", "-C", OS, "-j4"] + TARGETS, check=True)
     text = (symbol(image, "kl_text_start"), symbol(image, "kl_text_end"))
     m = Join(image).start()
