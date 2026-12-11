@@ -120,6 +120,9 @@ what they meant before. `bytes`, `durable` and `interrupt` are reserved;
 `interrupt` names the kernel's interrupts ([Kernel platform](#kernel-platform)).
 `on`, `entry`, `cpu`, `interrupts`, `dma` and `address` are contextual: `cpu`
 is the processor's number only in a soul that has no variable of that name.
+`arguments` is contextual in the same way: it is the program's
+[arguments](#arguments-and-the-clock) only in a soul that has no variable
+called `arguments`.
 
 The words of [regions, ports and C functions](#regions-ports-and-c-functions)
 are contextual too. `region` and `port` begin the construct only when a
@@ -186,6 +189,7 @@ A name standing alone reads a variable from the soul's memory, which may have
 |---|---|
 | `me` | the soul's own name |
 | `runs` | how many times this program ran before ([Runs](#runs)) |
+| `arguments` | the program's own arguments, a list of texts ([Arguments and the clock](#arguments-and-the-clock)) |
 | `note k` | the note written under key `k` ([Notes](#notes)); an error if there is none |
 
 ### About another soul
@@ -249,7 +253,7 @@ A soul that has never met `S` sees nothing: zeros, `nothing yet`, no scars.
 | Expression | Value |
 |---|---|
 | `world e` | the environment variable named `e`, or `""` |
-| `now` | the time, in seconds since 1970, as a decimal |
+| `now` | the time, in seconds since 1970, as a decimal; `AMAE_CLOCK` changes it ([Arguments and the clock](#arguments-and-the-clock)) |
 | `fate n` | a whole number from 0 to `n − 1`, as chance decides; `AMAE_FATE` fixes the chance for a run |
 | `lineage` | the compilers that made this program, one line each ([Lineage](#lineage)) |
 | `source` | the source this program was compiled from |
@@ -1080,10 +1084,12 @@ bin/tc program.amae -o path      compile it to path
 bin/tc program.amae -c           print the C the compiler makes of it
 bin/tc program.amae --link f.o   link f.o, which defines the program's C functions
 ./program                           run it; the world is its standard input
+./program a b                       run it with the arguments "a" and "b"
 ./program --feelings                run it, then print every relationship
 ./program --patience=N              give up after N rounds; 0 never gives up
 ./program --deterministic           no chemistry, the same life every run
 ./program --lineage                 say which compilers made it, and stop
+./program -- --a                    everything after -- is an argument, here "--a"
 bin/tc compiler.amae --give-heart
                                     rebuild the heart of the compiler
 bin/tc compiler.amae --give-heart --forgive
@@ -1099,6 +1105,47 @@ alice -> bob: romantic love; trust 3, intimacy 4, passion 3, commitment 0, scars
 
 A program that does not compile ends the compiler with exit code 1 and the
 reason: `amae: line 4: expected 'of'`.
+
+### Arguments and the clock
+
+Every word of the command line after the program's name that does not begin
+with `--` belongs to the program, and so does every word after a lone `--`.
+`arguments` gives them in their order as a list of texts; a program started
+without any gets an empty list. The runtime's own flags (`--feelings`,
+`--patience=N`, `--deterministic` and `--lineage`) may stand before, between
+or after the arguments and never appear among them. Any other word that
+begins with `--` is still an error: the program ends with exit code 64 and
+`unknown flag --x` on standard error before any soul lives.
+
+```amae
+written by "amae"
+
+soul reader
+    let given = arguments
+    if length of given > 0
+        say "first: " + given[1]
+    end
+end
+```
+
+`./reader protocol 0` says `first: protocol`. Every platform gives the same
+list: hosted takes the process's arguments, bare the words of the boot command
+line that are not `NAME=value` pairs (those are the environment), wasm the
+arguments of the start event, so a module started with `protocol 0` gets
+`["protocol", "0"]`. The kernel layer starts its worlds with `--patience=0`
+alone, and `arguments` is empty there.
+
+The environment variable `AMAE_CLOCK` changes what `now` and
+`wait n seconds` count. Unset, `now` is the wall clock in seconds since 1970.
+A number fixes the time at that many seconds: `now` gives it on every call,
+and a `wait` never ends, which suits tests of programs that print the time.
+`AMAE_CLOCK=monotonic` makes `now` the clock the platform's events and timers
+run on, which no one can set back: `CLOCK_MONOTONIC` on hosted, so `now` counts
+from an arbitrary moment such as the boot of the machine; the time of the
+latest event on wasm, which the host gives in every event; the processor's
+time-stamp counter since boot on bare. Differences of `now` and every `wait`
+then follow that clock, so a program measures intervals correctly even when
+the wall clock is moved, and on wasm a journal of events replays them exactly.
 
 ## Bare platform
 
@@ -1140,7 +1187,8 @@ build it without --platform=bare, or pass values on the kernel command line and 
 `""` if absent. Quote values containing spaces. `AMAE_CLOCK` overrides `now`,
 `AMAE_FATE` fixes chance, and `AMAE_DETERMINISTIC` disables chemistry, as on
 hosted. `--feelings`, `--patience=N`, `--deterministic`, and `--lineage` are
-program arguments. `amae.runs=N` supplies `runs`, without modifying a file;
+the runtime's flags; every other word without `=` is one of the program's
+[arguments](#arguments-and-the-clock). `amae.runs=N` supplies `runs`, without modifying a file;
 when absent the value is zero. `learn` reads files at compile time on the host.
 
 The test kernel has a 256 KiB stack with an unmapped page beneath it, a
@@ -1284,7 +1332,7 @@ scar of generation 4: amae: line 20: expected a name, got '(', forgiven
 A compiler that is not rebuilt fades. One made more than 90 days ago compiles
 nothing but its own heart, and asks to be rebuilt; `make` always rebuilds the
 compiler from the seed, so a living generation is never older than the last
-`make -B build/tc-core`. `AMAE_CLOCK` sets the time, for tests.
+`make -B build/tc-core`. A number in `AMAE_CLOCK` sets the time, for tests.
 
 ### Remembering each other
 

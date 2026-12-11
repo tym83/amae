@@ -617,6 +617,8 @@ Oberon in 2 copies
 
 ## 14. Вопросы к миру
 
+<!-- TODO ru: 14. Asking the world: arguments and AMAE_CLOCK -->
+
 ```amae
 written by "amae"
 

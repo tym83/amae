@@ -112,6 +112,8 @@ bytes durable interrupt
 
 ### Контекстные слова
 
+<!-- TODO ru: Contextual words: arguments -->
+
 `elsewhere` и `machine` не зарезервированы. По проекту слово `elsewhere`
 после `soul NAME is` появится во второй стадии, а `machine` после `ask` — в
 третьей; в первой стадии ни одна из этих конструкций не реализована.
@@ -259,6 +261,8 @@ bytes durable interrupt
 | `whole of x` | целая часть числа, округлённая вниз |
 
 ### Окружение и время
+
+<!-- TODO ru: Arguments and the clock -->
 
 | Выражение | Значение |
 |---|---|
