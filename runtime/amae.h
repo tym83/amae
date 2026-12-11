@@ -116,6 +116,7 @@ Value t_or(Value a, Value b);
 Value t_bin(World *w, int op, Value a, Value b);
 Value t_me(World *w, Soul *s);
 Value t_runs(World *w);
+Value t_arguments(World *w);
 Value t_rel(World *w, Soul *s, int what, Value who);
 Value t_afraid(World *w, Soul *s, Value who);
 Value t_bond(World *w, Soul *s, Value who);

@@ -797,6 +797,16 @@ Value t_bin(World *w, int op, Value a, Value b) {
 Value t_me(World *w, Soul *s) { if (POISONED(w)) return NEUTRAL; return name_of(s); }
 Value t_runs(World *w) { if (POISONED(w)) return NEUTRAL; return t_int(w->runs); }
 
+/* The arguments the program was started with, after its name and without the
+ * runtime's own flags, as a list of texts. */
+Value t_arguments(World *w) {
+    if (POISONED(w)) return NEUTRAL;
+    Value list = t_list_new(w);
+    for (int i = 0; i < w->nargs && !POISONED(w); i++)
+        t_list_push(w, list, fresh(w->args[i], (int64_t)amae_strlen(w->args[i])));
+    return list;
+}
+
 /* NULL, with the world poisoned, when there is no such soul to turn to. */
 static Soul *resolve(World *w, Soul *s, Value who) {
     if (POISONED(w)) return NULL;
@@ -1264,6 +1274,9 @@ Value t_env(World *w, Value name) {
 
 static double clock_now(void) {
     const char *fixed = pf_env("AMAE_CLOCK");     /* a world whose time is set, for tests */
+    /* "monotonic": the clock the platform's events and timers run on, the
+     * same one `wait` is woken by; any other value is a fixed time */
+    if (fixed && !amae_strcmp(fixed, "monotonic")) return (double)pf_monotonic_ns() / 1e9;
     if (fixed && *fixed) return amae_strtod(fixed, NULL);
     return pf_wall_seconds();
 }
@@ -2807,28 +2820,34 @@ static void sha256(const unsigned char *data, size_t len, char out[65]) {
 /* The world is made but no round has run: the platform sends its first
  * events (on hosted, what the world has said so far, then continue). Returns
  * AMAE_MORE, or AMAE_EXIT_BASE + code when the program ends before it
- * begins (--lineage, a usage error). */
+ * begins (--lineage, an unknown flag). */
 int amae_world_start(World **world, const Program *p, int argc, char **argv, uint32_t budget) {
     *world = NULL;
     int64_t patience = DEFAULT_PATIENCE;
     int show_feelings = 0;
     int deterministic = p->deterministic || (pf_env("AMAE_DETERMINISTIC") && *pf_env("AMAE_DETERMINISTIC"));
+    /* argv[0] is the program's name; a word that does not begin with "--",
+     * and every word after "--", belongs to the program (`arguments`) */
+    char **args = NULL;
+    int nargs = 0, flags = 1;
     for (int i = 1; i < argc; i++) {
-        if (amae_strncmp(argv[i], "--patience=", 11) == 0) patience = amae_atoll(argv[i] + 11);
+        if (!flags || amae_strncmp(argv[i], "--", 2) != 0) {
+            if (!args) args = oom(pf_alloc((size_t)argc * sizeof(char *)));   /* only when there are any */
+            args[nargs++] = argv[i];
+        }
+        else if (amae_strcmp(argv[i], "--") == 0) flags = 0;
+        else if (amae_strncmp(argv[i], "--patience=", 11) == 0) patience = amae_atoll(argv[i] + 11);
         else if (amae_strcmp(argv[i], "--feelings") == 0) show_feelings = 1;
         else if (amae_strcmp(argv[i], "--deterministic") == 0) deterministic = 1;
         else if (amae_strcmp(argv[i], "--lineage") == 0) {
             amae_puts(1, p->lineage && *p->lineage ? p->lineage : "made by no compiler that remembers\n");
+            if (args) pf_free(args);
             pf_finish(0);
             return AMAE_EXIT_BASE;
         }
-        else if (amae_strncmp(argv[i], "--", 2) == 0) {
-            amae_printf(2, "unknown flag %s\n", argv[i]);
-            pf_finish(64);
-            return AMAE_EXIT_BASE + 64;
-        }
         else {
-            amae_printf(2, "usage: %s [--feelings] [--patience=N]\n", argc ? argv[0] : "amae");
+            amae_printf(2, "unknown flag %s\n", argv[i]);
+            if (args) pf_free(args);
             pf_finish(64);
             return AMAE_EXIT_BASE + 64;
         }
@@ -2839,6 +2858,8 @@ int amae_world_start(World **world, const Program *p, int argc, char **argv, uin
     w->patience = patience;
     w->deterministic = deterministic;
     w->show_feelings = show_feelings;
+    w->args = args;
+    w->nargs = nargs;
     w->budget = budget;
     for (int u = 0; u < p->nunits; u++)
         if (p->units[u].decl == D_SOUL && unit_here(w, u)) {
