@@ -1922,15 +1922,15 @@ int t_set(World *w, Soul *s, int slot, int n, const Value *path, Value v) {
         put_kept(box->o, i, kept);
     } else if (box->tag == T_LIST) {
         if (i.tag != T_INT || i.i < 1 || i.i > (int64_t)box->o->n) {
-            drop(kept);
             t_fail(w, "there is no item %s in a list of %zu", cs(i), box->o->n);
+            drop(kept);
             return 0;
         }
         drop(box->o->v[i.i - 1]);
         box->o->v[i.i - 1] = kept;
     } else {
-        drop(kept);
         t_fail(w, "only lists and maps have items, not %s", cs(*box));
+        drop(kept);
         return 0;
     }
     advance(s);
@@ -1942,7 +1942,7 @@ int t_put(World *w, Soul *s, int slot, int n, const Value *path, Value v) {
     Value kept = keep(v);       /* before the box is made the variable's own, as in t_set */
     Value *box = place_in(w, s, slot, n, path);
     if (POISONED(w)) { drop(kept); return 0; }
-    if (box->tag != T_LIST) { drop(kept); t_fail(w, "only a list can be put into, not %s", cs(*box)); return 0; }
+    if (box->tag != T_LIST) { t_fail(w, "only a list can be put into, not %s", cs(*box)); drop(kept); return 0; }
     push_kept(box->o, kept);
     advance(s);
     return 1;

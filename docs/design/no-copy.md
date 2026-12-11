@@ -111,14 +111,17 @@ Regions stay views: keeping a region binds the same memory, as before.
 ## 5. Tests
 
 - `tests/golden/shared-values`: every way a shared value can be changed
-  (`let y = x` and then a deep change, `put x into x`, `z[1] = z`, a note read
-  into a variable and changed, a note overwritten while a variable holds the
-  old value, a ritual changing its parameter, bytes inside a shared list, a
-  part of a map taken out and changed on both sides). The recording is the
-  same as the copying runtime gives, except one line: `put list into list`
-  used to read the item it was writing before it was written, so the copy
-  had a last item of whatever the grown array held (a `0` on the base
-  runtime); now it is the list as it was.
+  (`let y = x` and then a deep change, a list put into itself through a
+  second name, `z[1] = z`, a note read into a variable and changed, a note
+  overwritten while a variable holds the old value, a ritual changing its
+  parameter, bytes inside a shared list, a part of a map taken out and
+  changed on both sides). The recording is the one the copying runtime gives.
+- `tests/test_shared_values.py`: `put x into x`, `z[1] = z` and
+  `m["self"] = m`. The copying runtime grew the list before it copied the
+  value, so `put x into x` gave a copy with one item more than the list had,
+  read from the grown array (a `0` on the base runtime, undefined in C); now
+  the new item is the list as it was. The injection test compares every
+  golden program with that runtime, so this case is not a golden program.
 - The golden programs on hosted (glibc and musl), bare and wasm, and the
   injection test of ADR-5 (`make test-poison`), which runs them under
   AddressSanitizer and UndefinedBehaviorSanitizer and so catches a value

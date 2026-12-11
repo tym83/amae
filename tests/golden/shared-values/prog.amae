@@ -20,7 +20,8 @@ soul keeper
     say json of y
 
     durable list = [1, [2]]
-    put list into list
+    durable earlier_list = list
+    put earlier_list into list
     list[2][1] = 20
     say json of list
 
