@@ -810,7 +810,7 @@ static int machine_events(World *w) {
  * there. This runs before every round, so a soul that hears the world finds
  * every line that has already been written, as it did when it read the
  * source itself inside its step. */
-static int hand_over_world(World *w) {
+static int hand_over_world(World *w, int *delivered) {
     for (size_t i = 0; i < w->nsrc; i++) {
         while (!w->src[i].closed && !(w->src[i].n && memchr(w->src[i].buf, '\n', w->src[i].n))) {
             struct pollfd p = {w->src[i].fd, POLLIN, 0};
@@ -830,6 +830,7 @@ static int hand_over_world(World *w) {
                 e.n = (size_t)got;
             }
             int r = amae_world_event(w, &e);
+            *delivered = 1;
             if (r != AMAE_MORE) return r;
         }
     }
@@ -902,13 +903,18 @@ int amae_main(const Program *program, int argc, char **argv) {
             fprintf(stderr, "amae: the runtime refused an event (%d)\n", r);
             return 70;
         }
-        int handed = hand_over_world(w);
+        int delivered = 0;
+        int handed = hand_over_world(w, &delivered);
         if (handed != AMAE_MORE) { r = handed; continue; }
+        /* A line or the end of a source handed over just now may be what a
+         * waiting soul hears: run the rounds before sleeping, or a source
+         * that ended here would never wake the world again. */
+        if (delivered && r == AMAE_WAIT) r = AMAE_MORE;
         int got = machine_events(w);
         if (got >= 0) { r = got; continue; }
         if (r == AMAE_WAIT) await_world(w);
         if (r == AMAE_WAIT && !asked_to_go) {
-            handed = hand_over_world(w);
+            handed = hand_over_world(w, &delivered);
             if (handed != AMAE_MORE) { r = handed; continue; }
         }
         AmaeEvent e = next_event(r);
