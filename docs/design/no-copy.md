@@ -138,8 +138,16 @@ wasm and runs it in `amae-wasm`, the Amae interpreter of `lib/wasm.amae`,
 whose fuel counts one unit per instruction; a tick is the instructions of
 `amae_alloc` and `amae_step` for one timer event. Medians over 12 ticks:
 
-| Live filler blocks | Before | After |
-|---|---|---|
-| 0 | BEFORE0 | AFTER0 |
-| 1000 | BEFORE1000 | AFTER1000 |
-| 3000 | BEFORE3000 | AFTER3000 |
+| Live filler blocks | Before | Free lists only | Free lists and sharing |
+|---|---|---|---|
+| 0 | 604,877 | 137,088 | 8,711 |
+| 1000 | 2,350,147 | 135,999 | 8,711 |
+| 3000 | 5,828,276 | 135,980 | 8,711 |
+
+Before, a tick grew by about 1.7 million instructions with every thousand live
+blocks, because every one of the tick's allocations walked them. The free
+lists make a tick independent of the live blocks, and sharing removes the
+copy of the map, so a tick costs about 70 times less than before with no
+filler and about 670 times less with 3000 filler blocks. The column in the
+middle was measured with the free lists of this change and the copying
+`keep` of the base runtime.
