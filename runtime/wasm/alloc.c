@@ -1,6 +1,6 @@
-/* The heap of a module: the boundary-tag allocator of the bare platform over
- * linear memory from __heap_base, grown with memory.grow when no free block
- * fits. Growth stops at the memory limit of the start event (total pages,
+/* The heap of a module: the boundary-tag allocator of the bare platform, with
+ * its free lists by size class, over linear memory from __heap_base, grown
+ * with memory.grow when no free block fits. Growth stops at the memory limit of the start event (total pages,
  * stack and data included), so a module runs out of memory at the same point
  * in every engine and in every replay; memory.grow past the limit is never
  * attempted. */
