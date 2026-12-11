@@ -21,9 +21,10 @@ where it lives. Marked **[chosen]**.
    held one item more than the list had, read from the grown array (a `0` on
    the base runtime, undefined in C). **[chosen]** The value is kept before
    the list is changed, so the new item is the list as it was. The only
-   behaviour change; it is recorded in the new golden
-   `tests/golden/shared-values` (line 3 of out0), no existing recording
-   changes.
+   behaviour change. No recording changes: the injection test compares
+   every golden program with the copying setjmp runtime, which keeps the
+   bug, so the case is checked by `tests/test_shared_values.py` instead of a
+   golden program.
 
 4. **How to measure.** The operating system measured the protocol with
    wasmtime fuel; the brief allows wasm3 or the Amae interpreter's fuel.
