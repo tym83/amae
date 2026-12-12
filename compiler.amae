@@ -514,6 +514,7 @@ ritual slot_of name
         note ("as " + note "u") = note ("as " + note "u") + " " + name
     end
     perform slot_for with name into slot
+    perform fade_touch with slot
     give back slot
 end
 
@@ -522,6 +523,7 @@ end
 ritual read_slot name
     note ("reads " + note "u") = note ("reads " + note "u") + [[name, note "hl"]]
     perform slot_for with name into slot
+    perform fade_read with name, slot
     give back slot
 end
 
@@ -533,7 +535,160 @@ ritual slot_for name
     end
     note ("sl " + note "u") = list + " " + name
     note ("sc " + note "u") = note ("sc " + note "u") + 1
-    give back note ("sc " + note "u") - 1
+    let made = note ("sc " + note "u") - 1
+    note ("ft " + note "u" + " " + made) = 1000000000
+    note ("fo " + note "u" + " " + made) = ""
+    give back made
+end
+
+# ------------------------------------------------------------------ fading
+
+# A variable fades when it is read 50 or more of the soul's steps after it
+# was last touched. One step is one instruction; a ritual the soul performs
+# is one step of its own, because the soul's variables are held while the
+# ritual lasts; a wait or a hearing is at least one. The compiler counts, in
+# note "fc", the fewest steps from the start of the unit to the instruction
+# it is making, and for every variable the count at which it was last
+# touched ("ft") and on which line ("fl"). Where a loop that does not touch
+# a variable lies between, "fo" holds the line of the loop. What it can see
+# fading becomes a warning, said when the program has compiled.
+ritual fade_touch slot
+    let key = note "u" + " " + slot
+    note ("ft " + key) = note "fc"
+    note ("fl " + key) = note "cj"
+    note ("fo " + key) = ""
+end
+
+ritual fade_read name, slot
+    let key = note "u" + " " + slot
+    let then = note ("ft " + key)
+    let steps = note "fc" - then
+    if note ("fo " + key) != ""
+        perform fade_where with note "cj" into at
+        perform where with note ("fl " + key) into touched
+        perform where with note ("fo " + key) into looped
+        perform fade_warn with name, at + ": warning: " + name + " was last touched at " + touched + ", before the loop at " + looped + ", which does not touch it; the loop can run long enough for " + name + " to fade: recall it in the loop, keep it in a note, or declare it durable"
+    else
+        if then < 1000000000 and steps >= 50
+            perform fade_where with note "cj" into at
+            perform where with note ("fl " + key) into touched
+            perform fade_warn with name, at + ": warning: " + name + " is read at least " + steps + " steps after it was last touched, at " + touched + ", and fades every 50 steps: recall it sooner, keep it in a note, or declare it durable"
+        end
+    end
+    perform fade_touch with slot
+end
+
+# Where a line is, with the name of the program's own file when tc gives it.
+ritual fade_where j
+    perform where with j into at
+    if note ("lf " + j) == "" and world "AMAE_SOURCE" != ""
+        at = at + " of " + world "AMAE_SOURCE"
+    end
+    give back at
+end
+
+ritual fade_warn name, message
+    note "fw" = note "fw" + [[name, "amae: " + message]]
+end
+
+# After a block that may run or not, the fewest steps are those of its first
+# instruction alone, and what was touched inside counts as touched just
+# after it; a loop inside it may have been passed by, so it no longer counts.
+# After a loop, what was touched before it and not inside it may have faded
+# while the loop ran. A moment can be returned to from anywhere, so
+# everything counts as touched there.
+ritual fade_after head, j, start
+    let marking = head == "mark"
+    if not marking and place of head in "if while first together endure when" == 0
+        give back 0
+    end
+    let looping = head == "while" or head == "when"
+    let after = start + 1
+    if marking
+        after = note "fc"
+    end
+    note "fc" = after
+    let u = note "u"
+    let i = 0
+    while i < note ("sc " + u)
+        let key = u + " " + i
+        let then = note ("ft " + key)
+        if then < 1000000000
+            if note ("fo " + key) != ""
+                if marking or note ("fo " + key) > j
+                    note ("fo " + key) = ""
+                end
+            end
+            if marking or then > start
+                note ("ft " + key) = after
+                if marking
+                    note ("fl " + key) = j
+                end
+            else
+                if looping and then < start and note ("fo " + key) == ""
+                    note ("fo " + key) = j
+                end
+            end
+        end
+        i = i + 1
+        recall u start after marking looping j
+    end
+end
+
+# A variable the compiler can see holding bytes, which never fade: one made
+# by `bytes n`, or the buffer of a load, a store, a copy or a fill.
+ritual fade_bytes name
+    if place of name in note "fb" == 0
+        note "fb" = note "fb" + " " + name
+    end
+end
+
+# The operand that comes next, when it is a variable alone.
+ritual fade_bytes_next
+    let k = note "ck"
+    if k > note "cn"
+        give back 0
+    end
+    if note ("tk " + note "cj" + " " + k) != "id"
+        give back 0
+    end
+    let name = note ("tv " + note "cj" + " " + k)
+    if k < note "cn"
+        if note ("tv " + note "cj" + " " + (k + 1)) == "["
+            give back 0
+        end
+    end
+    perform reserved with name into taken
+    if not taken
+        perform fade_bytes with name
+    end
+end
+
+# `x = bytes n`: what comes after the `=` makes bytes.
+ritual fade_bytes_made name
+    if note "ck" <= note "cn"
+        if note ("tk " + note "cj" + " " + note "ck") == "id" and note ("tv " + note "cj" + " " + note "ck") == "bytes"
+            perform fade_bytes with name
+        end
+    end
+end
+
+# The warnings of a finished unit, but none for its durable variables or
+# those that hold bytes. The next unit starts afresh; its parameters are set
+# one step before its first instruction.
+ritual fade_keep
+    let warned = note "fw"
+    let i = 1
+    while i <= length of warned
+        if place of warned[i][1] in note ("dur " + note "u") == 0 and place of warned[i][1] in note "fb" == 0
+            note "fade warnings" = note "fade warnings" + [warned[i][2]]
+        end
+        i = i + 1
+        recall warned
+    end
+    note "fw" = []
+    note "fb" = ""
+    note "fc" = -1
 end
 
 # -------------------------------------------------------------- expressions
@@ -1034,6 +1189,7 @@ end
 ritual machine_load width, acquire
     perform e_unary into at
     perform expect_word with "of"
+    perform fade_bytes_next
     perform e_unary into b
     perform width_code with width into code
     perform tmp with "t_load(w, " + code + ", " + acquire + ", " + at + ", " + b + ")" into t
@@ -1257,6 +1413,7 @@ ritual add_ins op, extra, code
     perform out_ins with "    {.op=" + op + ", .line=" + note "hl" + extra + "},"
     perform out_case with "    case " + pc + ": " + code
     note "pc" = pc + 1
+    note "fc" = note "fc" + 1
 end
 
 ritual here
@@ -1403,6 +1560,7 @@ ritual statement
             perform fail with "'" + name + "' is not something a soul can do"
         end
         perform slot_of with name into slot
+        perform fade_bytes_made with name
         perform expr_fn into e
         perform add_ins with "OP_LET", ", .a=" + e + ", .var=" + slot + ", .var2=-1, .unit=-1", "return t_let(w, s, " + slot + ", " + e + "(w, s));"
         perform line_done
@@ -1419,8 +1577,10 @@ ritual statement
         note "knowing" = 1
         head = deed
     end
+    let start = note "fc"
     perform statement_of with head, j
     note "knowing" = 0
+    perform fade_after with head, j, start
 end
 
 # `release`, `copy` and `fill` start a line only when what follows is not
@@ -1492,6 +1652,9 @@ ritual store_at width, release
     perform read_slot with name into slot
     perform path_code into path
     let n = note "path n"
+    if n == 0
+        perform fade_bytes with name
+    end
     perform width_code with width into code
     perform add_ins with "OP_STORE", ", .a=" + x + ", .b=" + at + ", .var=" + slot + ", .var2=-1, .unit=-1", "{ Value x = " + x + "(w, s); Value i = " + at + "(w, s);" + path + " return t_store(w, s, " + code + ", " + release + ", " + slot + ", " + n + ", p, x, i); }"
     perform line_done
@@ -1501,6 +1664,7 @@ end
 ritual copy_bytes
     perform expr_fn into count
     perform expect_word with "from"
+    perform fade_bytes_next
     perform expr_fn into giver
     perform expect_word with "at"
     perform expr_fn into from_at
@@ -1509,6 +1673,9 @@ ritual copy_bytes
     perform read_slot with name into slot
     perform path_code into path
     let n = note "path n"
+    if n == 0
+        perform fade_bytes with name
+    end
     perform expect_word with "at"
     perform expr_fn into to_at
     perform add_ins with "OP_COPY", ", .a=" + giver + ", .b=" + count + ", .var=" + slot + ", .var2=-1, .unit=-1", "{ Value c = " + count + "(w, s); Value a = " + giver + "(w, s); Value i = " + from_at + "(w, s);" + path + " Value j = " + to_at + "(w, s); return t_copy(w, s, " + slot + ", " + n + ", p, c, a, i, j); }"
@@ -1521,6 +1688,9 @@ ritual fill_bytes
     perform read_slot with name into slot
     perform path_code into path
     let n = note "path n"
+    if n == 0
+        perform fade_bytes with name
+    end
     perform expect_word with "at"
     perform expr_fn into at
     perform expect_word with "with"
@@ -1558,6 +1728,7 @@ ritual statement_of head, j
         if place of name in note ("dur " + note "u") == 0
             note ("dur " + note "u") = note ("dur " + note "u") + " " + name
         end
+        perform fade_bytes_made with name
         perform expr_fn into e
         perform add_ins with "OP_LET", ", .a=" + e + ", .var=" + slot + ", .var2=-1, .unit=-1", "return t_let(w, s, " + slot + ", " + e + "(w, s));"
         perform line_done
@@ -1570,6 +1741,7 @@ ritual statement_of head, j
             perform fail with "expected '='"
         end
         perform slot_of with name into slot
+        perform fade_bytes_made with name
         perform expr_fn into e
         perform add_ins with "OP_LET", ", .a=" + e + ", .var=" + slot + ", .var2=-1, .unit=-1", "return t_let(w, s, " + slot + ", " + e + "(w, s));"
         perform line_done
@@ -2230,6 +2402,7 @@ ritual finish_unit
     end
     perform out_body with "static const char *const N" + note "u" + "[] = {" + names + "0};"
     perform durable_slots
+    perform fade_keep
     perform out_body with "static const int P" + note "u" + "[] = {" + note "params" + "-1};"
     perform out_body with "static const Ins I" + note "u" + "[] = {"
     i = 1
@@ -2419,6 +2592,7 @@ ritual declaration
         give back 0
     end
     recall j decl name u
+    note "fc" = 0
     if placed
         perform soul_placement with decl, name
         styled = 0
@@ -3000,6 +3174,10 @@ soul compiler
     note "c functions" = ""
     note "c code" = []
     note "entry soul" = ""
+    note "fade warnings" = []
+    note "fw" = []
+    note "fb" = ""
+    note "fc" = -1
 
     note "src" = 0
     hear world into line
@@ -3076,6 +3254,15 @@ soul compiler
         perform out_body with "const Program *amae_program(void) { return &PROGRAM; }"
     else
         perform out_body with "int main(int argc, char **argv) { return amae_main(&PROGRAM, argc, argv); }"
+    end
+    let warnings = note "fade warnings"
+    if world "AMAE_FADE_WARNINGS" != "0"
+        note "n" = 1
+        while note "n" <= length of warnings
+            cry warnings[note "n"]
+            note "n" = note "n" + 1
+            recall warnings
+        end
     end
     perform say_all
 end
