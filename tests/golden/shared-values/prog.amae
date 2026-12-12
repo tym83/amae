@@ -1,0 +1,66 @@
+written by "tests"
+
+# Kept values are shared inside the runtime and copied only when changed
+# (docs/design/no-copy.md). Whatever shares a value must never see another
+# holder's change, the way it never did when every keep copied.
+
+ritual change_it m
+    durable mine = m
+    mine["inner"][1] = "changed in the ritual"
+    put "pushed in the ritual" into mine["inner"]
+    give back mine
+end
+
+soul keeper
+    durable x = {"a": 1, "inner": [1, 2, [3, 4]], "word": "hello"}
+    durable y = x
+    x["a"] = 2
+    x["inner"][3][1] = 30
+    say json of x
+    say json of y
+
+    durable list = [1, [2]]
+    durable earlier_list = list
+    put earlier_list into list
+    list[2][1] = 20
+    say json of list
+
+    durable z = [1, 2]
+    z[1] = z
+    z[1][2] = 99
+    say json of z
+
+    note "record" = {"k": "v", "nested": {"deep": [1, 2]}}
+    durable copied = note "record"
+    copied["nested"]["deep"][1] = 100
+    remove "k" from copied
+    say json of copied
+    say json of note "record"
+
+    durable earlier = note "record"
+    note "record" = "something else"
+    say json of earlier
+    say json of note "record"
+
+    durable handed = {"inner": ["a", "b"]}
+    durable returned = {}
+    perform change_it with handed into returned
+    say json of handed
+    say json of returned
+
+    durable buffers = [bytes 4]
+    durable twin = buffers
+    put u32 305419896 at 0 in buffers[1]
+    say buffers[1]
+    say twin[1]
+
+    durable m = {"one": {"two": {"three": 3}}}
+    durable n = m["one"]
+    m["one"]["two"]["three"] = 33
+    n["two"]["four"] = 4
+    say json of m
+    say json of n
+    remove "two" from n
+    say json of n
+    say json of m
+end

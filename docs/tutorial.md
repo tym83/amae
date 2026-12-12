@@ -600,7 +600,10 @@ and `meaning of` reads JSON into lists, maps, numbers and words.
 
 What a soul keeps is its own: storing a list into another variable, telling
 it to another soul or writing it in a note copies it, so nobody can change a
-list behind its owner's back. Lists and maps fade like everything else, losing
+list behind its owner's back. The copy is free until someone changes it: the
+runtime shares a list or map between everyone who keeps it and copies it only
+for the one who changes it, so reading a large note into a variable on every
+step costs the same as reading a small one. Lists and maps fade like everything else, losing
 their last items first.
 
 ## 14. Asking the world
