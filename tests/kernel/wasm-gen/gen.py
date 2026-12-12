@@ -5,7 +5,11 @@ bulk memory and mutable globals, nothing later. Its export "run" takes
 nothing and returns an i64 that folds every value the module computed, so
 two engines that agree on it agree on each instruction's result. A float is
 folded by its bits after a NaN is replaced by the canonical NaN, since the
-specification lets engines differ in the sign and payload of a NaN.
+specification lets engines differ in the sign and payload of a NaN. For the
+same reason a float is made canonical wherever its NaN bits could leak into
+a value that is not a NaN: before a reinterpret to an integer, before a
+store to memory (which an integer load can read back) and as the sign
+operand of copysign.
 
 Operations that could trap are guarded (divisors, conversions, addresses,
 segment ranges), so a module traps only where it was built to: one in six
@@ -183,7 +187,8 @@ class Generator:
         choice = rng.random()
         d = depth + 1
         if choice < 0.14:
-            return f'({rng.choice(BINARY[t])} {self.expr(f, t, d)} {self.expr(f, t, d)})'
+            op = rng.choice(BINARY[t])
+            return f'({op} {self.expr(f, t, d)} {self.guard(f, op, 1, t, self.expr(f, t, d))})'
         if choice < 0.22:
             return f'({rng.choice(UNARY[t])} {self.expr(f, t, d)})' if t in UNARY else self.leaf(f, t)
         if choice < 0.30 and t in DIVISION:
@@ -195,7 +200,7 @@ class Generator:
             return f'({rng.choice(COMPARE[ct])} {self.expr(f, ct, d)} {self.expr(f, ct, d)})'
         if choice < 0.46:
             op, src = rng.choice(CONVERT[t])
-            return f'({op} {self.expr(f, src, d)})'
+            return f'({op} {self.guard(f, op, 0, src, self.expr(f, src, d))})'
         if choice < 0.52 and t in TRUNCATE:
             return self.truncate(f, rng.choice(TRUNCATE[t]), d)
         if choice < 0.60:
@@ -273,7 +278,7 @@ class Generator:
             return f'(global.set {g} {self.expr(f, self.globals[g])})'
         if r < 0.38:
             op, width = rng.choice(STORES[t])
-            return f'({op} offset={rng.choice([0, 2, 8])} {self.address(f, d)} {self.expr(f, t)})'
+            return f'({op} offset={rng.choice([0, 2, 8])} {self.address(f, d)} {self.guard(f, op, 1, t, self.expr(f, t))})'
         if r < 0.44:
             return f'(drop {self.expr(f, t)})'
         if r < 0.48:
@@ -308,14 +313,24 @@ class Generator:
             return f'(block {label} {self.statement(f, d)} (br_if {label} {self.expr(f, I32)}) {self.statement(f, d)})'
         return f'(drop {self.expr(f, t)})'
 
+    def canon(self, f, t, value):
+        """value of float type t, with a NaN replaced by the canonical NaN."""
+        x = f.local(t)
+        return f'(select ({t}.const nan) (local.tee {x} {value}) ({t}.ne (local.get {x}) (local.get {x})))'
+
+    def guard(self, f, op, k, t, value):
+        """Operand k of op: made canonical where NaN bits would leak."""
+        leaks = (op in ('i32.reinterpret_f32', 'i64.reinterpret_f64', 'f32.store', 'f64.store')
+                 or (op.endswith('.copysign') and k == 1))
+        return self.canon(f, t, value) if leaks and t in (F32, F64) else value
+
     def fold(self, f, t, value):
         """An i64 for a value of type t: the bits, with NaNs made canonical."""
         if t == I32:
             return f'(i64.extend_i32_u {value})'
         if t == I64:
             return value
-        x = f.local(t)
-        canon = f'(select ({t}.const nan) (local.tee {x} {value}) ({t}.ne (local.get {x}) (local.get {x})))'
+        canon = self.canon(f, t, value)
         if t == F32:
             return f'(i64.extend_i32_u (i32.reinterpret_f32 {canon}))'
         return f'(i64.reinterpret_f64 {canon})'
@@ -350,14 +365,15 @@ class Generator:
             if operands == ['load']:
                 value = f'({op} {self.address(f, 1)})'
             elif operands[:1] == ['store']:
-                out.append(f'({op} {self.address(f, 1)} {self.expr(f, operands[1], 2)})')
+                out.append(f'({op} {self.address(f, 1)} '
+                           f'{self.guard(f, op, 1, operands[1], self.expr(f, operands[1], 2))})')
                 continue
             elif operands == ['divide']:
                 value = self.division(f, t, op, 2)
             elif operands == ['truncate']:
                 value = self.truncate(f, op, 2)
             else:
-                value = f'({op} {" ".join(self.expr(f, o, 2) for o in operands)})'
+                value = f'({op} {" ".join(self.guard(f, op, k, o, self.expr(f, o, 2)) for k, o in enumerate(operands))})'
             out.append(f'(local.set {acc} (i64.add (i64.mul (local.get {acc}) (i64.const 1000003)) '
                        f'{self.fold(f, t, value)}))')
         return out
