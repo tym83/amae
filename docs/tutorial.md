@@ -646,6 +646,13 @@ is slow, not silent, and the program goes on living.
 seconds, `wait 5 seconds` lets the other souls live while this one sleeps, and
 `fate 6` throws a die with six sides, from 0 to 5.
 
+`arguments` is the list of words the program was started with:
+`./greeter Ana Ben` gives `["Ana", "Ben"]`, while the runtime keeps its own
+flags, such as `--feelings`, to itself. With `AMAE_CLOCK=monotonic` in the
+environment, `now` and `wait` follow a clock that nobody can set back, so a
+program that measures how long something took stays right when the wall clock
+is changed ([Arguments and the clock](reference.md#arguments-and-the-clock)).
+
 ## 15. Enduring
 
 ```amae

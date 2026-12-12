@@ -720,6 +720,12 @@ ritual e_primary
         perform tmp with "t_runs(w)" into t
         give back t
     end
+    if v == "arguments"
+        if place of "arguments" in note ("as " + note "u") == 0
+            perform tmp with "t_arguments(w)" into t
+            give back t
+        end
+    end
     let feelings = "distance resentment hoping jealous ashamed longing letters consent crossings chemistry love phase"
     let joins = "from toward for of before for from from with with for with"
     let kinds = "F_DISTANCE F_RESENTMENT F_HOPING F_JEALOUS F_ASHAMED F_LONGING F_LETTERS F_CONSENT F_CROSSINGS F_CHEMISTRY F_LOVE F_PHASE"

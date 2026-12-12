@@ -121,6 +121,8 @@ struct World {
     int mania;          /* someone here loves like mania */
     int deterministic;  /* no chemistry */
     int show_feelings;  /* --feelings: tell every relationship at the end */
+    char **args;        /* the program's own arguments, without the runtime's flags */
+    int nargs;
     uint32_t budget;    /* rounds per event, 0 for no limit */
     int ended, code;    /* the world is over, and the code it ended with */
     uint64_t *armed;    /* timers the platform owes, by deadline */
