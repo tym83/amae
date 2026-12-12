@@ -115,6 +115,29 @@ Nothing is forbidden; it is only slower and capped. `--feelings` shows it:
 the line of the pair gets `guarded by <S>` for each such scar, and each
 unhealing scar has a line `<soul> carries <S>: pain B0, unhealing`.
 
+### 6.1 Guardedness passes through new experience, not through time
+
+1. Trust toward one soul can grow back. A stretch here is the same stretch
+   as built love uses (150 steps close, in touch at least every 50, no
+   resentment). For each 2 stretches in a row in which T was warm to this
+   soul (at least one `warm to` from T) and did not wound it, the cap on
+   `trust T` rises by 1, up to 10. It applies only to T: the cap toward
+   other souls like S stays where it was. A stretch without warmth from T
+   breaks the run; the raised cap stays.
+2. Guardedness is lifted whole. When the love built with a soul like S
+   reaches 5 and T has never wounded this soul in the whole relationship,
+   that unhealing scar stops making the soul guarded (toward every soul
+   like S). The scar stays detailed and unhealing (`scar`, `pain`
+   unchanged); in `--feelings` `guarded by S` goes away and the line
+   `<soul> carries <S>: pain B0, unhealing` gets `, eased by T`.
+3. The other side. If T wounds this soul, its raised cap goes back to the
+   original and the run starts again; if the scar was eased through T and T
+   wounds, the guardedness from S comes back and `, eased by T` disappears.
+
+Tests: the cap toward T rises; another soul like S keeps the old cap;
+easing through great love; the rollback on a wound (both the cap and the
+easing).
+
 ## 7. What a program sees
 
 - `scars of S`: while the relationship lives, the small scars; after it
