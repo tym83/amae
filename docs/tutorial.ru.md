@@ -389,6 +389,8 @@ what she wrote down does not fade: Odysseus
 значение в заметку: заметки не выцветают никогда. Программы, которым приходится много
 ждать, хранят самое важное в заметках.
 
+<!-- TODO ru: 8. Memory fades, the compiler warning -->
+
 ## 9. Много душ
 
 ```amae
