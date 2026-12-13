@@ -15,7 +15,45 @@
 # Bytes of a snapshot slot's header and of the debt, and the pages one slot
 # of 2 MiB carries after them.
 ritual wasm_layout
-    give back {"header": 72, "debt": 131816, "slot": 2097152, "pages": 29, "letter": 4108, "queue": 16}
+    give back {"header": 72, "debt": 131816, "slot": 2097152, "pages": 29, "letter": 4108, "queue": 16, "host_debt": 197296, "host_pages": 28}
+end
+
+# Opt in before the first import. The legacy prefix remains unchanged;
+# the extension holds a flag, reserved word, and 16 records of arg2, length,
+# and 4084 copied payload bytes. Pending requests never borrow module memory.
+ritual wasm_debt host_requests
+    durable d = bytes 131816
+    if host_requests
+        d = bytes 197296
+        put u32 1 at 131816 in d
+    end
+    give back d
+end
+
+ritual wasm_host_requests debt
+    if length of debt != 197296
+        give back 0
+    end
+    give back u32 131816 of debt == 1
+end
+
+# Inspect a pending request by zero-based queue index. The returned payload
+# is a copy. Only wasm_settle after delivering an answer consumes a request.
+ritual wasm_request debt, index
+    durable d = debt
+    durable i = index
+    durable enabled = 0
+    perform wasm_host_requests with d into enabled
+    if not enabled
+        give back {"error": "host requests not enabled"}
+    end
+    if i < 0 or i >= u32 140 of d
+        give back {"error": "request index out of range"}
+    end
+    durable x = 131824 + i * 4092
+    durable payload = bytes u32 (x + 4) of d
+    copy length of payload from d at (x + 8) to payload at 0
+    give back {"error": "", "id": u32 (168 + i * 12) of d, "op": u32 (172 + i * 12) of d, "arg1": u32 (176 + i * 12) of d, "arg2": u32 x of d, "bytes": payload}
 end
 
 # FNV-1a-64 of n bytes of b from `origin`, continuing from `seed` (the
@@ -216,7 +254,8 @@ end
 # mask of peers the host hears now, `moment` the event clock. Gives back
 # [kind, event, earliest deadline]: kind 0 when nothing is due, and then the
 # earliest armed deadline (-1 without one) says how long the host may wait.
-# Without a lineage store every request is answered -38 (AMAE_ENOSYS).
+# Legacy debt answers requests -38 (AMAE_ENOSYS). Host-mode debt leaves
+# requests pending while unrelated events proceed.
 ritual wasm_next_event debt, hears, moment
     durable d = debt
     durable e = bytes 8
@@ -225,7 +264,9 @@ ritual wasm_next_event debt, hears, moment
     durable earliest = -1
     durable changed = 0
     durable peer = 0
-    if u32 140 of d > 0
+    durable host_requests = 0
+    perform wasm_host_requests with d into host_requests
+    if u32 140 of d > 0 and not host_requests
         e = bytes 28
         put u32 5 at 0 in e
         put u64 moment at 8 in e
@@ -300,6 +341,10 @@ ritual wasm_settle debt, e, result
         while k < n
             if u32 (168 + k * 12) of d == u32 16 of e
                 copy (n - k - 1) * 12 from d at (180 + k * 12) to d at (168 + k * 12)
+                if length of d == 197296
+                    copy (n - k - 1) * 4092 from d at (131824 + (k + 1) * 4092) to d at (131824 + k * 4092)
+                    fill d at (131824 + (n - 1) * 4092) with 0 for 4092
+                end
                 put u32 (n - 1) at 140 in d
                 k = n
             end
@@ -401,6 +446,17 @@ ritual wasm_host_import debt, mem, op, args, refusing
         put u32 a[1] at (168 + n * 12) in d
         put u32 op at (172 + n * 12) in d
         put u32 a[2] at (176 + n * 12) in d
+        if length of d == 197296
+            durable extra = 131824 + n * 4092
+            fill d at extra with 0 for 4092
+            if op == 3 or op == 5
+                put u32 a[3] at extra in d
+            end
+            if op == 3
+                put u32 a[3] at (extra + 4) in d
+                copy a[3] from mem at a[2] to d at (extra + 8)
+            end
+        end
         put u32 (n + 1) at 140 in d
         give back [0, d]
     end
@@ -415,11 +471,21 @@ end
 # phase, launch mode, module id].
 ritual wasm_snapshot debt, mem, header
     durable h = header
-    durable out = bytes (72 + 131816 + length of mem)
+    durable db = length of debt
+    durable magic = 3553411910655364417
+    if db == 197296
+        if h[6] > 28 or length of mem > 1835008
+            give back bytes 0
+        end
+        magic = 3625469504693292353
+    else
+        db = 131816
+    end
+    durable out = bytes (72 + db + length of mem)
     durable sum = 0
-    copy 131816 from debt at 0 to out at 72
-    copy length of mem from mem at 0 to out at 131888
-    put u64 3553411910655364417 at 0 in out
+    copy db from debt at 0 to out at 72
+    copy length of mem from mem at 0 to out at (72 + db)
+    put u64 magic at 0 in out
     put u64 h[1] at 8 in out
     put u64 h[2] at 16 in out
     put u32 h[3] at 24 in out
@@ -427,7 +493,7 @@ ritual wasm_snapshot debt, mem, header
     put u32 h[5] at 32 in out
     put u32 h[6] at 36 in out
     put u32 (length of mem) at 40 in out
-    put u32 131816 at 44 in out
+    put u32 db at 44 in out
     put u32 h[7] at 48 in out
     put u32 h[8] at 52 in out
     perform wasm_fnv with out, 72, length of out - 72, 0 - 3750763034362895579 into sum
@@ -446,15 +512,25 @@ ritual wasm_snapshot_open slot, size, id
     durable sum = 0
     durable mb = 0
     durable debt = bytes 131816
+    durable db = 131816
+    durable pages = 29
     durable mem = bytes 8
-    if n < 131888
+    if n < 131888 or n > length of s
         give back {"error": "snapshot too short"}
     end
     mb = u32 40 of s
-    if u64 0 of s != 3553411910655364417 or u32 44 of s != 131816 or mb == 0 or mb % 65536 != 0
+    if u64 0 of s == 3625469504693292353
+        db = 197296
+        pages = 28
+    else
+        if u64 0 of s != 3553411910655364417
+            give back {"error": "invalid snapshot header"}
+        end
+    end
+    if u32 44 of s != db or mb == 0 or mb % 65536 != 0
         give back {"error": "invalid snapshot header"}
     end
-    if n != 131888 + mb or mb / 65536 > u32 36 of s or u32 36 of s > 29
+    if n != 72 + db + mb or mb / 65536 > u32 36 of s or u32 36 of s > pages
         give back {"error": "invalid snapshot header"}
     end
     if u32 48 of s != 1 and u32 48 of s != 2
@@ -467,12 +543,31 @@ ritual wasm_snapshot_open slot, size, id
     if u64 64 of s != id
         give back {"error": "the snapshot belongs to another module"}
     end
-    copy 131816 from s at 72 to debt at 0
+    debt = bytes db
+    copy db from s at 72 to debt at 0
     if u32 136 of debt > 16 or u32 140 of debt > 16 or u32 144 of debt > 16 or u32 148 of debt > 16
         give back {"error": "snapshot queue counts out of range"}
     end
+    if db == 197296
+        if u32 131816 of debt != 1 or u32 131820 of debt != 0
+            give back {"error": "invalid host request flags"}
+        end
+        durable i = 0
+        while i < u32 140 of debt
+            durable x = 131824 + i * 4092
+            durable op = u32 (172 + i * 12) of debt
+            durable size = u32 (x + 4) of debt
+            if op < 2 or op > 5 or size > 4084
+                give back {"error": "invalid host request"}
+            end
+            if (op == 3 and size != u32 x of debt) or (op != 3 and size != 0)
+                give back {"error": "invalid host request payload"}
+            end
+            i = i + 1
+        end
+    end
     mem = bytes mb
-    copy mb from s at 131888 to mem at 0
+    copy mb from s at (72 + db) to mem at 0
     give back {"error": "", "debt": debt, "memory": mem, "limit": u32 36 of s, "steps": u32 32 of s, "run": u64 16 of s, "sequence": u64 8 of s, "source": u32 24 of s, "phase": u32 48 of s}
 end
 

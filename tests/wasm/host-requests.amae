@@ -1,0 +1,109 @@
+written by "tests"
+learn "wasm.amae"
+
+soul probe
+    durable bin = bytes MODULE_SIZE
+MODULE_BYTES
+    durable m = {}
+    perform wasm_load with bin, 0 into m
+    say "load=" + m["error"]
+    durable inst = []
+    perform wasm_instance with m, 1 into inst
+    perform wasm_invoke with m, inst, m["exports"]["x61736b"][2], [] into inst
+    perform wasm_run with m, inst, 10000 into inst
+    durable v = 0
+    perform wasm_status with inst into v
+    say "suspended=" + v
+    durable args = []
+    perform wasm_import_args with m, inst into args
+    durable d = bytes 0
+    perform wasm_debt with 1 into d
+    durable r = []
+    perform wasm_host_import with d, inst[1], 3, args, 0 into r
+    d = r[2]
+    say "accepted=" + r[1]
+    perform wasm_import_return with m, inst, r[1] into inst
+    perform wasm_run with m, inst, 10000 into inst
+    perform wasm_status with inst into v
+    say "resumed=" + v
+    # Mutating module memory must not mutate the queued write.
+    put byte 120 at 32 in inst[1]
+    durable req = {}
+    perform wasm_request with d, 0 into req
+    say "request=" + req["id"] + "," + req["op"] + "," + req["arg1"] + "," + req["arg2"] + "," + req["bytes"]
+    durable ev = []
+    perform wasm_next_event with d, 0, 10 into ev
+    say "pending=" + ev[1] + "," + u32 140 of d
+    perform wasm_next_event with d, 1, 10 into ev
+    say "other-event=" + ev[1]
+    perform wasm_host_import with d, inst[1], 3, args, 0 into r
+    say "duplicate=" + r[1]
+    perform wasm_host_import with d, inst[1], 5, [8, 2, 77], 0 into r
+    d = r[2]
+    perform wasm_request with d, 1 into req
+    say "slot=" + req["id"] + "," + req["arg1"] + "," + req["arg2"]
+    durable snap = bytes 0
+    perform wasm_snapshot with d, inst[1], [1, 0, 2, 2, 1, 1, 2, 0, 99] into snap
+    say "snapshot2=" + u64 0 of snap + "," + u32 44 of snap
+    durable restored = {}
+    perform wasm_snapshot_open with snap, length of snap, 99 into restored
+    say "restore=" + restored["error"]
+    d = restored["debt"]
+    perform wasm_request with d, 0 into req
+    say "restored-bytes=" + req["bytes"]
+    perform wasm_next_event with d, 0, 11 into ev
+    say "restored-pending=" + ev[1] + "," + u32 140 of d
+    # Deliver the host's answer, not the synthetic ENOSYS event.
+    durable answer = bytes 28
+    put u32 5 at 0 in answer
+    put u64 12 at 8 in answer
+    put u32 7 at 16 in answer
+    put u32 4 at 20 in answer
+    put u32 23 at 24 in answer
+    copy 28 from answer at 0 to inst[1] at 128
+    perform wasm_invoke with m, inst, m["exports"]["x616e73776572"][2], [128] into inst
+    perform wasm_run with m, inst, 10000 into inst
+    perform wasm_result with inst into v
+    say "module-answer=" + v
+    perform wasm_settle with d, answer, 0 into d
+    perform wasm_request with d, 0 into req
+    say "remaining=" + u32 140 of d + "," + req["id"] + "," + req["arg2"]
+    # The default debt, its ENOSYS answer and its snapshot stay at v1.
+    durable legacy = bytes 0
+    perform wasm_debt with 0 into legacy
+    perform wasm_host_import with legacy, inst[1], 3, args, 0 into r
+    legacy = r[2]
+    perform wasm_next_event with legacy, 0, 13 into ev
+    say "default=" + ev[1] + "," + s32 24 of ev[2]
+    perform wasm_snapshot with legacy, inst[1], [1, 0, 2, 2, 1, 1, 2, 0, 99] into snap
+    say "snapshot1=" + u64 0 of snap + "," + u32 44 of snap
+    perform wasm_snapshot_open with snap, length of snap, 99 into restored
+    say "restore1=" + restored["error"]
+    # Payload and queue limits still refuse without consuming queue capacity.
+    perform wasm_host_import with d, inst[1], 3, [9, 0, 4085], 0 into r
+    say "large=" + r[1]
+    perform wasm_host_import with d, inst[1], 3, [9, 65535, 2], 0 into r
+    say "bounds=" + r[1]
+    durable i = 10
+    while i < 25
+        perform wasm_host_import with d, inst[1], 4, [i, 2], 0 into r
+        d = r[2]
+        i = i + 1
+    end
+    perform wasm_host_import with d, inst[1], 4, [25, 2], 0 into r
+    say "full=" + r[1] + "," + u32 140 of d
+    perform wasm_debt with 1 into d
+    perform wasm_host_import with d, inst[1], 3, [77, 0, 4084], 0 into r
+    d = r[2]
+    perform wasm_request with d, 0 into req
+    say "max-payload=" + r[1] + "," + length of req["bytes"]
+    perform wasm_snapshot with d, inst[1], [1, 0, 2, 2, 1, 29, 2, 0, 99] into snap
+    say "too-many-pages=" + length of snap
+    perform wasm_snapshot with d, inst[1], [1, 0, 2, 2, 1, 1, 2, 0, 99] into snap
+    put u32 2 at 131888 in snap
+    perform wasm_fnv with snap, 72, length of snap - 72, 0 - 3750763034362895579 into v
+    put u64 v at 56 in snap
+    perform wasm_snapshot_open with snap, length of snap, 99 into restored
+    say "bad-flags=" + restored["error"]
+
+end

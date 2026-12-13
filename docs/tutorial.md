@@ -1705,3 +1705,9 @@ For a kernel liveness duty, write `soul heart is heart` and send a local
 letter to the courier each heartbeat interval. A differently named soul can
 use the same `is heart` declaration. Existing `soul heartbeat` programs keep
 working; the runtime stamps sends, not merely execution of the soul.
+
+A wasm host that handles machine requests starts with
+`perform wasm_debt with 1 into debt`. Inspect pending requests with
+`wasm_request`, deliver the host's answer to the module, then use
+`wasm_settle` to consume that request. The default debt still answers ENOSYS;
+see the reference for copied payloads and the opt-in v2 snapshot format.
