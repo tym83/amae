@@ -23,3 +23,15 @@
   the full kernel receives real peer and lineage events. [chosen] Report
   both separately, including each event's fuel, rather than treating the
   two event traces as identical.
+- The first full-kernel trace exposed a protocol-adapter incompatibility:
+  forwarding presence events to the current core starts its binary elsewhere
+  handshake, while the old protocol platform interprets every received letter
+  as JSON. The trace reported protocol FAULT lines. [chosen] Discard that trace
+  as a baseline; consume presence/space in the legacy JSON adapter and send
+  CONTINUE to the core. Rebuild one fixed module and rerun every kernel variant
+  against it. The benchmark now rejects traces containing protocol faults.
+- Copying cached CMake build directories produced an absolute-path mismatch;
+  a full pod sync during a test also temporarily removed its wrapper. [chosen]
+  Keep only dependency source caches, regenerate builds locally in this pod
+  worktree, rerun the interrupted suite, and transfer subsequent changes by
+  individual file instead of deleting the running test tree with sync.

@@ -815,7 +815,11 @@ static int hand_over_world(World *w, int *delivered) {
         while (!w->src[i].closed && !(w->src[i].n && memchr(w->src[i].buf, '\n', w->src[i].n))) {
             struct pollfd p = {w->src[i].fd, POLLIN, 0};
             if (poll(&p, 1, 0) <= 0) break;
-            char buf[65536];
+            /* The hosted platform owns one event pump. Keeping its input
+             * buffer here avoids probing a 64-KiB stack frame every round,
+             * including rounds with no readable source. world_said copies
+             * the bytes before the next read. */
+            static char buf[65536];
             ssize_t got = read(w->src[i].fd, buf, sizeof buf);
             if (got < 0 && errno == EINTR) continue;
             AmaeEvent e = {0};

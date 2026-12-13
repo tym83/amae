@@ -73,3 +73,33 @@ snapshot (new souls must still wait until the next round).
 
 Kernel baseline, #72, implementation variants and full regression results
 are pending. No kernel speedup or 10x result is claimed by this checkpoint.
+
+## Runtime changes (initial hosted measurements)
+
+The small-world round snapshot removes one allocate/copy/free cycle per Amae
+statement without changing scheduling, patience, fading or the snapshot's
+lifetime. The hosted input buffer has platform lifetime, avoiding its stack
+probes while retaining the same reads and world-event delivery order.
+
+| Variant | Load s | Start s | Later fuel/s |
+|---|---:|---:|---:|
+| Base | 3.272 | 24.808 | 757127 |
+| #72, interpreter runtime only | see heap-hosted.json | see heap-hosted.json | 805399 |
+| Stack round snapshot | 2.340 | 20.930 | 715408 |
+| Snapshot + hosted input buffer | see pump-hosted.json | see pump-hosted.json | 1119967 |
+
+These runs use the first module hash above and overlap other work on the pod.
+The small later-step differences are not sufficient evidence of a win/loss.
+The stack-probe removal has independent profile/disassembly evidence. Five
+assignment fusions reduced `wasm_run` statement calls from 116061787 to
+114600300 on the same original fuel trace (1.26%); they do not remove the
+interpreter's fundamental per-statement scheduling and boxed-value costs.
+
+The first kernel trace loaded in 279 s, but later showed protocol JSON faults
+from a newly activated elsewhere handshake in the legacy OS adapter. It is
+**not** a valid comparison baseline. The preparation script now consumes those
+presence/space events in the legacy adapter, and kernel benchmarks reject
+protocol faults. Corrected-module measurements are pending.
+
+Validation so far: bootstrap passed (83 s), ddc passed (53 s), hosted golden
+recordings 148 passed, 0 failed (100 s). The full matrix remains in progress.
