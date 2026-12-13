@@ -2,7 +2,7 @@
 """Standalone protocol benchmark; run only in the build pod.
 
 Hosted: wasm_speed.py hosted MODULE --steps 5 [--profile]
-Kernel: wasm_speed.py kernel --os OS_COPY --steps 5
+Kernel: wasm_speed.py kernel [MODULE] --os OS_COPY --steps 5
 
 Kernel uses the OS's actual m1b machine and STEP counters. Hosted sends a
 start followed by deterministic timer events; machine requests receive the
@@ -141,6 +141,8 @@ def hosted(args):
 def kernel(args):
     sys.path[:0] = [str(args.os / 'tests'), str(args.os / 'tools')]
     import m1b  # noqa: E402 -- import the explicitly selected OS copy
+    if args.module:
+        m1b.PROTOCOL = str(args.module.resolve())
     if args.image:
         import m0  # noqa: E402 -- m1b and m0 share the selected OS
         m0.THIRD_IMAGE = 'k5-' + args.label
@@ -181,7 +183,7 @@ def kernel(args):
         if not load or len(steps) < args.steps:
             raise RuntimeError(f'kernel timeout: {len(steps)} of {args.steps} steps')
         return {'mode': 'kernel-tcg', 'load_seconds': int(load[2]),
-                'module_sha256': hashlib.sha256((args.os / 'build/protocol.wasm').read_bytes()).hexdigest(),
+                'module_sha256': hashlib.sha256(Path(m1b.PROTOCOL).read_bytes()).hexdigest(),
                 'steps': [{'event': int(x[2]), 'fuel': int(x[3]), 'seconds': int(x[4]) / 1000}
                           for x in steps[:args.steps]]}
     finally:

@@ -46,3 +46,24 @@
 - The larger generated kernel crosses the OS build script's default compiler
   patience (10 million steps). [chosen] In the isolated preparation script,
   pass `--patience=0` when compiling the kernel; this changes no guest policy.
+- The first letters matrix passed 47/48, with wasm3/flood reporting
+  `ana is absent`; the run overlapped other pod work. [chosen] Preserve the
+  failure, rerun flood/wasm3 three times (all passed), then repeat the entire
+  target (48/48 passed). Do not suppress the scenario or change its timeout;
+  workload timing is a likely explanation, not a proven root cause.
+- The initial fusion TCG run overlapped the eight-job poison target and
+  showed a large late-step slowdown. [chosen] Retain its raw data and repeat
+  fusion/final measurements after that target; do not claim a small speedup
+  from one shared-pod wall-clock sample.
+- Full Python discovery hit the known Parting flake in two tests, both at
+  `life.wait(timeout=10)`. [chosen] Keep the trace, run the whole Parting
+  class again (7/7 passed), then repeat full discovery with the built cache.
+  Do not modify unrelated test timing or suppress these tests.
+- The full Python retry again hit one timeout in the same known Parting
+  class (372 tests, four skips, no other failures). [chosen] Report the lack
+  of a clean full-suite run explicitly; keep the successful isolated 7/7
+  class result, and do not change unrelated test order or timing to hide it.
+- Fixed-module measurements isolate interpreter speed but do not measure
+  runtime changes inside compiled protocol.wasm. [chosen] Also rebuild the
+  guest with #72 and with the final runtime and report those end-to-end
+  comparisons separately; preserve every original module and its hash.

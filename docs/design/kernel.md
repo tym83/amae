@@ -490,7 +490,7 @@ globals, written in Amae with bytes and machine words:
   Single-byte LEB128 values are read in place; other decoder calls copy at
   most five or ten bytes, rather than the entire owned module buffer;
 - the value stack, call frames and linear memory are bytes buffers with fixed
-  limits (1,024 frames, 64 KiB of operands, memory limit from the start
+  limits (1,024 frames, 256 KiB of operands, memory limit from the start
   event); exhaustion is a trap;
 - f64 `add`, `sub`, `mul`, `div` and `sqrt` use Amae decimals, which are IEEE
   doubles, so the relations kernel does not compute them with the same
