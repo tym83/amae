@@ -1694,3 +1694,16 @@ test-wasm-interp` runs the operating system's module set, the specification
 suites, every golden program and the snapshot moves; `make wasm-differential`
 compares lib/wasm.amae with wasm3 and WAMR on generated modules
 (`WASM_GEN_SEED=N` repeats a batch).
+
+### Kernel liveness duty
+
+`soul pulse is heart` declares the soul that stamps liveness when it sends
+an in-world letter. `soul pulse is heart on cpu 0` also states placement.
+The duty belongs to the soul, including sends in rituals it performs.
+For compatibility, souls named `heart` or `heartbeat` have this duty even
+without the declaration. `heart` is allowed as a soul name and as a named
+soul target; it remains reserved for other declarations and expressions.
+The kernel's processor-0 timer advances the beat only while the duty has
+sent recently. Merely running a soul or draining an interrupt does not stamp
+liveness. Send to the local courier while serving the external rings, as in
+`kernel/relations.amae`. A different name without `is heart` does not stamp.

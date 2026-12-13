@@ -1698,3 +1698,8 @@ Kernel programs can declare `kl_ho_stop_cpus` and `kl_ho_start_partition`
 as C functions taking `bytes` and giving `whole`. Build the handoff request
 from the partition table and run relief on processor 1; see the reference's
 C functions section for the buffer layout and return values.
+
+For a kernel liveness duty, write `soul heart is heart` and send a local
+letter to the courier each heartbeat interval. A differently named soul can
+use the same `is heart` declaration. Existing `soul heartbeat` programs keep
+working; the runtime stamps sends, not merely execution of the soul.

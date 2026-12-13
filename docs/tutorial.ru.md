@@ -1727,3 +1727,5 @@ LETTERS from=time to=relations data=1000 bad=0
   запустить их в кластере.
 
 <!-- TODO ru: kernel handoff C functions -->
+
+<!-- TODO ru: kernel liveness duty -->

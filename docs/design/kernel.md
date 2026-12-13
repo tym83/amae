@@ -395,7 +395,10 @@ steps and wakes the souls waiting in `when interrupt "NAME"`. Names: `"timer"`
 `"space"` (space notice), `"com3"`. A mailbox overflow is counted and reported
 as an event with the lost count; the counters themselves never lose ticks.
 
-**Liveness.** Only processor 0's timer interrupt advances the beat word, every
+**Liveness.** `soul heart is heart` names the duty explicitly; any soul name
+may use `is heart` (optionally followed by `on cpu N`). The names `heart`
+and legacy `heartbeat` also imply the duty. It survives ritual calls.
+Only processor 0's timer interrupt advances the beat word, every
 tenth tick, as in the time kernel, and only if the `heart` soul has sent a
 heartbeat letter within the last ten ticks: when `heart`'s send step runs and
 the letter either leaves or is retained because the ring is full, the

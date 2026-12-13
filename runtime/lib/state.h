@@ -41,6 +41,7 @@ typedef struct {
 typedef struct { int who; int64_t left; } Fear;
 
 struct Soul {
+    int liveness;              /* fixed at creation, including while performing rituals */
     int id;
     char *name;
     int64_t nlen;

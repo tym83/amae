@@ -1773,3 +1773,5 @@ $ bin/tc machine.amae --link fp.o
 набор.
 
 <!-- TODO ru: kernel handoff C functions -->
+
+<!-- TODO ru: kernel liveness duty -->
