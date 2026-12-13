@@ -1,0 +1,76 @@
+# Included by handoff.py after the normal relations kernel's declarations.
+use c function kl_ho_stop_cpus bytes gives whole
+use c function kl_ho_start_partition bytes gives whole
+
+soul relief is on cpu 1
+    perform load_layout
+    durable t = region "partition table"
+    durable last_beat = 0
+    durable quiet_ticks = 0
+    durable done = 0
+    while 1
+        wait 1 seconds
+        durable beat = u64 (note "SO_STATUS_BEAT") of region "status page 0"
+        if beat > 0 and beat == last_beat
+            quiet_ticks = quiet_ticks + 1
+        else
+            quiet_ticks = 0
+        end
+        last_beat = beat
+        if quiet_ticks >= 6 and not done
+            done = 1
+            durable q = bytes note "SIZEOF_SO_HANDOFF_REQ"
+            durable p = note "SO_PTABLE_PARTS"
+            put u32 0 at note "SO_HANDOFF_REQ_KERNEL" in q
+            durable field_value = u64 (p + note "SO_PARTITION_BASE") of t
+            put u64 field_value at note "SO_HANDOFF_REQ_PART_BASE" in q
+            durable field_value = u64 (p + note "SO_PARTITION_SIZE") of t
+            put u64 field_value at note "SO_HANDOFF_REQ_PART_SIZE" in q
+            put u64 (note "TRAMP_BASE") at note "SO_HANDOFF_REQ_TRAMP_PAGE" in q
+            put u64 (note "PARK_PAGE") at note "SO_HANDOFF_REQ_PARK_PAGE" in q
+            durable mine = p + 2 * note "SIZEOF_SO_PARTITION"
+            durable scratch_base = u64 (mine + note "SO_PARTITION_BASE") of t
+            scratch_base = scratch_base + note "PART_SCRATCH_OFFSET"
+            put u64 scratch_base at note "SO_HANDOFF_REQ_SCRATCH" in q
+            durable field_value = byte (note "SO_PTABLE_BSP_APIC") of t
+            put u32 field_value at note "SO_HANDOFF_REQ_BSP_APIC" in q
+            durable count = byte (p + note "SO_PARTITION_NCPUS") of t
+            put u32 count at note "SO_HANDOFF_REQ_NCPUS" in q
+            durable i = 0
+            while i < count
+                durable field_value = byte (p + note "SO_PARTITION_APIC_IDS" + i) of t
+                put u32 field_value at (note "SO_HANDOFF_REQ_APIC_IDS" + i * 4) in q
+                i = i + 1
+            end
+            durable field_value = u32 (p + note "SO_PARTITION_GENERATION") of t
+            put u32 field_value at note "SO_HANDOFF_REQ_GENERATION" in q
+            put u32 (note "BOOT_BY_SUCCESSOR") at note "SO_HANDOFF_REQ_REASON" in q
+            put u32 2 at note "SO_HANDOFF_REQ_STARTER" in q
+            put u64 (note "PTABLE_ADDR") at note "SO_HANDOFF_REQ_PTABLE" in q
+            i = 0
+            while i < byte (note "SO_PTABLE_NDEVICE") of t
+                durable d = note "SO_PTABLE_DEVICES" + i * note "SIZEOF_SO_DEVICE"
+                if u32 (d + note "SO_DEVICE_TYPE") of t == note "DEV_PMTIMER"
+                    durable field_value = u16 (d + note "SO_DEVICE_PORT") of t
+                    put u32 field_value at note "SO_HANDOFF_REQ_PMTIMER_PORT" in q
+                end
+                i = i + 1
+            end
+            i = 0
+            while i < byte (note "SO_PTABLE_NIMAGE") of t
+                durable im = note "SO_PTABLE_IMAGES" + i * note "SIZEOF_SO_IMAGE"
+                if byte (im + note "SO_IMAGE_KERNEL") of t == 0
+                    durable field_value = u64 (im + note "SO_IMAGE_BASE") of t
+                    put u64 field_value at note "SO_HANDOFF_REQ_IMAGE_ADDR" in q
+                    durable field_value = u64 (im + note "SO_IMAGE_SIZE") of t
+                    put u64 field_value at note "SO_HANDOFF_REQ_IMAGE_SIZE" in q
+                end
+                i = i + 1
+            end
+            say "HANDOFF request=" + json of q
+            say "HANDOFF short=" + (kl_ho_stop_cpus of bytes 0)
+            say "HANDOFF stop=" + (kl_ho_stop_cpus of q)
+            say "HANDOFF start=" + (kl_ho_start_partition of q)
+        end
+    end
+end

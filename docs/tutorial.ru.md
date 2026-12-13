@@ -1696,3 +1696,5 @@ LETTERS from=time to=relations data=1000 bad=0
 - `amaenetes.amae` и `kube/parting.amae`: планировщик и оператор,
   написанные на Amae, а в [README](../README.ru.md) рассказано, как
   запустить их в кластере.
+
+<!-- TODO ru: kernel handoff C functions -->

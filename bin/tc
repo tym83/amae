@@ -85,6 +85,11 @@ if [ "$platform" = bare ] || [ "$platform" = kernel ]; then
     # The bare link happens later; refuse a C function no object defines now,
     # as the hosted linker does (kernel.md 6.3).
     missing=$(nm -u "$work/linked.o" | awk '$NF ~ /^amae_c_/ {print $NF}')
+    # These adapters are supplied by the kernel layer at the final link.
+    if [ "$platform" = kernel ]; then
+        missing=$(printf '%s\n' "$missing" | awk '
+            $0 != "amae_c_kl_ho_stop_cpus" && $0 != "amae_c_kl_ho_start_partition"')
+    fi
     if [ -n "$missing" ]; then
         for symbol in $missing; do
             echo "amae: $symbol is declared with use c function, and no object given with --link defines it" >&2

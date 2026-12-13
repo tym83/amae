@@ -1678,3 +1678,5 @@ $ bin/tc machine.amae --link fp.o
 и переносы снимков. `make wasm-differential` сравнивает lib/wasm.amae с wasm3
 и WAMR на сгенерированных модулях, а `WASM_GEN_SEED=N` повторяет тот же
 набор.
+
+<!-- TODO ru: kernel handoff C functions -->
