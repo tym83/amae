@@ -1,0 +1,16 @@
+{"a": 2, "inner": [1, 2, [30, 4]], "word": "hello"}
+{"a": 1, "inner": [1, 2, [3, 4]], "word": "hello"}
+[1, [20], [1, [2]]]
+[[1, 99], 2]
+{"nested": {"deep": [100, 2]}}
+{"k": "v", "nested": {"deep": [1, 2]}}
+{"k": "v", "nested": {"deep": [1, 2]}}
+"something else"
+{"inner": ["a", "b"]}
+{"inner": ["changed in the ritual", "b", "pushed in the ritual"]}
+78563412
+00000000
+{"one": {"two": {"three": 33}}}
+{"two": {"three": 3, "four": 4}}
+{}
+{"one": {"two": {"three": 33}}}

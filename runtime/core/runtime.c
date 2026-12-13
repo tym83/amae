@@ -135,7 +135,7 @@ static void free_obj(Obj *o) {
 static void free_value(Value v) {
     if (v.tag == T_BYTES && v.i) return;    /* a region's memory is granted, never the world's */
     if (v.tag == T_STR || v.tag == T_BYTES) pf_free((void *)v.s);
-    else if (v.tag == T_LIST || v.tag == T_MAP) free_obj(v.o);
+    else if ((v.tag == T_LIST || v.tag == T_MAP) && !v.o->temporary && --v.o->refs == 0) free_obj(v.o);
 }
 
 /* Values made during a step live until the step is over; anything kept
@@ -163,6 +163,8 @@ void drop(Value v) {
 static Obj *new_obj(int kind, int temporary) {
     Obj *o = oom(amae_calloc(1, sizeof(Obj)));
     o->kind = kind;
+    o->temporary = temporary;
+    o->refs = !temporary;
     if (temporary) {
         if (ntemps == captemps) {
             captemps = captemps ? captemps * 2 : 64;
@@ -183,9 +185,38 @@ static void grow(Obj *o) {
     }
 }
 
-/* A copy that belongs to whoever keeps it: strings, lists and maps are
- * copied all the way down. A region is a view: whoever keeps it binds the
- * same memory (kernel.md 6.1). */
+/* A list or a map of the heap with the items of `from`: its own array, keys
+ * and index, and every item kept, so the lists and maps inside are shared. */
+static Obj *copy_obj(const Obj *from) {
+    Obj *o = new_obj(from->kind, 0);
+    o->cap = from->n;
+    o->n = from->n;
+    if (o->n) {
+        o->v = oom(pf_alloc(o->n * sizeof(Value)));
+        if (from->kind == T_MAP) {
+            o->keys = oom(pf_alloc(o->n * sizeof(char *)));
+            o->klen = oom(pf_alloc(o->n * sizeof(int64_t)));
+        }
+    }
+    for (size_t i = 0; i < o->n; i++) {
+        o->v[i] = keep(from->v[i]);
+        if (from->kind == T_MAP) {
+            o->keys[i] = oom(pf_alloc((size_t)from->klen[i] + 1));
+            amae_memcpy(o->keys[i], from->keys[i], (size_t)from->klen[i] + 1);
+            o->klen[i] = from->klen[i];
+            table_put(&o->index, o->keys[i], o->klen[i], (int)i);
+        }
+    }
+    return o;
+}
+
+/* What whoever keeps a value holds: as far as the program can tell, a copy
+ * all the way down. Strings and bytes are copied. A list or a map made
+ * during the step is copied once to the heap; one already on the heap is
+ * shared, one more reference to it, and nobody can change it while it is
+ * shared: a deed that changes it gives the changer its own copy first
+ * (unshare). A region is a view: whoever keeps it binds the same memory
+ * (kernel.md 6.1). */
 Value keep(Value v) {
     if (v.tag == T_BYTES && v.i) return v;
     if (v.tag == T_STR) {
@@ -202,28 +233,20 @@ Value keep(Value v) {
         return v;
     }
     if (v.tag == T_LIST || v.tag == T_MAP) {
-        Obj *o = new_obj(v.tag, 0), *from = v.o;
-        o->cap = from->n;
-        o->n = from->n;
-        if (o->n) {
-            o->v = oom(pf_alloc(o->n * sizeof(Value)));
-            if (v.tag == T_MAP) {
-                o->keys = oom(pf_alloc(o->n * sizeof(char *)));
-                o->klen = oom(pf_alloc(o->n * sizeof(int64_t)));
-            }
-        }
-        for (size_t i = 0; i < o->n; i++) {
-            o->v[i] = keep(from->v[i]);
-            if (v.tag == T_MAP) {
-                o->keys[i] = oom(pf_alloc((size_t)from->klen[i] + 1));
-                amae_memcpy(o->keys[i], from->keys[i], (size_t)from->klen[i] + 1);
-                o->klen[i] = from->klen[i];
-                table_put(&o->index, o->keys[i], o->klen[i], (int)i);
-            }
-        }
-        v.o = o;
+        if (v.o->temporary) v.o = copy_obj(v.o);
+        else v.o->refs++;
     }
     return v;
+}
+
+/* Before a deed changes the list or map in *box, which something keeps,
+ * the box gets one of its own if anything else keeps the same one; the
+ * others go on seeing it as it was. */
+static void unshare(Value *box) {
+    if ((box->tag != T_LIST && box->tag != T_MAP) || box->o->temporary || box->o->refs < 2) return;
+    Obj *mine = copy_obj(box->o);
+    box->o->refs--;
+    box->o = mine;
 }
 
 Value t_int(int64_t i) { Value v = {0}; v.tag = T_INT; v.i = i; return v; }
@@ -1020,10 +1043,14 @@ Value t_list_new(World *w) {
     return v;
 }
 
+static void push_kept(Obj *o, Value kept) {
+    grow(o);
+    o->v[o->n++] = kept;
+}
+
 void t_list_push(World *w, Value list, Value v) {
     if (POISONED(w)) return;
-    grow(list.o);
-    list.o->v[list.o->n++] = keep(v);
+    push_kept(list.o, keep(v));
 }
 
 Value t_map_new(World *w) {
@@ -1034,20 +1061,23 @@ Value t_map_new(World *w) {
     return v;
 }
 
-void t_map_put(World *w, Value map, Value key, Value v) {
-    if (POISONED(w)) return;
-    Obj *o = map.o;
+static void put_kept(Obj *o, Value key, Value kept) {
     Value k = show(key);
     int i = table_get(&o->index, k.s, k.n);
-    if (i >= 0) { drop(o->v[i]); o->v[i] = keep(v); return; }
+    if (i >= 0) { drop(o->v[i]); o->v[i] = kept; return; }
     grow(o);
     o->keys[o->n] = oom(pf_alloc((size_t)k.n + 1));
     amae_memcpy(o->keys[o->n], k.s, (size_t)k.n);
     o->keys[o->n][k.n] = 0;
     o->klen[o->n] = k.n;
-    o->v[o->n] = keep(v);
+    o->v[o->n] = kept;
     table_put(&o->index, o->keys[o->n], k.n, (int)o->n);
     o->n++;
+}
+
+void t_map_put(World *w, Value map, Value key, Value v) {
+    if (POISONED(w)) return;
+    put_kept(map.o, key, keep(v));
 }
 
 /* NULL, with the world poisoned, when there is no such item. */
@@ -1864,35 +1894,42 @@ int t_endured(World *w, Soul *s, int to) {
 /* -------------------------------------------------- lists and maps, deeds */
 
 /* NULL, with the world poisoned, when the path leads nowhere. */
+/* Every list and map on the way, and the one at the end, is the variable's
+ * own: one that something else keeps as well is copied first (unshare). */
 static Value *place_in(World *w, Soul *s, int slot, int n, const Value *path) {
     (void)t_var(w, s, slot);
     if (POISONED(w)) return NULL;
     Value *v = &s->mem[slot].v;
+    unshare(v);
     for (int i = 0; i < n; i++) {
         v = item(w, *v, path[i]);
         if (POISONED(w)) return NULL;
+        unshare(v);
     }
     return v;
 }
 
+/* The value is kept before the way to the box is made the variable's own,
+ * so a value that is the box itself, or holds it, is shared before the box
+ * is copied, and a list never comes to hold itself. */
 int t_set(World *w, Soul *s, int slot, int n, const Value *path, Value v) {
     if (POISONED(w)) return 0;
+    Value kept = keep(v);
     Value *box = place_in(w, s, slot, n - 1, path);
-    if (POISONED(w)) return 0;
+    if (POISONED(w)) { drop(kept); return 0; }
     Value i = path[n - 1];
     if (box->tag == T_MAP) {
-        t_map_put(w, *box, i, v);
+        put_kept(box->o, i, kept);
     } else if (box->tag == T_LIST) {
         if (i.tag != T_INT || i.i < 1 || i.i > (int64_t)box->o->n) {
             t_fail(w, "there is no item %s in a list of %zu", cs(i), box->o->n);
-            return 0;
+            return drop(kept), 0;
         }
-        Value kept = keep(v);
         drop(box->o->v[i.i - 1]);
         box->o->v[i.i - 1] = kept;
     } else {
         t_fail(w, "only lists and maps have items, not %s", cs(*box));
-        return 0;
+        return drop(kept), 0;
     }
     advance(s);
     return 1;
@@ -1900,10 +1937,11 @@ int t_set(World *w, Soul *s, int slot, int n, const Value *path, Value v) {
 
 int t_put(World *w, Soul *s, int slot, int n, const Value *path, Value v) {
     if (POISONED(w)) return 0;
+    Value kept = keep(v);       /* before the box is made the variable's own, as in t_set */
     Value *box = place_in(w, s, slot, n, path);
-    if (POISONED(w)) return 0;
-    if (box->tag != T_LIST) { t_fail(w, "only a list can be put into, not %s", cs(*box)); return 0; }
-    t_list_push(w, *box, v);
+    if (POISONED(w)) { drop(kept); return 0; }
+    if (box->tag != T_LIST) { t_fail(w, "only a list can be put into, not %s", cs(*box)); return drop(kept), 0; }
+    push_kept(box->o, kept);
     advance(s);
     return 1;
 }

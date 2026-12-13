@@ -1,0 +1,37 @@
+# The reproducer of the operating system's request 8: a soul keeps a map of
+# 30 keys in a note, five of them 64-character hashes like a lineage record,
+# and reads it into a variable once per tick. FILLER other blocks stay alive
+# the whole time, a list of that many words, so the cost of a tick shows
+# whether it grows with the number of live blocks.
+
+written by "bench"
+
+soul keeper
+    durable count = number of world "FILLER"
+    durable ticks = number of world "TICKS"
+    durable filler = []
+    durable record = {}
+    durable seen = {}
+    durable k = 0
+    while k < count
+        put "filler word " + k into filler
+        k = k + 1
+    end
+    k = 0
+    while k < 30
+        if k < 5
+            record["hash " + k] = hash of ("record " + k)
+        else
+            record["key " + k] = "value " + k
+        end
+        k = k + 1
+    end
+    note "record" = record
+    k = 0
+    while k < ticks
+        wait 0.001 seconds
+        seen = note "record"
+        k = k + 1
+    end
+    say "ticks " + k + ", keys " + length of seen + ", filler " + length of filler + ", " + seen["hash 4"]
+end

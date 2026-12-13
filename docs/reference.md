@@ -153,6 +153,13 @@ down, so a list can only be changed through the variable that holds it. A
 region is the one exception: it is a view of memory the program was granted,
 and every copy of it views the same memory.
 
+The copy costs nothing until somebody changes it. Inside the runtime a kept
+list or map is shared by everything that keeps it, and a change through one
+variable first gives that variable a list or map of its own; the others go on
+seeing the value as it was ([no-copy.md](design/no-copy.md)). Reading a note
+or a map entry into a variable therefore takes the same time whatever the
+size of the value, and the program sees no difference from a copy.
+
 ## Expressions
 
 From the loosest binding to the tightest:
@@ -699,6 +706,9 @@ string it heard. A soul that remembered the year 1999 and last heard 47 recalls
 and `note "1"` are the same note. Notes never fade, they belong to the soul,
 and rituals performed by the soul share them. Reading a note never written is
 an error. Notes are how a Amae program keeps tables: `note ("likes " + name)`.
+Reading a note does not copy it: `let record = note "record"` shares the
+value with the note until one of them changes, so a large note can be read
+on every step ([Values](#values)).
 
 ## Runs
 
