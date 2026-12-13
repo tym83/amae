@@ -1659,6 +1659,14 @@ f64 its IEEE bits and an f32 its 32 bits. After a trap, `inst[9]` holds the
 reason in the words wasm3 and WAMR use, such as `integer divide by zero`,
 `out of bounds memory access` or `unreachable`.
 
+The loader predecodes immediates and branch destinations into fixed-size
+records. Adjacent operations may share a handler, including a producer and
+its following `local.set`; such assignments write directly to the local.
+Fusion stays within straight segments and preserves validation, stack limits,
+opcode counts and fuel for the original wasm instructions. Single-byte LEB128
+immediates are read in place; longer encodings pass only a bounded five- or
+ten-byte window to the decoder, avoiding copies of the entire owned module.
+
 Execution is metered by fuel. Every instruction costs one unit,
 `memory.copy`, `memory.fill` and `memory.init` also cost the bytes they
 touch, and `memory.grow` the pages it adds. Fuel is charged at the end of

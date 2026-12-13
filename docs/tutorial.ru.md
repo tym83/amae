@@ -1731,3 +1731,5 @@ LETTERS from=time to=relations data=1000 bad=0
 <!-- TODO ru: kernel liveness duty -->
 
 <!-- TODO ru: wasm host requests and v2 snapshots -->
+
+<!-- TODO ru: lib/wasm.amae predecoded assignment fusion and standalone protocol benchmark -->

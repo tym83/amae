@@ -80,6 +80,14 @@ h('ADDC', 1000, [f'put u64 (low 32 of ({T1} +% {B})) at ({SP} - 8) in stk', NEXT
 h('LGETL32', 800, [f'put u64 (u32 ((u64 (fp + {B}) of stk) + {A}) of mem) at {SP} in stk', NEXT[1]])
 h('LGETL64', 700, [f'put u64 (u64 ((u64 (fp + {B}) of stk) + {A}) of mem) at {SP} in stk', NEXT[1]])
 
+# Fused assignments keep the original validation and segment fuel charges,
+# but do not round-trip the result through a temporary operand-stack slot.
+h('CONSTSET', 1000, [f'put u64 {B64} at (fp + {A}) in stk', NEXT[0]])
+h('LGETSET', 400, [f'put u64 (u64 (fp + {A}) of stk) at (fp + {B}) in stk', NEXT[0]])
+h('LGETADDSET', 400, [f'put u64 (low 32 of ((u64 (fp + {A}) of stk) +% {B})) at (fp + {C}) in stk', NEXT[0]])
+h('LGETL32SET', 400, [f'put u64 (u32 ((u64 (fp + {B}) of stk) + {A}) of mem) at (fp + {C}) in stk', NEXT[0]])
+h('LGETL64SET', 200, [f'put u64 (u64 ((u64 (fp + {B}) of stk) + {A}) of mem) at (fp + {C}) in stk', NEXT[0]])
+
 # ---- control
 h('HALT', 1, ['return to halted'])
 h('SEG', 1500, [CHARGE, NEXT[0]])
@@ -385,10 +393,61 @@ HERE = Path(__file__).resolve().parent
 TARGET = HERE.parent.parent / 'lib' / 'wasm.amae'
 
 
+def bounded_leb(text):
+    """Read common single-byte immediates in place; copy at most ten bytes.
+
+    Ritual arguments have value semantics. Passing an owned module buffer
+    to wasm_leb copies the entire module for each immediate, unlike passing
+    a granted region. Keep the public decoder and its malformed/overflow
+    checks, but give its multi-byte path only the bytes it can inspect.
+    """
+    for name in ('wasm_load', 'wasm_const', 'wasm_code'):
+        text = re.sub(r'(?m)^(ritual ' + name + r'[^\n]*\n)',
+                      r'\1    durable leb_at = 0\n'
+                      r'    durable leb_byte = 0\n'
+                      r'    durable leb_len = 0\n'
+                      r'    durable leb_small = bytes 0\n', text)
+
+    def expand(match):
+        indent, origin, width, sign = match.groups()
+        maximum = (int(width) + 6) // 7
+        value = 'leb_byte - 128 * (leb_byte >= 64)' if sign == '1' else 'leb_byte'
+        lines = [
+            f'leb_at = {origin}',
+            'if leb_at >= length of bin',
+            '    r = [0, -1]',
+            'else',
+            '    leb_byte = byte leb_at of bin',
+            '    if leb_byte < 128',
+            f'        r = [{value}, leb_at + 1]',
+            '    else',
+            f'        leb_len = {maximum}',
+            '        if leb_at + leb_len > length of bin',
+            '            leb_len = length of bin - leb_at',
+            '        end',
+            '        leb_small = bytes leb_len',
+            '        copy leb_len from bin at leb_at to leb_small at 0',
+            f'        perform wasm_leb with leb_small, 0, {width}, {sign} into r',
+            '        if r[2] >= 0',
+            '            r[2] = r[2] + leb_at',
+            '        end',
+            '    end',
+            'end',
+        ]
+        return '\n'.join(indent + line for line in lines)
+
+    text = re.sub(r'(?m)^( +)perform wasm_leb with bin, ([^,\n]+), (32|64), ([01]) into r$',
+                  expand, text)
+    if 'perform wasm_leb with bin,' in text:
+        raise ValueError('an unhandled LEB call would copy the module')
+    return text
+
+
 def build():
     numbers, order = numbering()
     pieces = sorted(HERE.glob('*.amae.in'))
     text = '\n'.join(p.read_text().strip('\n') + '\n' for p in pieces)
+    text = bounded_leb(text)
     text = text.replace('{{DISPATCH}}', '\n'.join(tree(order, 0, len(order), 2)))
     for name, i in numbers.items():
         text = text.replace('{{' + name + '}}', str(i))
