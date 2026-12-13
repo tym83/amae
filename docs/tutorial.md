@@ -1655,10 +1655,12 @@ A kernel also has to answer the hardware. `when interrupt "timer"` waits for
 the next tick of the processor's timer and runs its body once for each tick,
 for as long as the soul lives; ticks that arrive while the body is still
 running are counted, and `interrupts "timer"` tells how many there have been.
-This is how the relations kernel keeps its heartbeat:
+The heart duty can observe timer interrupts as follows. The full relations
+kernel also sends heartbeat letters and stamps liveness by sending to its
+local courier:
 
 ```
-soul heartbeat
+soul heart is heart
     when interrupt "timer"
         let second = (interrupts "timer") / 10
         say "tick " + second
