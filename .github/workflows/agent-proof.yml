@@ -7,7 +7,76 @@ on:
     types: [submitted, dismissed]
 permissions: {}
 jobs:
+  tests:
+    # The tests a pull request adds or changes, run on the head and on the
+    # base code, in the event format the verdict reads (tests/ci/test2json.py).
+    # A bug fix passes only if its new tests fail on the base (AP-TEST-006).
+    name: tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions: {contents: read}
+    steps:
+      - name: Trusted base
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: trusted
+          persist-credentials: false
+      - name: Head under test
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: subject
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential binutils python3 python3-yaml
+      - name: Run the changed tests on the head and on the base
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          # The adapter comes from the trusted base; the pull request that
+          # introduces it runs its own copy, covered by the gate-approved label.
+          adapter="$GITHUB_WORKSPACE/trusted/tests/ci/test2json.py"
+          test -f "$adapter" || adapter="$GITHUB_WORKSPACE/subject/tests/ci/test2json.py"
+          out="$GITHUB_WORKSPACE/results"
+          mkdir -p "$out"
+          git -C subject diff --name-only --diff-filter=AMR "$BASE_SHA" "$HEAD_SHA" -- 'tests/test_*.py' 'tests/**/test_*.py' > "$out/files"
+          echo "changed test files:"; cat "$out/files"
+          if ! test -s "$out/files"; then
+            printf '{"Action":"output","Package":"tests","Output":"the pull request changes no test file\\n"}\n' > "$out/head.json"
+            echo '[]' > "$out/base-tests.json"
+            exit 0
+          fi
+          mapfile -t files < "$out/files"
+          # the tests that already exist on the base
+          python3 "$adapter" list --root trusted --out "$out/base-tests.json" "${files[@]}"
+          # the head: its code and its tests
+          (cd subject && nice make -j4 all)
+          python3 "$adapter" run --root subject --out "$out/head.json" "${files[@]}"
+          # the base code with the head's tests
+          cp -a trusted base-run
+          for f in "${files[@]}"; do mkdir -p "base-run/$(dirname "$f")"; cp "subject/$f" "base-run/$f"; done
+          (cd base-run && nice make -j4 all)
+          python3 "$adapter" run --root base-run --out "$out/base.json" "${files[@]}"
+      - name: Upload the results
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: agent-proof-tests
+          path: |
+            results/head.json
+            results/base.json
+            results/base-tests.json
+          if-no-files-found: error
   verdict:
     name: agent-proof
+    needs: [tests]
+    if: ${{ always() }}
     permissions: {contents: read, pull-requests: read, actions: read}
-    uses: tym83/agent-proof/.github/workflows/acceptance.yml@5583b0ebf2e1b241ada54df3623ebbbe07bc5b05 # v0.3.0
+    uses: tym83/agent-proof/.github/workflows/acceptance.yml@b32fffba03c160817285a0df5601d7257b0b3134 # v0.4.0
+    with:
+      go-tests: agent-proof-tests
