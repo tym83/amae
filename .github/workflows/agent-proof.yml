@@ -77,6 +77,6 @@ jobs:
     needs: [tests]
     if: ${{ always() }}
     permissions: {contents: read, pull-requests: read, actions: read}
-    uses: tym83/agent-proof/.github/workflows/acceptance.yml@5583b0ebf2e1b241ada54df3623ebbbe07bc5b05 # v0.3.0
+    uses: tym83/agent-proof/.github/workflows/acceptance.yml@b32fffba03c160817285a0df5601d7257b0b3134 # v0.4.0
     with:
       go-tests: agent-proof-tests
