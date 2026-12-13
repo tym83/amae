@@ -69,19 +69,36 @@ def main():
     script = out / 'tools/build-protocol.sh'
     text = script.read_text()
     old = '$R/core/runtime.c $R/lib/mem.c'
-    if old not in text:
+    new = '$R/core/runtime.c $R/core/elsewhere.c $R/lib/mem.c'
+    if old not in text and new not in text:
         raise RuntimeError('protocol build script changed; review its runtime source list')
-    script.write_text(text.replace(old, '$R/core/runtime.c $R/core/elsewhere.c $R/lib/mem.c'))
+    script.write_text(text.replace(old, new))
     wasm = (ROOT / 'runtime/wasm/wasm.c').read_text()
     platform = out / 'protocol/platform.c'
-    if 'int pf_cpu(' in platform.read_text():
-        raise RuntimeError('protocol platform already has hooks; review compatibility adaptation')
     hooks = (wasm[wasm.index('int pf_letter_send('):wasm.index('/* `ask machine`')]
              + '\n' + wasm[wasm.index('int pf_cpu('):])
-    platform.write_text(platform.read_text() + '\n' + hooks)
+    original = platform.read_text()
+    # The legacy protocol consumes presence/space through its JSON adapter.
+    # Forwarding them to the newer core would activate its independent
+    # elsewhere handshake, whose binary letters are not protocol JSON.
+    original = original.replace(
+        '            end_line();\n            break;\n        case AMAE_EVENT_SPACE:',
+        '            end_line();\n            go.kind = AMAE_EVENT_CONTINUE;\n            break;\n        case AMAE_EVENT_SPACE:')
+    original = original.replace('            retry_held();\n            break;',
+                                '            retry_held();\n            go.kind = AMAE_EVENT_CONTINUE;\n            break;')
+    if 'int pf_cpu(' in original:
+        if not original.endswith(hooks):
+            raise RuntimeError('protocol platform has different hooks; review compatibility adaptation')
+    else:
+        original += '\n' + hooks
+    platform.write_text(original)
+    relations = out / 'tools/build-relations.sh'
+    relations.write_text(relations.read_text().replace(
+        '"$W/tc-core" < kernels/relations/relations.amae',
+        '"$W/tc-core" --patience=0 < kernels/relations/relations.amae'))
     metadata = {'amae_tree': tree, 'bonds_blob': bonds, 'os_source': str(source),
                 'protocol_source_sha256': hashlib.sha256((source / 'protocol/protocol.amae').read_bytes()).hexdigest(),
-                'adaptations': ['current bonds', 'core/elsewhere.c', 'current wasm platform hooks']}
+                'adaptations': ['current bonds', 'core/elsewhere.c', 'current wasm platform hooks', 'consume legacy presence/space in the JSON adapter', 'unlimited compiler patience for the larger kernel source']}
     (out / 'benchmark-inputs.json').write_text(json.dumps(metadata, indent=2) + '\n')
     print(json.dumps(metadata, indent=2))
 

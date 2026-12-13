@@ -35,3 +35,14 @@
   Keep only dependency source caches, regenerate builds locally in this pod
   worktree, rerun the interrupted suite, and transfer subsequent changes by
   individual file instead of deleting the running test tree with sync.
+- The first hosted driver passed a borrowed region; the OS passes owned bytes.
+  `keep` deep-copies bytes on ritual argument passing, so each full-module
+  `wasm_leb` call copied 623 KB. [chosen] Default the benchmark to owned bytes,
+  keep `--input-mode region` as a diagnostic, and label earlier region results.
+  Inline single-byte decoding and bound every other LEB argument to 5/10 bytes.
+- The shared pod was evicted for exceeding its 4-GiB ephemeral-storage limit.
+  Another participant recreated it; /work survived. [chosen] Resume interrupted
+  tests and use this worktree's /work-backed TMPDIR for subsequent runs.
+- The larger generated kernel crosses the OS build script's default compiler
+  patience (10 million steps). [chosen] In the isolated preparation script,
+  pass `--patience=0` when compiling the kernel; this changes no guest policy.

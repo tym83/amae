@@ -2634,7 +2634,7 @@ static int one_round(World *w) {
     size_t nalive = 0;
     /* Keep the round's snapshot independent of w->order: a step may bring
      * new souls and reallocate that array. Most worlds fit on the stack,
-     * avoiding a heap scan and allocation for every Amae statement. */
+     * avoiding allocator traffic for every Amae statement. */
     Soul *local[16];
     Soul **alive = w->nsouls <= 16 ? local : scratch(sizeof(Soul *) * w->nsouls);
     /* the soul on entry runs alone until it ends; then the platform hears
