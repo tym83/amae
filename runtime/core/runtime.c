@@ -470,6 +470,9 @@ Soul *new_soul(World *w, const char *name, int64_t n, int unit) {
     s->name[n] = 0;
     s->nlen = n;
     s->unit = unit;
+    s->liveness = (unit >= 0 && w->p->units[unit].liveness)
+        || (n == 5 && !amae_memcmp(name, "heart", 5))
+        || (n == 9 && !amae_memcmp(name, "heartbeat", 9));
     s->partner = -1;
     s->style = unit >= 0 ? w->p->units[unit].style : 0;
     if (s->style & S_MANIA) w->mania = 1;
@@ -1669,7 +1672,7 @@ int t_send(World *w, Soul *s, const Ins *ins) {
     l->read = 0;
     in_touch(r, s);
     /* the kernel's beat word waits for heart's letters (kernel.md 6.5) */
-    if (s->nlen == 9 && !amae_memcmp(s->name, "heartbeat", 9)) pf_beat();
+    if (s->liveness) pf_beat();
     advance(s);
     return 1;
 }

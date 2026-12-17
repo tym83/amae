@@ -86,6 +86,7 @@ typedef struct Unit {
     const unsigned char *durable;   /* per slot, 1 for a durable variable; 0 when none is */
     int place;          /* a soul: 1 + the processor whose world it lives in, 0 for processor 0 */
     int entry;          /* a soul: 1 when it runs alone before every other soul (kernel.md 6.7) */
+    int liveness;       /* explicit heart duty; zero preserves legacy name detection */
 } Unit;
 
 enum { S_ANXIOUS = 1, S_AVOIDANT = 2, S_SECURE = 4, S_EROS = 8, S_LUDUS = 16, S_STORGE = 32,

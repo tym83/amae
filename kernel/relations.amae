@@ -4,12 +4,12 @@
 #   make kernel PROG=kernel/relations.amae     build/kernel/relations.elf
 #
 # The soul on entry builds the page tables and opens the rings; when it ends
-# the kernel layer loads the tables and releases processor 1. heartbeat
+# the kernel layer loads the tables and releases processor 1. heart
 # serves the rings on every timer interrupt of processor 0 and, once a
 # second, sends the heartbeat letters and a letter to courier, which is what
 # keeps the beat word moving (6.5). echo lives on processor 1 and writes
-# heartbeat a private letter every second; without one for two seconds,
-# heartbeat stops, so a wedged processor 1 silences the kernel too.
+# heart a private letter every second; without one for two seconds,
+# heart stops, so a wedged processor 1 silences the kernel too.
 
 written by "tym83"
 
@@ -37,7 +37,7 @@ soul opening is on entry
     say "PAGING kernel=relations grants=" + mapped + " tables=" + ((note "tables next") / 4096) + " pages"
 end
 
-soul heartbeat
+soul heart is heart
     perform load_layout
     meet courier
     durable crc = bytes 0
@@ -185,10 +185,10 @@ ritual heartbeat_step crc, at_second, gen, status
 end
 
 soul courier
-    meet heartbeat
+    meet heart
     durable beats = 0
     while 1
-        receive from heartbeat into beat
+        receive from heart into beat
         beats = beats + 1
         if beats % 10 == 0
             say "COURIER kernel=relations beats=" + beats
@@ -201,6 +201,6 @@ soul echo is on cpu 1
     while 1
         wait 1 seconds
         n = n + 1
-        send heartbeat n
+        send heart n
     end
 end

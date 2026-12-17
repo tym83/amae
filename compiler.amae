@@ -488,6 +488,16 @@ ritual a_name
     give back v
 end
 
+# Heart remains reserved in expressions, but may name a soul or its target.
+ritual a_soul_name
+    perform is_word with "heart" into duty_name
+    if duty_name
+        give back "heart"
+    end
+    perform a_name into name
+    give back name
+end
+
 # Any word, reserved or not.
 ritual a_word
     perform take_token into k
@@ -708,7 +718,7 @@ ritual e_target
         note "who" = ""
         give back t
     end
-    perform a_name into name
+    perform a_soul_name into name
     note "who" = name
     perform tmp with "t_cstr(\"" + name + "\")" into t
     give back t
@@ -2544,7 +2554,11 @@ ritual declaration
     if decl == ""
         perform fail with "everything must belong to a soul, a kind of soul or a ritual"
     end
-    perform a_name into name
+    if decl == "soul"
+        perform a_soul_name into name
+    else
+        perform a_name into name
+    end
     let u = note "units"
     note "units" = u + 1
     note "u" = u
@@ -2589,9 +2603,21 @@ ritual declaration
     perform is_word with "is" into styled
     let away = 0
     let placed = 0
+    recall j decl name u
     if styled
-        perform is_word with "elsewhere" into away
-        perform is_word with "on" into placed
+        perform is_word with "heart" into duty
+        if duty
+            if decl != "soul"
+                perform fail with "only a soul can serve as heart"
+            end
+            recall j decl name u
+            note "uplace" = ", .liveness=1"
+            styled = 0
+            perform is_word with "on" into placed
+        else
+            perform is_word with "elsewhere" into away
+            perform is_word with "on" into placed
+        end
     end
     if away
         perform elsewhere_soul with j, decl, name, u
@@ -2767,7 +2793,7 @@ ritual soul_placement decl, name
             perform fail with "there is already a soul on entry: " + note "entry soul"
         end
         note "entry soul" = name
-        note "uplace" = ", .entry=1"
+        note "uplace" = note "uplace" + ", .entry=1"
         give back 0
     end
     perform expect_word with "cpu"
@@ -2781,7 +2807,7 @@ ritual soul_placement decl, name
     if n > 7
         perform fail with "a soul is placed on cpu 0 to cpu 7, not on cpu " + which
     end
-    note "uplace" = ", .place=" + (n + 1)
+    note "uplace" = note "uplace" + ", .place=" + (n + 1)
 end
 
 # `soul vera is elsewhere`: a soul of another instance, known here only by its

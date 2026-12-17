@@ -1356,10 +1356,18 @@ an error with its line, and wasm refuses the construct when compiling.
 
 ### Liveness
 
-The timer interrupt of processor 0 advances the `beat` word of the kernel's
-status page once a second, and only while the soul named `heartbeat` has sent
-a letter within the last `WEDGE_TICKS` ticks of the spec, so a wedged world
-falls silent. A `WEDGE` line on COM3 records the first missed second.
+`soul pulse is heart` declares the soul that stamps liveness when it sends
+an in-world letter. `soul pulse is heart on cpu 0` also states placement.
+The duty belongs to the soul, including sends in rituals it performs.
+For compatibility, souls named `heart` or `heartbeat` have this duty even
+without the declaration. `heart` is allowed as a soul name and as a named
+soul target; it remains reserved for other declarations and expressions.
+The kernel's processor-0 timer advances the beat only while the duty has
+sent recently. Merely running a soul or draining an interrupt does not stamp
+liveness. Send to the local courier while serving the external rings, as in
+`kernel/relations.amae`. A different name without `is heart` does not stamp.
+The timer advances the status-page beat once a second while a send is within
+`WEDGE_TICKS` ticks. A `WEDGE` line on COM3 records the first missed second.
 
 ## The compiler
 
