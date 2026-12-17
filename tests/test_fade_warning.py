@@ -142,5 +142,24 @@ class FadeWarning(unittest.TestCase):
         self.assertEqual(said[0], said[1])
 
 
+    def test_own_sources_have_none(self):
+        # The compiler and every library are compiled by programs that treat
+        # any message on stderr as a failure (the operating system's kernel
+        # build does), so Amae's own code must not trip its own warning.
+        for name in ('bonds', 'kube', 'wasm'):
+            with self.subTest(library=name):
+                source = self.directory / 'prog.amae'
+                source.write_text(HEAD + f'learn "{name}.amae"\n\nsoul s\n    say 1\nend\n')
+                result = subprocess.run([str(ROOT / 'bin/tc'), str(source), '-c'], cwd=ROOT, env=self.env,
+                                        capture_output=True, text=True, timeout=300)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual([line for line in result.stderr.splitlines() if ': warning: ' in line], [])
+        result = subprocess.run([str(ROOT / 'build' / 'tc-core')], stdin=open(ROOT / 'compiler.amae'),
+                                cwd=ROOT, env=dict(self.env, AMAE_GIVE_HEART='1'),
+                                capture_output=True, text=True, timeout=300)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([line for line in result.stderr.splitlines() if ': warning: ' in line], [])
+
+
 if __name__ == '__main__':
     unittest.main()
