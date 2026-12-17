@@ -231,7 +231,7 @@ def main():
     os.makedirs(GOLDEN)
     for folder, prefix in (("examples", "examples-"), ("examples/classics", "classics-"),
                            ("examples/feelings", "feelings-"), ("examples/consent", "consent-"),
-                           ("examples/styles", "styles-")):
+                           ("examples/styles", "styles-"), ("examples/scars", "scars-")):
         for name in sorted(os.listdir(os.path.join(ROOT, folder))):
             if name.endswith(".amae"):
                 key = prefix + name[:-len(".amae")]
