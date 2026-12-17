@@ -143,6 +143,9 @@ build it without --platform=bare, or pass values on the kernel command line and 
 работает компилятор. Пределы платформы описаны в
 [справочнике](docs/reference.ru.md#платформа-bare).
 
+Остальные слова в `ARGS`, кроме флагов среды выполнения, становятся
+аргументами программы, которые она читает через `arguments`.
+
 CI ставит из пакетов Ubuntu build-essential, binutils, qemu-system-x86,
 musl-tools, python3, python3-yaml, gcc-aarch64-linux-gnu, qemu-user, nodejs,
 git, asciinema и fonts-dejavu-core. Проверочные скрипты он берёт из базовой

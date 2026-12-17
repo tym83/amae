@@ -121,8 +121,9 @@ build it without --platform=bare, or pass values on the kernel command line and 
 
 `world "NAME"` remains available: pass `NAME=value` in `ARGS`. Quotes preserve
 spaces in values. `AMAE_CLOCK`, `AMAE_DETERMINISTIC`, and `AMAE_FATE` retain their
-hosted meaning. `amae.runs=N` supplies the previous run count; omitted, it is
-zero. `learn` still runs during compilation on the host. See the reference for
+hosted meaning. Other words in `ARGS`, apart from the runtime's flags, are
+the program's `arguments`. `amae.runs=N` supplies the previous run count;
+omitted, it is zero. `learn` still runs during compilation on the host. See the reference for
 [bare limits](docs/reference.md#bare-platform).
 
 CI installs build-essential, binutils, qemu-system-x86, musl-tools, python3,
