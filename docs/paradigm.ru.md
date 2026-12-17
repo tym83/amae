@@ -560,3 +560,5 @@ Amaenetes. **Прошли 437 из 439.** Одно падение вызвала
 манифестами, ничего не применяя. `make`, `make test` и прогон unittest
 проверяют этот checkout; исторический прогон conformance на кластере они
 не повторяют.
+
+<!-- TODO ru: Scars of two orders (see paradigm.md) -->
