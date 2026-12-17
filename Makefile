@@ -26,16 +26,16 @@ $(BUILD)/seed: boot/tc.c $(RUNTIME) | $(BUILD)
 	$(CC) $(CFLAGS) -Iruntime boot/tc.c runtime/amae.c -o $@ -lm
 
 $(BUILD)/tc-core.c: compiler.amae $(BUILD)/seed
-	AMAE_GIVE_HEART=1 AMAE_HISTORY=$(HISTORY) $(BUILD)/seed < compiler.amae > $@
+	AMAE_GIVE_HEART=1 AMAE_HISTORY=$(HISTORY) $(BUILD)/seed --patience=0 < compiler.amae > $@
 
 $(BUILD)/tc-core: $(BUILD)/tc-core.c $(RUNTIME)
 	$(CC) $(CFLAGS) -Iruntime $< runtime/amae.c -o $@ -lm
 
 $(BUILD)/gen2.c: $(BUILD)/tc-core
-	AMAE_GIVE_HEART=1 AMAE_HISTORY=$(HISTORY) $(BUILD)/tc-core < compiler.amae > $@
+	AMAE_GIVE_HEART=1 AMAE_HISTORY=$(HISTORY) $(BUILD)/tc-core --patience=0 < compiler.amae > $@
 
 $(BUILD)/gen3.c: $(BUILD)/gen2
-	AMAE_GIVE_HEART=1 AMAE_HISTORY=$(HISTORY) $(BUILD)/gen2 < compiler.amae > $@
+	AMAE_GIVE_HEART=1 AMAE_HISTORY=$(HISTORY) $(BUILD)/gen2 --patience=0 < compiler.amae > $@
 
 $(BUILD)/gen%: $(BUILD)/gen%.c $(RUNTIME)
 	$(CC) $(CFLAGS) -Iruntime $< runtime/amae.c -o $@ -lm

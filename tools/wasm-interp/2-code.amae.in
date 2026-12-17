@@ -17,6 +17,7 @@
 # count (-1 without one), element segments]. A list, since a perform with
 # many arguments outlasts the compiler's memory of the ritual's name.
 ritual wasm_code bin, origin, last, ctx
+    durable origin = origin
     durable upto = last
     durable counting = ctx[1]
     durable ot = ctx[2]
