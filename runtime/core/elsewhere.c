@@ -723,8 +723,9 @@ void away_finish(World *w) {
     }
 }
 
-/* The souls of an old epoch are gone: their unread letters turn into scars,
- * and a soul of the new epoch with the same name is a new acquaintance. */
+/* The souls of an old epoch are gone: their unread letters fold into the
+ * large scar each leaves to its reader, and a soul of the new epoch with the
+ * same name is a new acquaintance. */
 static void aw_forget(World *w, uint32_t instance) {
     for (size_t i = 0; i < w->nsouls; i++) {
         Soul *e = w->order[i];
@@ -732,14 +733,7 @@ static void aw_forget(World *w, uint32_t instance) {
         e->done = 1;
         for (size_t k = 0; k < w->nsouls; k++) {
             Soul *l = w->order[k];
-            if (l->elsewhere) continue;
-            for (size_t j = 0; j < l->nletters; j++) {
-                Letter *x = &l->letters[j];
-                if (x->read || x->from != e->id) continue;
-                x->read = 1;
-                away_read(w, e, x);
-                list_push(&rel(w, l, e)->scars, x->v);
-            }
+            if (!l->elsewhere) letters_fold(w, l, e);
         }
     }
 }
@@ -774,12 +768,14 @@ static int aw_registration(World *w, Peer *p, const char *name, int64_t n) {
     if (e && e->instance < 0) { e->instance = p->id; e->epoch = p->rx_epoch; return 0; }
     Soul *fresh_soul = aw_registered(w, name, n, p->id, p->rx_epoch);
     if (e) {
-        /* the same name again: a new acquaintance, but scars stay where they were written */
+        /* the same name again: a new acquaintance, but the small scars of a
+         * relationship that has not ended stay where they were written; a
+         * large scar stays with the relationship that ended (scars.md 2, 4) */
         for (size_t k = 0; k < w->nsouls; k++) {
             Soul *l = w->order[k];
             if (l->elsewhere) continue;
             Rel *old = rel_if(w, l, e);
-            if (!old || !old->scars.n) continue;
+            if (!old || old->ended || !old->scars.n) continue;
             Rel *now = rel(w, l, fresh_soul);
             for (size_t j = 0; j < old->scars.n; j++) list_push(&now->scars, old->scars.v[j]);
         }
@@ -795,7 +791,7 @@ static Soul *aw_named(World *w, const unsigned char *s, size_t n) {
 static void aw_feel(World *w, Peer *p, Soul *a, Soul *b, int op, const unsigned char *body, size_t bn) {
     Rel *them = rel(w, b, a), *mirror = rel(w, a, b);
     switch (op) {
-    case OP_WARM: mirror->trust++; break;
+    case OP_WARM: mirror->trust++; them->g_warmed = 1; break;
     case OP_COOL: if (mirror->trust > 0) mirror->trust--; break;
     case OP_PROMISE: mirror->commitment++; break;
     case OP_HOPE: mirror->hope = 1; break;
@@ -807,15 +803,15 @@ static void aw_feel(World *w, Peer *p, Soul *a, Soul *b, int op, const unsigned 
     case OP_WOUND:
         them->trust = b->style & S_STORGE ? them->trust / 2 : 0;
         them->intimacy /= 2;
-        list_push(&them->scars, printf_value("wounded by %s", a->name));
+        if (!them->ended) list_push(&them->scars, printf_value("wounded by %s", a->name));
         if (!them->gift && !(b->style & S_AGAPE) && them->love < 3) them->closed = 1;
         them->resentment = !(b->style & S_AGAPE) && them->love < 6;
+        wounded_by(b, them);
         break;
     case OP_LEAVE:
+        relationship_ends(w, a, b);
         mirror->left = 1;
         mirror->commitment = 0;
-        for (size_t i = 0; i < them->heard.n; i++) list_push(&them->scars, them->heard.v[i]);
-        list_push(&them->scars, printf_value("%s left", a->name));
         them->abandoned = 1;
         break;
     case OP_APOLOGIZE: {
@@ -832,8 +828,8 @@ static void aw_feel(World *w, Peer *p, Soul *a, Soul *b, int op, const unsigned 
             return;
         }
         them->resentment = 0;
-        them->trust++;
-        if (them->love) them->love++;
+        if (them->trust < trust_cap(b, them)) them->trust++;
+        if (them->love) { them->love++; love_grew(b, them); }
         list_push(&them->scars, printf_value("%s apologized for: wounded by %s", a->name, a->name));
         break;
     }

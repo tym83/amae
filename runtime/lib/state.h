@@ -84,6 +84,17 @@ struct Soul {
     /* A copy or fill moved in pieces (kernel.md 6.5): the bytes done of it. */
     int64_t bulk;
     const Ins *bulk_ins;
+    /* Scars (docs/design/scars.md): the kind it was brought from (-1 for a
+     * soul of its own), the relationships it owns, the ones that left it a
+     * large scar, the step the next of those fades at, and how many it has
+     * been given, which orders them. */
+    int kind;
+    struct Rel **mine;
+    size_t nmine, capmine;
+    struct Rel **wounds;
+    size_t nwounds, capwounds;
+    int64_t scar_due, scars_made;
+    int64_t echo_due;      /* the step the oldest word of an echo fades at */
 };
 
 typedef struct Handler { int unit, depth, start, end, to, slot; } Handler;
@@ -94,7 +105,19 @@ typedef struct Letter { int from; int64_t arrives; Value v; int read; int64_t si
  * fell silent; the platform keeps how to read it (fd, pid). */
 typedef struct { int fd; char *buf; size_t n, cap; int closed; int pid; } Source;
 
+/* The large scar a relationship leaves when it ends (scars.md 4-6): its
+ * brightness when it was made (b0) and now (b), the step it last faded at,
+ * whether it was the one who left, its stage, whether it never heals, and
+ * the soul through whose love it no longer makes this one guarded (-1). The
+ * other soul's kind and ways of loving decide whom it guards against. */
 typedef struct {
+    int on, left, feeling, unhealing, eased_by, kind, style;
+    int64_t b0, b, fell, order;
+    Value words;
+    int has_words;
+} Wound;
+
+typedef struct Rel {
     int a, b;
     int met, gift, closed, left, abandoned;
     int64_t trust, intimacy, passion, commitment, pressure, last_meet, faded;
@@ -104,7 +127,24 @@ typedef struct {
     int64_t crossings, chemistry;
     int64_t love, close;   /* the love built so far, and the closeness not yet counted into it */
     int kindled;           /* passion has once been full: building can begin */
-    List heard, scars;
+    /* The echo (scars.md 3): what the soul heard from the other during its
+     * own last FADE steps, word for word, oldest first, and the step each
+     * was heard at. */
+    List heard;
+    int64_t *heard_at;
+    size_t heard_atcap;
+    List scars;            /* the small scars, while the relationship lives */
+    Value last_word;       /* the last value heard from the other, at all */
+    int has_last_word;
+    int ended;             /* one of them left, or one of them ended */
+    Wound wound;
+    int bkind, bstyle;     /* the other soul's kind and ways of loving */
+    /* Guardedness toward the other (scars.md 6, 6.1): warms and stretches
+     * counted for the half speeds, the run of warm stretches, the cap raised
+     * by it, whether the other was warm or wounded in this stretch, and
+     * whether it ever wounded this soul. */
+    int64_t g_warms, g_stretches, g_run, g_raise;
+    int g_warmed, g_wounded, ever_wounded;
     /* together with an elsewhere soul: blocks counted per pair (design 6.4) */
     int64_t tg_block, tg_arrive_seen, tg_done_seen, tg_done_sent;
     int tg_waiting;
@@ -173,6 +213,13 @@ Rel *rel(World *, Soul *, Soul *);
 Rel *rel_if(World *, Soul *, Soul *);
 const Ins *current(World *, Soul *);
 Soul *new_soul(World *, const char *, int64_t, int);
+/* Scars (docs/design/scars.md), shared with elsewhere.c. */
+void echo_hear(Rel *, Soul *owner, Value);
+void relationship_ends(World *, Soul *leaver, Soul *left);
+void letters_fold(World *, Soul *reader, Soul *writer);
+void love_grew(Soul *owner, Rel *);
+void wounded_by(Soul *owner, Rel *);
+int64_t trust_cap(Soul *owner, Rel *);
 
 /* Messages to elsewhere souls (runtime/core/elsewhere.c, design 6.4). */
 enum { AWAY_GO = 1, AWAY_WAIT = 0, AWAY_DONE_BEFORE = 2 };
