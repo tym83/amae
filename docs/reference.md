@@ -1252,6 +1252,9 @@ bin/tc compiler.amae --give-heart --forgive
 make ddc                            the seed and the living compiler remember each other
 ```
 
+`bin/tc` and `make` run the compiler with `--patience=0`, because compiling a
+large program takes more rounds than the default patience allows.
+
 `--feelings` prints, on standard error, one line per soul and soul it met:
 
 ```

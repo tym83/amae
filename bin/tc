@@ -66,11 +66,11 @@ AMAE_LIB=${AMAE_LIB:-$home/lib}
 AMAE_SOURCE=$(basename "$source")
 export AMAE_DIR AMAE_LIB AMAE_SOURCE
 if [ $only_c = 1 ]; then
-    exec "$core" < "$source"
+    exec "$core" --patience=0 < "$source"
 fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-"$core" < "$source" > "$work/program.c"
+"$core" --patience=0 < "$source" > "$work/program.c"
 if [ "$platform" = bare ] || [ "$platform" = kernel ]; then
     # The kernel platform is bare with the kernel layer instead of the
     # Multiboot test kernel (kernel.md 6.9): the same object, linked by
