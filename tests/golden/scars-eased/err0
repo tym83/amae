@@ -1,0 +1,7 @@
+olga -> sven: nothing yet; trust 0, intimacy 0, passion 0, commitment 0, scars 1, abandoned, pain 9
+olga carries sven: pain 9, unhealing, eased by tom
+sven -> olga: infatuation; trust 0, intimacy 0, passion 5, commitment 0, scars 1, left, pain 5
+una -> olga: nothing yet; trust 0, intimacy 0, passion 1, commitment 0, scars 0
+tom -> olga: romantic love; trust 210, intimacy 419, passion 6, commitment 0, scars 0
+olga -> una: nothing yet; trust 0, intimacy 0, passion 0, commitment 0, scars 0
+olga -> tom: romantic love; trust 33, intimacy 419, passion 6, commitment 0, scars 0

@@ -1,0 +1,23 @@
+# Voice leaves Keeper with a scar that never heals. Its words, both
+# brightnesses and the mark that it does not heal travel with a wasm
+# snapshot from one engine to another.
+
+written by "scars"
+deterministic
+soul keeper
+    meet voice
+    hear voice into x
+    hear voice into y
+    wait
+    wait
+    say scar 1 of voice
+    say pain of voice
+    wait
+    say pain of voice
+end
+soul voice
+    meet keeper
+    tell keeper "first word"
+    tell keeper "word-7"
+    knowingly leave keeper
+end

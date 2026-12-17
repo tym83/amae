@@ -140,7 +140,7 @@ class Examples(unittest.TestCase):
     def test_breakup_leaves_scars(self):
         life = run(example("breakup.amae"))
         self.assertEqual(life.code, 2)
-        self.assertEqual(life.lines, ["alice keeps 2 scars: morning, love, sleep well"])
+        self.assertEqual(life.lines, ["alice keeps 1 scar: left bob: sleep well"])
         self.assertIn("bob is still waiting for alice, who left", life.err)
 
     def test_first_time_happens_once(self):
@@ -165,7 +165,7 @@ class ALife(unittest.TestCase):
         self.assertIn("ana is afraid of ben: 1", lines)
         self.assertIn("ana's calculated trust in ben is 0 now", lines)
         self.assertIn("ana remembers they met in 1990", lines)
-        self.assertEqual(lines[-1], "ana keeps 12 scars; the last one says: ben left")
+        self.assertEqual(lines[-1], "ana keeps 1 scar, pain 36; it says: ben left: I met someone at the port")
         again = run(example("a-life.amae"), runs=3).lines
         self.assertEqual(again[0], "ana: it feels as if this has happened 3 times before.")
 
@@ -478,7 +478,7 @@ class Feelings(unittest.TestCase):
 
     def test_letters_from_the_gone_become_scars(self):
         life = run(example("feelings/grief.amae"))
-        self.assertEqual(life.feelings[("a", "b")]["scars"], 2)
+        self.assertEqual(life.feelings[("a", "b")]["scars"], 1)
 
     def test_hope_and_jealousy_and_distance(self):
         self.assertIn("a is still waiting for b, and still hopes", run(example("feelings/hope.amae")).err)

@@ -1,5 +1,4 @@
 ben's answer: I met someone at the port
-ben keeps 1 scar: stay
-ana keeps 2 scars:
-  I met someone at the port
-  ben left
+ben keeps 1 scar: left ana: stay
+ana keeps 1 scar, pain 12:
+  ben left: I met someone at the port

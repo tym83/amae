@@ -124,6 +124,10 @@ is the processor's number only in a soul that has no variable of that name.
 [arguments](#arguments-and-the-clock) only in a soul that has no variable
 called `arguments`.
 
+`pain` is contextual in the same way: `pain of S` reads the pain of a parting
+([Leaving](#leaving)) only in a soul that has no variable called `pain`, and a
+soul that has one keeps reading its variable.
+
 The words of [regions, ports and C functions](#regions-ports-and-c-functions)
 are contextual too. `region` and `port` begin the construct only when a
 string, a bracket or a name follows them; `out` begins a statement only when
@@ -212,8 +216,9 @@ A name standing alone reads a variable from the soul's memory, which may have
 | `commitment S` | how many promises this soul has made to `S` |
 | `bond with S` | the name of the bond, from Sternberg's triangle ([Bonds](#bonds)) |
 | `afraid of S` | `1` while this soul is afraid of `S`, else `0` |
-| `scars of S` | how many scars this soul carries from `S` |
-| `scar n of S` | the n-th scar, counted from 1; an error if there is no such scar |
+| `scars of S` | while the relationship lives, how many small scars this soul carries from `S`; after it ended, `1` until the large scar from `S` heals, then `0` ([Leaving](#leaving)) |
+| `pain of S` | how bright the large scar from `S` is now; `0` when the relationship has not ended or the scar has healed |
+| `scar n of S` | the n-th small scar, counted from 1, or after the relationship ended `scar 1 of S`, the large scar at its present stage; an error if there is no such scar |
 | `distance from S` | how far apart they have grown ([Distance](#distance-and-attention)) |
 | `longing for S` | `1` while they are far apart (distance 2 or more) and passion is left |
 | `resentment toward S` | `1` while this soul resents a wound `S` gave it |
@@ -515,8 +520,11 @@ A soul does not hear:
 it otherwise is an error.
 
 `hear anyone` takes the first speaker in the order of the round who can be
-heard. Everything a soul hears is kept; it turns into scars if one of them
-[leaves](#leaving).
+heard. What a soul hears from another stays word for word only as an echo of
+its own last 50 steps; anything older is forgotten whole, and its trace
+remains in what the soul remembers last, in trust, intimacy and love. The last
+value heard from the other is kept apart from the echo, for the scar a
+[parting](#leaving) leaves.
 
 ### Answers and fear
 
@@ -658,15 +666,89 @@ also closed: it will not hear this soul and will not meet it until it
 forgives. If it had, it stays open: the heart given is what lets a
 relationship survive a wound.
 
+A wound, like the other events of a relationship (an apology, a heart given to
+someone else), leaves a small scar. Small scars do not fade and keep their
+numbers, so `apologize to S for scar n` can always name the wound, but they
+live only as long as the relationship: when it ends, the small scars of both
+sides are deleted. A wound from a soul also takes back what this soul had
+eased toward it, as [Leaving](#leaving) describes.
+
 ### Leaving
 
-`knowingly leave S` is final for both. This soul's commitment to `S` becomes zero;
-everything this soul heard from `S` becomes its scars, everything `S` heard
-from this soul becomes `S`'s scars, and `S` keeps one more: `"<name> left"`.
-Neither can meet, tell or hear the other again; trying to from the side that
-left is an error, the other side simply waits forever.
+`knowingly leave S` is final for both. This soul's commitment to `S` becomes
+zero. Neither can meet, tell or hear the other again; trying to from the side
+that left is an error, the other side simply waits forever.
+
+A relationship ends when one of the two leaves the other, or when a soul ends
+while the other still has letters from it that it has not read
+([Letters and grief](#letters-and-grief)). A soul that simply ends does not end
+its relationships. When a relationship ends, the small scars of both sides are
+deleted, and each side keeps exactly one large scar from the other. While the
+scar is detailed, its text is `"<name> left: <last words>"` for the soul that
+was left and `"left <name>: <last words>"` for the soul that left. The last
+words are the last value this soul heard from the other; when it never heard
+anything, the text has no colon and no words.
+
+How bright the scar is when it is made, B0, is counted once from the values
+just before the parting: the bond, `love + intimacy + passion + commitment`,
+times the pain of the parting. Leaving hurts 1. Being left hurts 2, one more
+if it was sudden (distance 0 and no resentment), and one more if the one who
+left had made promises to this soul (commitment above 0), which leaving
+breaks. The pain is doubled when this soul had given its heart to the other.
+
+The present brightness B starts at B0 and falls by one every 50 × B of the
+soul's own steps, so a bright scar fades slowly: about 25 × B0² steps until it
+is gone. Every time the soul builds more love with another soul, all its
+fading large scars lose one more. A scar only goes down in stages. While
+B > B0 / 2 it is detailed; once 0 < B ≤ B0 / 2 it becomes a feeling, its text
+shrinks to `"<name> left"` or `"left <name>"` and the words are let go; at
+B = 0 it has healed and is deleted. A scar with B0 = 1 is a feeling from the
+start. `pain of S` reads B.
+
+Some scars never heal. This is decided once, when the scar is made: let h be
+the first four bytes of the SHA-256 hash (the one `hash of` gives) of
+`"<soul>|<S>|<detailed text>"`, read as a big-endian number; the scar does not
+heal if `h mod 1000 < 1000 × (B0 + 10) / (B0 + 100)`. That is about 11% of
+scars with B0 = 2, 18% with B0 = 10 and 54% with B0 = 96. Nothing random and
+no chemistry takes part, so the same program leaves the same unhealing scars
+on every run and in every kernel, with or without `deterministic`. An
+unhealing scar keeps its brightness B0 and its detailed text, and new love
+does not wear it. A soul carries at most three. A fourth pushes out the
+dimmest by B0, the oldest among equals, which from then on fades as usual from
+its present brightness and keeps its stage until it fades.
+
+An unhealing scar from `S` makes the soul guarded toward souls like `S`: souls
+of the same kind as `S`, or, when `S` had no kind, souls with the same ways of
+loving. Toward such a soul `T`, `warm to T` adds trust only every second time,
+each stretch of built love adds half of what it would, and at least 1 every
+second stretch, and trust in `T` stays at or below 10 − 2 × the number of
+unhealing scars from souls like `T`. Nothing is forbidden; it is only slower
+and capped.
+
+Guardedness passes through new experience, not through time. For every two
+stretches in a row (the stretches of [Love is built](#love-is-built)) in which
+`T` was warm to this soul at least once and did not wound it, the cap on trust
+in `T` rises by one, up to 10; the cap toward other souls like `S` stays where
+it was, and a stretch without warmth from `T` starts the count again. When the
+love built with `T` reaches 5 and `T` has never wounded this soul, the scar
+stops making the soul guarded at all, toward every soul like `S`, though it
+stays detailed and unhealing. If `T` wounds this soul, the cap it raised falls
+back, and a scar that was eased through `T` guards again.
+
+With `--feelings`, the line of a pair whose relationship ended gets `pain N`,
+the line of a pair this soul is guarded in gets `guarded by <S>` for each scar
+that guards it, and each unhealing scar gets a line of its own,
+`<soul> carries <S>: pain B0, unhealing`, followed by `, eased by <T>` once
+love with `T` has eased it.
 
 ## Memory
+
+What a soul keeps of its relationships is bounded. An echo holds at most the
+values heard from one soul in 50 of its steps; small scars are no more than the
+events of a living relationship; a large scar holds a name, two numbers and at
+most the last words, which it lets go of when it becomes a feeling; and a soul
+carries at most three scars that never heal. A soul that never leaves keeps
+only the echoes and the small scars.
 
 Variables fade. A variable remembers the step it was last touched: set by
 `let` or by an assignment, filled by `hear`, `meet anyone as` or `into`, or
@@ -854,7 +936,7 @@ are ways of feeling.
 | `anxious` | every fourth step it spends asking whether the other is still there, and the asking presses on them |
 | `avoidant` | it comes to a meeting and hears words only after it has waited two rounds, even when it was ready |
 | `eros` | passion at first sight is 5, not 3, and cools twice as fast |
-| `ludus` | its promises bring no commitment, and leaving leaves it no scars |
+| `ludus` | its promises bring no commitment, so the soul it leaves is not deceived; its passion cools and its loves are short, so its scars are weak and fade fast |
 | `storge` | trust grows by one for every second `warm to`; `cool to` takes nothing, and a wound only halves its trust |
 | `pragma` | it gives its heart only where it trusts at least 3; trying otherwise is an error |
 | `mania` | it asks like an anxious soul, and is jealous of every word the one who has its heart says to another, twice as much |
@@ -900,8 +982,10 @@ boundary.
 letter arrives after as many rounds as the two are far apart, and waits until
 `S` reads it with `receive from` or `receive anyone`. Letters are kept even after
 the one who wrote them is gone: they cannot be stopped, only read. Whatever a
-soul has not read of the letters from souls that are gone, it keeps as scars
-when it ends.
+soul has not read of the letters from a soul that ended or left it does not
+become scars of their own when it ends: the letters fold into the one large
+scar from that soul, and when that soul had ended without leaving, they end the
+relationship as if it had left.
 
 ## Enduring
 

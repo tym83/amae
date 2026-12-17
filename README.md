@@ -181,7 +181,7 @@ the [reference](docs/reference.md) has all of them.
 | `give heart to b` | irreversible; `b` may now be confided in, and a wound from `b` no longer closes you |
 | `knowingly wound b` | `b` loses all calculated trust in you, half the intimacy, and gains a scar |
 | `forgive b` | open the door that a wound from `b` closed; the scar stays |
-| `knowingly leave b` | irreversible; everything each of you heard becomes scars |
+| `knowingly leave b` | irreversible; each of you keeps one scar with the last words heard, and its pain fades |
 
 Wherever a soul is named, `soul named expr` names it by a computed word:
 `tell soul named who "yes"`.
@@ -190,7 +190,7 @@ Wherever a soul is named, `soul named expr` names it by a computed word:
 
 Numbers, strings, `+ - * / %`, comparisons, `and`, `or`, `not`, and what a soul
 knows about its relationships: `trust b`, `intimacy b`, `passion b`,
-`commitment b`, `afraid of b`, `bond with b`, `scars of b`, `scar n of b`, and
+`commitment b`, `afraid of b`, `bond with b`, `scars of b`, `scar n of b`, `pain of b`, and
 `runs`, the number of earlier runs of this program. Words have `length of x`
 and `part i j of x`, the letters from `i` to `j`, counting from 1. A line is
 also a list of words: `words of x`, `word i of x`, `place of w in x` (0 when
@@ -246,8 +246,11 @@ the relationship changes.
 character from the end, for every 50 steps of neglect. Looking at it again saves
 the faded version. Waiting counts as time, so memories fade while a soul waits.
 
-**Scars.** Scars never fade and can only be read. When a soul leaves, the other
-one keeps waiting, and the program ends with a list of those still waiting.
+**Scars.** The small scars of a relationship, such as wounds and apologies, never
+fade and can only be read, but they last only as long as the relationship.
+When a soul leaves, each side keeps one large scar whose pain fades with time
+and with new love, unless it is one of the few that never heal; the one who was
+left keeps waiting, and the program ends with a list of those still waiting.
 
 **Exit codes.** 0 when every soul finished, 1 on an error, 2 when the remaining
 souls wait for each other forever, 4 when patience (`--patience=N` rounds) runs

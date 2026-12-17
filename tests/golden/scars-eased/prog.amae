@@ -1,0 +1,54 @@
+# Sven leaves Olga with a scar that never heals, and she is guarded toward
+# souls who love the way he did. Tom loves that way too, and he never wounds
+# her: once the love they build reaches 5, the scar no longer guards her,
+# though it stays.
+
+written by "scars"
+deterministic
+soul olga
+    meet sven
+    hear sven into said
+    while scars of sven == 0
+        wait
+    end
+    say "olga keeps: " + scar 1 of sven + ", pain " + pain of sven
+    meet una
+    meet tom
+    let day = 1
+    while day <= 210
+        meet tom
+        tell tom "how was your day?"
+        hear tom into answer
+        warm to tom
+        if day <= 3 or day % 70 == 0
+            say "day " + day + ": olga trusts tom " + trust tom + ", love " + love for tom
+        end
+        wait
+        wait
+        day = day + 1
+    end
+end
+
+soul sven is eros
+    meet olga
+    tell olga "I cannot stay"
+    knowingly leave olga
+end
+
+soul una is eros
+    meet olga
+end
+
+soul tom is eros
+    meet olga
+    let day = 1
+    while day <= 210
+        meet olga
+        hear olga into question
+        tell olga "better now that you ask"
+        warm to olga
+        wait
+        wait
+        day = day + 1
+    end
+end

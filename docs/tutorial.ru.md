@@ -315,7 +315,7 @@ soul ana
     tell ben "stay"
     hear ben into answer
     say "ben's answer: " + answer
-    say "ana keeps " + scars of ben + " scars:"
+    say "ana keeps " + scars of ben + " scar, pain " + pain of ben + ":"
     let i = 1
     while i <= scars of ben
         say "  " + scar i of ben
@@ -334,16 +334,17 @@ end
 
 ```output
 ben's answer: I met someone at the port
-ben keeps 1 scar: stay
-ana keeps 2 scars:
-  I met someone at the port
-  ben left
+ben keeps 1 scar: left ana: stay
+ana keeps 1 scar, pain 12:
+  ben left: I met someone at the port
 ```
 
 `leave` окончательно для обоих. Всё, что каждый слышал от другого,
 становится шрамом, а у того, кого оставили, есть ещё один: кто ушёл. Больше
 ни один из них не сможет дотянуться до другого. Шрамы нумеруются с единицы:
 `scars of ben` их считает, `scar i of ben` читает один из них.
+
+<!-- TODO ru: 7. Leaving: one large scar per side, pain of S, fading, unhealing scars and guardedness eased by new experience (see tutorial.md) -->
 
 ## 8. Память выцветает
 
@@ -846,6 +847,7 @@ a letter: from far away
 не давит на слушающего, а `send` пишет письмо: оно придёт в свой срок, и
 прочтут его через `receive`. Письма от ушедших душ нельзя остановить, можно
 только прочесть; всё непрочитанное остаётся шрамами.
+<!-- TODO ru: unread letters from a soul that ended or left fold into its one large scar (see tutorial.md, chapter 17) -->
 
 Воспоминание переписывает. Ana помнила 1999 год, а последним, что она
 услышала, прежде чем год выцвел, было 47: теперь она помнит 1997. Кроме того,

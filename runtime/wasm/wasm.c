@@ -20,6 +20,14 @@
 
 extern const Program *amae_program(void);
 
+/* The layout of the world a snapshot of this memory carries. A snapshot is
+ * the memory as it is, so a module restored from one written by a runtime
+ * with another layout would read its world wrongly: it refuses every event
+ * instead. Layout 2 keeps the echo, both brightnesses of a large scar and the
+ * unhealing mark (docs/design/scars.md 10); layout 1 kept every word heard. */
+#define AMAE_STATE_LAYOUT 2
+static volatile uint32_t state_layout = AMAE_STATE_LAYOUT;
+
 static World *world;
 static int started, ended;
 static WasmStart start;
@@ -148,6 +156,7 @@ int32_t amae_wasm_step(int32_t ptr, int32_t len) {
         r = begin(&e);
     } else {
         if (!started || ended) return AMAE_OUT_OF_ORDER;
+        if (state_layout != AMAE_STATE_LAYOUT) return AMAE_BAD_VERSION;
         now_ns = e.time_ns;
         r = amae_world_event(world, &e);
     }

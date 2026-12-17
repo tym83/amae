@@ -437,6 +437,7 @@ static int64_t offset(Value v, int64_t k) {   /* byte offset of character k */
 int t_pc(const Soul *s) { return s->pc; }
 
 static void grieve(World *w, Soul *s);
+static void soul_ends(World *w, Soul *s);
 static void heard(Soul *s, Value v);
 static int world_line(World *w, Value *line);
 
@@ -475,6 +476,9 @@ Soul *new_soul(World *w, const char *name, int64_t n, int unit) {
         || (n == 9 && !amae_memcmp(name, "heartbeat", 9));
     s->partner = -1;
     s->style = unit >= 0 ? w->p->units[unit].style : 0;
+    s->kind = unit >= 0 && w->p->units[unit].decl == D_KIND ? unit : -1;
+    s->scar_due = INT64_MAX;
+    s->echo_due = INT64_MAX;
     if (s->style & S_MANIA) w->mania = 1;
     s->mem = unit >= 0 ? new_mem(&w->p->units[unit]) : NULL;
     if (w->nsouls == w->capsouls) {
@@ -516,6 +520,8 @@ static void settle(Rel *r, Soul *owner) {
 
 #define BUILDING (3 * FADE)
 
+static int64_t stretch_love(Soul *o, Rel *r);
+
 /* Love is built. Passion is only the spark: until it has once been full,
  * nothing is built. After that, every BUILDING steps the two spend in touch,
  * with no resentment between them, add to it, and the more love there is the
@@ -523,9 +529,17 @@ static void settle(Rel *r, Soul *owner) {
 void in_touch(Rel *r, Soul *owner) {
     settle(r, owner);
     int64_t gap = owner->step - r->contact;
-    if (r->met && r->kindled && gap < FADE && !r->resentment) {
+    if (!r->ended && r->met && r->kindled && gap < FADE && !r->resentment) {
         r->close += gap;
-        while (r->close >= BUILDING) { r->close -= BUILDING; r->love += 1 + r->love / 5; }
+        while (r->close >= BUILDING) {
+            r->close -= BUILDING;
+            int64_t more = stretch_love(owner, r);
+            r->love += more;
+            if (more) love_grew(owner, r);
+        }
+    }
+    if (gap >= FADE || r->resentment) {
+        r->g_run = r->g_warmed = r->g_wounded = 0;
     }
     r->contact = owner->step;
     r->apart_counted = 0;
@@ -563,21 +577,324 @@ Rel *rel(World *w, Soul *a, Soul *b) {
         w->rels[i] = oom(amae_calloc(1, sizeof(Rel)));
         w->rels[i]->a = a->id;
         w->rels[i]->b = b->id;
+        w->rels[i]->bkind = b->kind;
+        w->rels[i]->bstyle = b->style;
+        w->rels[i]->wound.eased_by = -1;
         table_put(&w->relindex, key, 2 * sizeof(int), i);
+        if (a->nmine == a->capmine) {
+            a->capmine = a->capmine ? a->capmine * 2 : 4;
+            a->mine = oom(pf_realloc(a->mine, a->capmine * sizeof(Rel *)));
+        }
+        a->mine[a->nmine++] = w->rels[i];
     }
     Rel *r = w->rels[i];
     cool_down(r, a);
     return r;
 }
 
-Rel *rel_if(World *w, Soul *a, Soul *b) {
+/* The relationship, without cooling it down: for flags only. */
+static Rel *rel_raw(World *w, Soul *a, Soul *b) {
     char key[16];
     amae_memcpy(key, &a->id, sizeof(int));
     amae_memcpy(key + sizeof(int), &b->id, sizeof(int));
     int i = table_get(&w->relindex, key, 2 * sizeof(int));
-    if (i < 0) return NULL;
-    cool_down(w->rels[i], a);
-    return w->rels[i];
+    return i < 0 ? NULL : w->rels[i];
+}
+
+Rel *rel_if(World *w, Soul *a, Soul *b) {
+    Rel *r = rel_raw(w, a, b);
+    if (r) cool_down(r, a);
+    return r;
+}
+
+/* --------------------------------------------------------------- scars */
+
+/* Scars of two orders (docs/design/scars.md). While a relationship lives,
+ * the events in it leave small scars and what the soul heard from the other
+ * stays word for word only as an echo of its own last FADE steps. When the
+ * relationship ends, the small scars of both sides go, and each side keeps
+ * one large scar from the other: bright as the bond times the pain of the
+ * parting, fading the slower the brighter it is and with every growth of
+ * love elsewhere, unless it is one of the few that never heal. */
+
+static void sha256(const unsigned char *data, size_t len, char out[65]);
+
+/* The echo of r lets go of everything heard FADE or more of its owner's steps
+ * ago; returns the step its oldest remaining word fades at. */
+static int64_t echo_fade(Rel *r, Soul *owner) {
+    List *e = &r->heard;
+    size_t gone = 0;
+    while (gone < e->n && owner->step - r->heard_at[gone] >= FADE) drop(e->v[gone++]);
+    if (gone) {
+        amae_memmove(e->v, e->v + gone, (e->n - gone) * sizeof(Value));
+        amae_memmove(r->heard_at, r->heard_at + gone, (e->n - gone) * sizeof(int64_t));
+        e->n -= gone;
+    }
+    return e->n ? r->heard_at[0] + FADE : INT64_MAX;
+}
+
+/* The soul heard v from the other: the echo keeps it with the step. */
+void echo_hear(Rel *r, Soul *owner, Value v) {
+    if (r->ended) return;
+    if (r->has_last_word) drop(r->last_word);
+    r->last_word = keep(v);
+    r->has_last_word = 1;
+    echo_fade(r, owner);
+    list_push(&r->heard, v);
+    if (r->heard_atcap < r->heard.cap) {
+        r->heard_atcap = r->heard.cap;
+        r->heard_at = oom(pf_realloc(r->heard_at, r->heard_atcap * sizeof(int64_t)));
+    }
+    r->heard_at[r->heard.n - 1] = owner->step;
+    if (owner->step + FADE < owner->echo_due) owner->echo_due = owner->step + FADE;
+}
+
+static void echo_clear(Rel *r) {
+    for (size_t i = 0; i < r->heard.n; i++) drop(r->heard.v[i]);
+    pf_free(r->heard.v);
+    pf_free(r->heard_at);
+    amae_memset(&r->heard, 0, sizeof r->heard);
+    r->heard_at = NULL;
+    r->heard_atcap = 0;
+}
+
+static void small_scars_clear(List *l) {
+    for (size_t i = 0; i < l->n; i++) drop(l->v[i]);
+    pf_free(l->v);
+    amae_memset(l, 0, sizeof *l);
+}
+
+/* The other soul of a scar is like t: of the same kind, or, when it had no
+ * kind, with the same ways of loving. */
+static int alike(const Wound *k, int kind, int style) {
+    return k->kind >= 0 ? kind == k->kind : style == k->style;
+}
+
+/* Whether the large scar of relationship k makes its owner guarded in the
+ * living relationship r: it never heals, love has not eased it, and the
+ * other soul of r is like the one who left. */
+static int guarding(const Rel *k, const Rel *r) {
+    return k != r && !r->ended && k->wound.unhealing && k->wound.eased_by < 0
+        && alike(&k->wound, r->bkind, r->bstyle);
+}
+
+/* How many unhealing scars make `o` guarded toward the other soul of r
+ * (scars.md 6): from souls like it, not eased, and not its own. */
+static int guards(Soul *o, Rel *r) {
+    if (r->ended || !o->nwounds) return 0;
+    int n = 0;
+    for (size_t i = 0; i < o->nwounds; i++) {
+        Rel *k = o->wounds[i];
+        if (guarding(k, r)) n++;
+    }
+    return n;
+}
+
+/* Trust toward the other soul of r stays at or below 10 - 2 per guarding
+ * scar, raised by the warm stretches with it (6.1), never above 10. */
+int64_t trust_cap(Soul *o, Rel *r) {
+    int n = guards(o, r);
+    if (!n) return INT64_MAX;
+    int64_t cap = 10 - 2 * (int64_t)n + r->g_raise;
+    return cap < 10 ? cap : 10;
+}
+
+static void trust_capped(Soul *o, Rel *r) {
+    int64_t cap = trust_cap(o, r);
+    if (r->trust > cap) r->trust = cap < 0 ? 0 : cap;
+}
+
+/* The scar's text at its stage: the last words only while it is detailed. */
+static Value wound_text(World *w, Rel *r, int detailed) {
+    Soul *b = w->order[r->b];
+    Wound *k = &r->wound;
+    if (detailed && k->has_words) {
+        Value t = show(k->words);
+        return k->left ? printf_value("left %s: %.*s", b->name, (int)t.n, t.s)
+                       : printf_value("%s left: %.*s", b->name, (int)t.n, t.s);
+    }
+    return k->left ? printf_value("left %s", b->name) : printf_value("%s left", b->name);
+}
+
+static void wound_forget(Soul *o, size_t at) {
+    Wound *k = &o->wounds[at]->wound;
+    if (k->has_words) drop(k->words);
+    k->has_words = 0;
+    k->on = 0;
+    o->wounds[at] = o->wounds[--o->nwounds];
+}
+
+/* Fading (4.2): a scar's brightness falls by 1 every FADE * B of the soul's
+ * steps, and by `wear` more when its love elsewhere grew; its stage only
+ * goes down, and at 0 it is healed and gone. Unhealing scars do not fade. */
+static void scars_fade(Soul *o, int64_t wear) {
+    int64_t due = INT64_MAX;
+    for (size_t i = 0; i < o->nwounds;) {
+        Wound *k = &o->wounds[i]->wound;
+        if (k->unhealing) { i++; continue; }
+        int fell = 0;
+        while (k->b > 0 && o->step - k->fell >= FADE * k->b) { k->fell += FADE * k->b; k->b--; fell = 1; }
+        if (wear && k->b > 0) { k->b = k->b > wear ? k->b - wear : 0; fell = 1; }
+        if (fell && !k->feeling && !(k->b0 > 1 && 2 * k->b > k->b0)) {
+            k->feeling = 1;
+            if (k->has_words) drop(k->words);
+            k->has_words = 0;
+        }
+        if (k->b <= 0) { wound_forget(o, i); continue; }
+        if (k->fell + FADE * k->b < due) due = k->fell + FADE * k->b;
+        i++;
+    }
+    o->scar_due = due;
+}
+
+/* The soul's step moved on: what it heard FADE or more of its steps ago
+ * leaves the echoes, and its large scars fade. Both are looked at only when
+ * something is due, so a soul with many relationships pays nothing on the
+ * steps in between. */
+static void scars_now(Soul *o) {
+    if (o->step >= o->echo_due) {
+        int64_t due = INT64_MAX;
+        for (size_t i = 0; i < o->nmine; i++) {
+            int64_t next = echo_fade(o->mine[i], o);
+            if (next < due) due = next;
+        }
+        o->echo_due = due;
+    }
+    if (o->nwounds && o->step >= o->scar_due) scars_fade(o, 0);
+}
+
+/* The soul's built love with the other of r grew: its fading scars lose 1
+ * more (4.2), and from 5, with a soul that never wounded it, the unhealing
+ * scars from souls like that one stop making it guarded (6.1). */
+void love_grew(Soul *o, Rel *r) {
+    if (!o->nwounds) return;
+    scars_fade(o, 1);
+    if (r->love < 5 || r->ever_wounded || r->ended) return;
+    for (size_t i = 0; i < o->nwounds; i++) {
+        Rel *k = o->wounds[i];
+        if (guarding(k, r))
+            k->wound.eased_by = r->b;
+    }
+}
+
+/* The other soul of `them` wounded its owner b (6.1, 3): the raised cap and
+ * the run go back, and the scars eased through it guard again. */
+void wounded_by(Soul *b, Rel *them) {
+    them->ever_wounded = 1;
+    them->g_raise = 0;
+    them->g_run = 0;
+    them->g_warmed = 0;
+    them->g_wounded = 1;
+    for (size_t i = 0; i < b->nwounds; i++)
+        if (b->wounds[i]->wound.eased_by == them->b) b->wounds[i]->wound.eased_by = -1;
+    for (size_t i = 0; i < b->nmine; i++) trust_capped(b, b->mine[i]);
+}
+
+/* A stretch of built love with the other of r ended (6.1, 1): two warm
+ * stretches in a row without a wound raise the cap on trust by one. */
+static void guarded_stretch(Soul *o, Rel *r) {
+    if (r->g_warmed && !r->g_wounded) {
+        if (++r->g_run == 2) {
+            r->g_run = 0;
+            if (trust_cap(o, r) < 10) r->g_raise++;
+        }
+    } else {
+        r->g_run = 0;
+    }
+    r->g_warmed = 0;
+    r->g_wounded = 0;
+}
+
+/* What a stretch adds to built love: 1 + love / 5, half of it toward a soul
+ * this one is guarded against, and then at least 1 every second stretch. */
+static int64_t stretch_love(Soul *o, Rel *r) {
+    int64_t more = 1 + r->love / 5;
+    if (!guards(o, r)) { r->g_warmed = r->g_wounded = 0; return more; }
+    guarded_stretch(o, r);
+    r->g_stretches++;
+    more /= 2;
+    if (!more && r->g_stretches % 2 == 0) more = 1;
+    return more;
+}
+
+/* The large scar `o` keeps from b when their relationship ends (4, 5). */
+static void wound_make(World *w, Soul *o, Soul *b, Rel *r, int left, int64_t b0) {
+    if (o->elsewhere || b0 <= 0) return;
+    Wound *k = &r->wound;
+    amae_memset(k, 0, sizeof *k);
+    k->on = 1;
+    k->left = left;
+    k->b0 = k->b = b0;
+    k->fell = o->step;
+    k->order = ++o->scars_made;
+    k->eased_by = -1;
+    k->kind = b->kind;
+    k->style = b->style;
+    if (r->has_last_word) { k->words = keep(r->last_word); k->has_words = 1; }
+    /* decided once, by SHA-256 of "<soul>|<S>|<detailed text>" */
+    Value detailed = wound_text(w, r, 1);
+    Value said = printf_value("%s|%s|%.*s", o->name, b->name, (int)detailed.n, detailed.s);
+    char hex[65];
+    sha256((const unsigned char *)said.s, (size_t)said.n, hex);
+    uint64_t h = 0;
+    for (int i = 0; i < 8; i++) h = h << 4 | (uint64_t)(hex[i] <= '9' ? hex[i] - '0' : hex[i] - 'a' + 10);
+    k->unhealing = (h % 1000) * (uint64_t)(b0 + 100) < 1000 * (uint64_t)(b0 + 10);
+    if (!k->unhealing && !(b0 > 1 && 2 * k->b > b0)) { k->feeling = 1; if (k->has_words) drop(k->words); k->has_words = 0; }
+    if (o->nwounds == o->capwounds) {
+        o->capwounds = o->capwounds ? o->capwounds * 2 : 4;
+        o->wounds = oom(pf_realloc(o->wounds, o->capwounds * sizeof(Rel *)));
+    }
+    o->wounds[o->nwounds++] = r;
+    if (k->unhealing) {
+        /* at most 3: a fourth pushes out the dimmest, the oldest among equals */
+        int n = 0;
+        Wound *dim = NULL;
+        for (size_t i = 0; i < o->nwounds; i++) {
+            Wound *x = &o->wounds[i]->wound;
+            if (!x->unhealing) continue;
+            n++;
+            if (!dim || x->b0 < dim->b0 || (x->b0 == dim->b0 && x->order < dim->order)) dim = x;
+        }
+        if (n > 3) { dim->unhealing = 0; dim->fell = o->step; }
+        for (size_t i = 0; i < o->nmine; i++) trust_capped(o, o->mine[i]);
+    }
+    scars_fade(o, 0);
+}
+
+/* The relationship of `leaver` and `left` ends: one left the other, or ended.
+ * Brightness is counted once, from the values just before (4.1). */
+void relationship_ends(World *w, Soul *leaver, Soul *left) {
+    Rel *mine = rel(w, leaver, left), *them = rel(w, left, leaver);
+    if (mine->ended && them->ended) return;
+    int64_t bond_mine = mine->love + mine->intimacy + mine->passion + mine->commitment;
+    int64_t bond_them = them->love + them->intimacy + them->passion + them->commitment;
+    int64_t pain = 2 + (them->distance == 0 && !them->resentment) + (mine->commitment > 0);
+    if (them->gift) pain *= 2;
+    small_scars_clear(&mine->scars);
+    small_scars_clear(&them->scars);
+    echo_clear(mine);
+    echo_clear(them);
+    mine->ended = them->ended = 1;
+    wound_make(w, leaver, left, mine, 1, bond_mine * (mine->gift ? 2 : 1));
+    wound_make(w, left, leaver, them, 0, bond_them * pain);
+    if (mine->has_last_word) drop(mine->last_word);
+    if (them->has_last_word) drop(them->last_word);
+    mine->has_last_word = them->has_last_word = 0;
+}
+
+/* A soul that ended hears nothing more: its echoes go. Its relationships
+ * end only by leaving, or by the letters it left unread (scars.md 2, 4). */
+static void echoes_end(Soul *s) {
+    for (size_t i = 0; i < s->nmine; i++) echo_clear(s->mine[i]);
+    s->echo_due = INT64_MAX;
+}
+
+/* The large scar from b, its fading brought up to now; NULL when the
+ * relationship has not ended or the scar has healed. */
+static Wound *wound_from(Soul *o, Rel *r) {
+    if (!r->ended) return NULL;
+    scars_now(o);
+    return r->wound.on ? &r->wound : NULL;
 }
 
 static const char *bond_name(Rel *r) {
@@ -888,22 +1205,31 @@ Value t_bond(World *w, Soul *s, Value who) {
     return t_cstr(bond_name(rel(w, s, b)));
 }
 
+/* While the relationship lives, its small scars; after it ended, the large
+ * scar while it has not healed (scars.md 7). */
+static int64_t scars_count(Soul *s, Rel *r) {
+    if (r->ended) return wound_from(s, r) ? 1 : 0;
+    return (int64_t)r->scars.n;
+}
+
 Value t_scars(World *w, Soul *s, Value who) {
     if (POISONED(w)) return NEUTRAL;
     Soul *b = resolve(w, s, who);
     if (POISONED(w)) return NEUTRAL;
-    return t_int((int64_t)rel(w, s, b)->scars.n);
+    return t_int(scars_count(s, rel(w, s, b)));
 }
 
 Value t_scar(World *w, Soul *s, Value idx, Value who) {
     if (POISONED(w)) return NEUTRAL;
     Soul *b = resolve(w, s, who);
     if (POISONED(w)) return NEUTRAL;
-    List *scars = &rel(w, s, b)->scars;
-    if (idx.tag != T_INT || idx.i < 1 || idx.i > (int64_t)scars->n) {
+    Rel *r = rel(w, s, b);
+    List *scars = &r->scars;
+    if (idx.tag != T_INT || idx.i < 1 || idx.i > scars_count(s, r)) {
         t_fail(w, "%s has no scar number %s from %s", s->name, cs(idx), b->name);
         return NEUTRAL;
     }
+    if (r->ended) return wound_text(w, r, !r->wound.feeling);
     return scars->v[idx.i - 1];
 }
 
@@ -1332,6 +1658,10 @@ Value t_feeling(World *w, Soul *s, int what, Value who) {
     case F_CROSSINGS: return t_int(r->crossings);
     case F_CHEMISTRY: return t_int(r->chemistry);
     case F_LOVE: return t_int(r->love);
+    case F_PAIN: {
+        Wound *k = wound_from(s, r);
+        return t_int(k ? k->b : 0);
+    }
     case F_PHASE:
         /* Helen Fisher's lust, attraction and attachment, and the love that
          * is built on them */
@@ -1349,8 +1679,6 @@ Value t_feeling(World *w, Soul *s, int what, Value who) {
     }
     }
 }
-
-static void sha256(const unsigned char *data, size_t len, char out[65]);
 
 Value t_lineage(World *w) { if (POISONED(w)) return NEUTRAL; return t_cstr(w->p->lineage ? w->p->lineage : ""); }
 Value t_source(World *w) { if (POISONED(w)) return NEUTRAL; return t_cstr(w->p->source); }
@@ -1435,8 +1763,7 @@ int t_goodbye_with(World *w, Soul *s, Value code) {
         return 0;
     }
     w->ending = (int)code.i;
-    grieve(w, s);
-    s->done = 1;
+    soul_ends(w, s);
     return 1;
 }
 
@@ -1474,7 +1801,7 @@ int t_first(World *w, Soul *s, int to) {
 }
 
 int t_wait(World *w, Soul *s) { if (POISONED(w)) return 0; advance(s); return 1; }
-int t_goodbye(World *w, Soul *s) { if (POISONED(w)) return 0; grieve(w, s); s->done = 1; return 1; }
+int t_goodbye(World *w, Soul *s) { if (POISONED(w)) return 0; soul_ends(w, s); return 1; }
 int t_silence(World *w, Soul *s) { if (POISONED(w)) return 0; (void)s; return 0; }
 
 int t_recall(World *w, Soul *s, const Ins *ins) {
@@ -1700,7 +2027,7 @@ int t_receive(World *w, Soul *s, const Ins *ins) {
         if (writer->elsewhere) away_read(w, writer, l);
         store(&s->mem[ins->var], l->v, s->step);
         if (ins->var2 >= 0) store(&s->mem[ins->var2], name_of(writer), s->step);
-        list_push(&r->heard, l->v);
+        echo_hear(r, s, l->v);
         heard(s, l->v);
         in_touch(r, s);
         advance(s);
@@ -1714,16 +2041,42 @@ int t_receive(World *w, Soul *s, const Ins *ins) {
     return 0;
 }
 
-/* Letters from souls that are gone cannot be stopped, only read: whatever a
- * soul has not read of them when it ends stays with it as scars. */
+/* Letters from souls that are gone cannot be stopped, only read. Whatever a
+ * soul has not read of them, from a soul that ended or left it, does not
+ * become scars of its own: the letters are heard into the echo, newest last,
+ * and fold into the one large scar from that soul (scars.md 4). A writer
+ * that ended without leaving ends the relationship this way, as if it had
+ * left: the reader is the one who was left. */
+void letters_fold(World *w, Soul *s, Soul *writer) {
+    Rel *r = rel_raw(w, s, writer);
+    int any = 0;
+    for (size_t i = 0; i < s->nletters; i++) {
+        Letter *l = &s->letters[i];
+        if (l->read || l->from != writer->id) continue;
+        l->read = 1;
+        any = 1;
+        if (writer->elsewhere) away_read(w, writer, l);
+        if (r) echo_hear(r, s, l->v);
+    }
+    if (any && (!r || !r->ended)) relationship_ends(w, writer, s);
+}
+
 static void grieve(World *w, Soul *s) {
     for (size_t i = 0; i < s->nletters; i++) {
         Letter *l = &s->letters[i];
-        if (l->read || !w->order[l->from]->done) continue;
-        l->read = 1;
-        if (w->order[l->from]->elsewhere) away_read(w, w->order[l->from], l);
-        list_push(&rel(w, s, w->order[l->from])->scars, l->v);
+        if (l->read) continue;
+        Soul *writer = w->order[l->from];
+        if (writer->done) { letters_fold(w, s, writer); continue; }
+        Rel *theirs = rel_raw(w, writer, s);
+        if (theirs && theirs->left) letters_fold(w, s, writer);
     }
+}
+
+/* A soul ends: its unread letters fold, and nothing more is heard. */
+static void soul_ends(World *w, Soul *s) {
+    grieve(w, s);
+    s->done = 1;
+    echoes_end(s);
 }
 
 int t_apologize(World *w, Soul *s, const Ins *ins, Value scar) {
@@ -1753,9 +2106,9 @@ int t_apologize(World *w, Soul *s, const Ins *ins, Value scar) {
     }
     them->resentment = 0;
     mine->shame = 0;
-    them->trust++;
-    if (them->love) them->love++;     /* what love lives through, it is built of */
-    if (mine->love) mine->love++;
+    if (them->trust < trust_cap(b, them)) them->trust++;
+    if (them->love) { them->love++; love_grew(b, them); }    /* what love lives through, it is built of */
+    if (mine->love) { mine->love++; love_grew(s, mine); }
     list_push(&them->scars, printf_value("%s apologized for: wounded by %s", s->name, s->name));
     advance(s);
     return 1;
@@ -2286,7 +2639,7 @@ static int try_transfer(World *w, Soul *snd, Soul *rcv) {
     if (POISONED(w)) return 0;
     store(&rcv->mem[ri->var], value, rcv->step);
     if (ri->var2 >= 0) store(&rcv->mem[ri->var2], name_of(snd), rcv->step);
-    list_push(&rr->heard, value);
+    echo_hear(rr, rcv, value);
     heard(rcv, value);
     in_touch(rs, snd);
     in_touch(rr, rcv);
@@ -2369,10 +2722,15 @@ int t_feel(World *w, Soul *s, const Ins *ins) {
         if (go != AWAY_GO) return 0;
     }
     switch (ins->op) {
-    case OP_WARM:
-        if (s->style & S_STORGE) { if (++s->warmth_owed % 2 == 0) mine->trust++; }
-        else mine->trust++;
+    case OP_WARM: {
+        int gives = s->style & S_STORGE ? ++s->warmth_owed % 2 == 0 : 1;
+        /* guarded toward b: trust only every second time, and capped (scars.md 6) */
+        if (gives && guards(s, mine) && ++mine->g_warms % 2 == 1) gives = 0;
+        if (gives && mine->trust < trust_cap(s, mine)) mine->trust++;
+        Rel *them = rel_raw(w, b, s);
+        if (them) them->g_warmed = 1;
         break;
+    }
     case OP_COOL: if (mine->trust > 0 && !(s->style & S_STORGE)) mine->trust--; break;
     case OP_PROMISE: if (!(s->style & S_LUDUS)) mine->commitment++; break;
     case OP_GIVE:
@@ -2388,6 +2746,7 @@ int t_feel(World *w, Soul *s, const Ins *ins) {
             Rel *before = rel_if(w, s, c);
             if (!before || !before->gift) continue;
             before->gift = 0;
+            if (before->ended) continue;
             list_push(&before->scars, printf_value("gave my heart to %s", b->name));
             list_push(&rel(w, c, s)->scars, printf_value("%s gave their heart to %s", s->name, b->name));
         }
@@ -2409,20 +2768,18 @@ int t_feel(World *w, Soul *s, const Ins *ins) {
         Rel *them = rel(w, b, s);
         them->trust = b->style & S_STORGE ? them->trust / 2 : 0;
         them->intimacy /= 2;
-        list_push(&them->scars, printf_value("wounded by %s", s->name));
+        if (!them->ended) list_push(&them->scars, printf_value("wounded by %s", s->name));
         if (!them->gift && !(b->style & S_AGAPE) && them->love < 3) them->closed = 1;
         them->resentment = !(b->style & S_AGAPE) && them->love < 6;
         if (them->gift) mine->shame = 1;
+        wounded_by(b, them);
         break;
     }
     case OP_LEAVE: {
         Rel *them = rel(w, b, s);
+        relationship_ends(w, s, b);
         mine->left = 1;
         mine->commitment = 0;
-        if (!(s->style & S_LUDUS))
-            for (size_t i = 0; i < mine->heard.n; i++) list_push(&mine->scars, mine->heard.v[i]);
-        for (size_t i = 0; i < them->heard.n; i++) list_push(&them->scars, them->heard.v[i]);
-        list_push(&them->scars, printf_value("%s left", s->name));
         them->abandoned = 1;
         break;
     }
@@ -2436,8 +2793,7 @@ int t_feel(World *w, Soul *s, const Ins *ins) {
 static int step_soul(World *w, Soul *s) {
     if (!current(w, s)) {
         if (s->nframes) { finish_ritual(w, s, t_int(0)); return 1; }
-        grieve(w, s);
-        s->done = 1;
+        soul_ends(w, s);
         return 1;
     }
     if (!still_together(w, s)) return 1;
@@ -2497,15 +2853,27 @@ static void feelings(World *w) {
         if (!r->met || w->order[r->a]->elsewhere) continue;   /* their side is told where they live */
         Soul *a = w->order[r->a], *b = w->order[r->b];
         cool_down(r, a);
-        amae_printf(2, "%s -> %s: %s; trust %lld, intimacy %lld, passion %lld, commitment %lld, scars %zu",
+        amae_printf(2, "%s -> %s: %s; trust %lld, intimacy %lld, passion %lld, commitment %lld, scars %lld",
                 a->name, b->name, bond_name(r), (long long)r->trust, (long long)r->intimacy,
-                (long long)r->passion, (long long)r->commitment, r->scars.n);
+                (long long)r->passion, (long long)r->commitment, (long long)scars_count(a, r));
         const char *sep = ", ";
         if (r->gift) { amae_printf(2, "%sheart given", sep); }
         if (r->closed) { amae_printf(2, "%sclosed", sep); }
         if (r->left) { amae_printf(2, "%sleft", sep); }
         if (r->abandoned) { amae_printf(2, "%sabandoned", sep); }
+        Wound *k = wound_from(a, r);
+        if (r->ended) { amae_printf(2, "%spain %lld", sep, (long long)(k ? k->b : 0)); }
+        for (size_t j = 0; j < a->nwounds; j++) {
+            Rel *g = a->wounds[j];
+            if (guarding(g, r))
+                amae_printf(2, "%sguarded by %s", sep, w->order[g->b]->name);
+        }
         pf_write(2, "\n", 1);
+        if (k && k->unhealing) {
+            amae_printf(2, "%s carries %s: pain %lld, unhealing", a->name, b->name, (long long)k->b0);
+            if (k->eased_by >= 0) amae_printf(2, ", eased by %s", w->order[k->eased_by]->name);
+            pf_write(2, "\n", 1);
+        }
     }
 }
 
@@ -2666,6 +3034,7 @@ static int one_round(World *w) {
     for (size_t k = 0; k < nalive; k++) {
         Soul *s = list[k];
         s->step++;
+        scars_now(s);
         int pc = s->pc;
         if (s->style & (S_ANXIOUS | S_MANIA) && s->step % 4 == 0) {
             /* it spends this step asking whether the other is still there */

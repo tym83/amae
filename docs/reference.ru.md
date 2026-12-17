@@ -116,6 +116,8 @@ bytes durable interrupt
 [аргументы программы](#аргументы-и-часы) только в душе, у которой нет
 переменной с именем `arguments`.
 
+<!-- TODO ru: Contextual pain of S and pain variables -->
+
 `elsewhere` и `machine` не зарезервированы. По проекту слово `elsewhere`
 после `soul NAME is` появится во второй стадии, а `machine` после `ask` — в
 третьей; в первой стадии ни одна из этих конструкций не реализована.
@@ -217,6 +219,8 @@ bytes durable interrupt
 
 `S` здесь — либо имя души, написанное прямо в коде, либо `soul named <expr>`,
 то есть имя, вычисленное во время работы программы.
+
+<!-- TODO ru: table rows `scars of S`, `pain of S`, `scar n of S` after a relationship ended -->
 
 | Выражение | Значение |
 |---|---|
@@ -540,6 +544,8 @@ tell soul named ("w" + 2) "start"
 услышать. Всё услышанное душа хранит; если одна из двух [уйдёт](#уход), это
 обратится в шрамы.
 
+<!-- TODO ru: Hearing: the 50-step echo and the last value kept for the scar -->
+
 ### Ответы и страх
 
 Каждая душа считает, сколько раз она заговаривала с другой, так и не
@@ -677,6 +683,8 @@ Amaenetes и операторы.
 
 ### Раны
 
+<!-- TODO ru: Wounds: small scars and guardedness rollback -->
+
 `knowingly wound S` меняет то, какой `S` видит эту душу: доверие `S` падает до
 нуля, близость делится пополам (с округлением вниз), у `S` остаётся шрам
 `"wounded by <name>"`, а вместе с ним и обида на рану. Если `S` не отдавала
@@ -687,6 +695,8 @@ Amaenetes и операторы.
 
 ### Уход
 
+<!-- TODO ru: Leaving: large scars, brightness, unhealing, pain and guardedness -->
+
 `knowingly leave S` — это навсегда, для обеих. Верность этой души `S` обнуляется; всё,
 что эта душа слышала от `S`, становится её шрамами, всё, что `S` слышала от
 этой души, становится шрамами `S`, и у `S` остаётся ещё один:
@@ -695,6 +705,8 @@ Amaenetes и операторы.
 оставленная просто ждёт вечно.
 
 ## Память
+
+<!-- TODO ru: Memory: 50-step relationship echo -->
 
 Переменные выцветают. Переменная помнит шаг, на котором её трогали в последний
 раз: присвоили через `let` или простое присваивание, наполнили через `hear`,
@@ -877,6 +889,8 @@ amae: line 3: a and b cannot get along: here a tells b, but at line 7 b tells a
 
 ## Как любят
 
+<!-- TODO ru: Ways of loving: ludus carries fading scars -->
+
 ```
 soul ana is anxious and agape
 kind pod is avoidant
@@ -933,6 +947,8 @@ end
 ошибка, и в ней названа граница.
 
 ## Письма и горе
+
+<!-- TODO ru: Unread letters fold into one large scar -->
 
 `send S e` пишет `S` письмо и сразу идёт дальше, не дожидаясь `S`. Письмо
 приходит через столько раундов, насколько души далеки друг от друга, и ждёт,

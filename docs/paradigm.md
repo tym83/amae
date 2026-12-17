@@ -517,3 +517,33 @@ same [Documentation test](../tests/test_amae.py) used for the tutorial.
 Deployment tests check these commands against rendered local manifests,
 without applying them. `make`, `make test` and unittest discovery validate
 this checkout; they do not rerun the historical cluster conformance experiment.
+
+## Scars of two orders
+
+A relationship remembers in two ways. While it lives, what one soul hears from
+the other stays word for word only as an echo of the last 50 steps, and the
+events of the relationship, such as wounds, apologies and a heart given to
+someone else, leave small scars that keep their numbers, so an apology can
+always name the wound. Nothing of this grows without bound: a soul that never
+leaves keeps only its echoes and its small scars, which is what lets a program
+live as long as a kernel.
+
+When a relationship ends, because one soul left the other or ended with
+letters still unread, the small scars go and each side keeps one large scar.
+It holds the last words, and its pain is the bond the two had times how much
+the parting hurt: being left hurts more than leaving, and suddenness, broken
+promises and a given heart add to it. The pain fades with time, more slowly
+the brighter the scar is, and every growth of love with someone else wears it
+further; at half its first brightness the scar forgets the words and keeps
+only who left, and at zero it heals.
+
+A few scars never heal. Which ones is decided by SHA-256 of the two names and
+the scar's text, so it depends only on the lineage of the program and is the
+same in every kernel. A soul carries at most three, and they make it guarded
+toward souls like the one who left: trust grows more slowly and stops under a
+cap, and love is built at half speed. Time does not lower this guard, but new
+experience does. Warm stretches without wounds raise the cap toward the soul
+that was warm, great love with a soul that never wounded lifts the guard
+altogether, and a wound from that soul brings it back. The scar itself stays.
+These scars belong to the runtime and are separate from the counters that
+counsel keeps for Kubernetes objects.

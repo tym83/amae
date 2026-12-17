@@ -1,3 +1,4 @@
 amae: line 5, a: a left b; there is nothing more to do
-a -> b: infatuation; trust 0, intimacy 0, passion 3, commitment 0, scars 0, left
-b -> a: infatuation; trust 0, intimacy 0, passion 3, commitment 0, scars 1, abandoned
+a -> b: infatuation; trust 0, intimacy 0, passion 3, commitment 0, scars 1, left, pain 3
+b -> a: infatuation; trust 0, intimacy 0, passion 3, commitment 0, scars 1, abandoned, pain 9
+b carries a: pain 9, unhealing

@@ -1,0 +1,23 @@
+# Goes leaves Stays. The scar is detailed while its pain is above half of
+# what it was, then only a feeling, and at zero it heals.
+
+written by "scars"
+deterministic
+soul stays
+    meet goes
+    hear goes into said
+    let last = 0 - 1
+    while scars of goes > 0
+        if pain of goes != last
+            last = pain of goes
+            say "pain " + last + ": " + scar 1 of goes
+        end
+    end
+    say "healed: scars " + scars of goes + ", pain " + pain of goes
+end
+
+soul goes
+    meet stays
+    tell stays "I have to go"
+    knowingly leave stays
+end

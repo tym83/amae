@@ -1,0 +1,48 @@
+# Ivo leaves Mara. Her scar fades with time, and every time the love she
+# builds with Lev grows, it fades by one more.
+
+written by "scars"
+deterministic
+soul mara
+    meet ivo
+    hear ivo into said
+    while scars of ivo == 0
+        wait
+    end
+    say "mara keeps: " + scar 1 of ivo + ", pain " + pain of ivo
+    meet lev
+    let day = 1
+    while scars of ivo > 0
+        meet lev
+        tell lev "how was your day?"
+        hear lev into answer
+        if day % 20 == 0
+            say "day " + day + ": love " + love for lev + ", pain " + pain of ivo + ", " + scar 1 of ivo
+        end
+        wait
+        day = day + 1
+    end
+    say "day " + day + ": love " + love for lev + ", healed: scars " + scars of ivo + ", pain " + pain of ivo
+    meet lev
+    tell lev "stop"
+end
+
+soul ivo
+    meet mara
+    tell mara "I have to go"
+    knowingly leave mara
+end
+
+soul lev
+    meet mara
+    let going = 1
+    while going
+        meet mara
+        hear mara into question
+        if question == "stop"
+            going = 0
+        else
+            tell mara "better now that you ask"
+        end
+    end
+end
