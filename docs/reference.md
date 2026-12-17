@@ -1680,11 +1680,14 @@ functions of `amae` and exports `memory`, `amae_init`, `amae_alloc` and
 `amae_step`; `wasm_amae_interface m` gives back `""` for such a module and
 the problem otherwise. What the kernel still owes a module between steps
 (armed timers, unanswered requests, letters waiting in both directions and
-the presence of peers) is its *debt*, 131,816 bytes in the layout
-`wasm_layout` describes:
+the presence of peers) is its *debt*. The default layout is 131,816 bytes; the opt-in host-request
+layout is 197,296 bytes. `wasm_layout` describes both:
 
 | Ritual | Arguments and result |
 |---|---|
+| `wasm_debt host_requests` | Creates zeroed debt. Flag 0 keeps automatic ENOSYS answers; flag 1 leaves requests to the host. Set this at instance creation, before imports. |
+| `wasm_request debt, index` | Inspects a pending host request by zero-based index: `{"error", "id", "op", "arg1", "arg2", "bytes"}`. The payload is a copy. |
+| `wasm_host_requests debt` | 1 if the instance debt leaves requests to the host, otherwise 0. |
 | `wasm_event_start clock, strings, config` | The start event; `strings` holds the arguments and the environment, and `config` is `[interface version, runs, round budget, memory limit in pages, absence ns, seed, wall-clock ns]`. |
 | `wasm_next_event debt, hears, moment` | `[kind, event, earliest]`: the next event the debt owes, in the order of the contract (answers, letters, space, presence, timers, continue), or kind 0 with the earliest armed deadline. |
 | `wasm_settle debt, e, result` | The debt after event `e` was delivered and its step gave `result`. |
@@ -1694,8 +1697,37 @@ the presence of peers) is its *debt*, 131,816 bytes in the layout
 | `wasm_memory_set inst, mem` | An instance whose memory is a restored snapshot's. |
 | `wasm_module_id module` | The identity of a module: FNV-1a-64 of its bytes. |
 
-A snapshot written by lib/wasm.amae carries source 2, and wasm3 and WAMR
-restore it, as lib/wasm.amae restores theirs. The reference host
+With `perform wasm_debt with 1 into debt`, `wasm_next_event` leaves every
+request pending instead of making an ENOSYS answer; letters, presence,
+timers and continue events still run. `wasm_host_import` copies a
+`lineage_write` payload immediately, so changing module memory cannot change
+the queued write. `arg1` is the generation, memory offset, or slot;
+`arg2` is the write length or start generation (0 for read and stop).
+The queue holds 16 requests; a write carries at most 4,084 bytes. Duplicate
+IDs return -22 and a full queue returns -11, without adding a request.
+Enable this mode before the first import: old debt cannot recover omitted
+arguments or bytes after a request has already been accepted.
+
+The host reads `wasm_request`, performs the operation, and delivers an answer
+event to the module's `amae_step`: kind 5 at offset 0, clock u64 at 8,
+request ID u32 at 16, answer byte count u32 at 20, and answer bytes at 24
+(starting with the signed i32 status). Pad the event to four bytes. After
+that step returns, call `wasm_settle debt, event, result` to remove the
+matching ID. Other requests and their payloads retain queue order. Do not
+settle an answer before delivery or clear the request count by hand.
+
+Default snapshots remain byte-compatible v1 (`AMASNAP1`, 131,816-byte debt)
+and move between Amae, wasm3 and WAMR. Host-request debt deliberately uses
+v2 (`AMASNAP2`, 197,296-byte debt): the same 72-byte header, extended debt
+and memory, with the extension covered by the checksum. Only this Amae
+reader supports v2; the existing C hosts reject it. The 2 MiB snapshot slot
+allows at most 28 memory pages in this mode (the `"host_pages"` entry returned by `wasm_layout`),
+versus 29 for v1. `wasm_snapshot` returns empty bytes if a host-mode
+snapshot requests more than 28 pages or its memory exceeds that size. The extension begins at debt offset 131816: u32 flag 1,
+u32 reserved 0, then 16 records of 4092 bytes (u32 arg2, u32 payload length,
+4084 payload bytes); the original 12-byte request records stay at offset
+168. The reader checks version, sizes, flags, counts and payload lengths.
+A snapshot written by lib/wasm.amae carries source 2. The reference host
 `tests/wasm/host-amae/amae-wasm` takes the command line of the C hosts of
 `tests/wasm/`, so the same tests run the three engines. `make
 test-wasm-interp` runs the operating system's module set, the specification

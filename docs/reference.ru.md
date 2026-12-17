@@ -1775,3 +1775,5 @@ $ bin/tc machine.amae --link fp.o
 <!-- TODO ru: kernel handoff C functions -->
 
 <!-- TODO ru: kernel liveness duty -->
+
+<!-- TODO ru: wasm host requests and v2 snapshots -->
