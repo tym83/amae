@@ -150,6 +150,10 @@ def wasm_hosts():
 
 
 class Wasm(unittest.TestCase):
+    def setUp(self):
+        # Check the hosts before building: the module needs wasm-ld, which only the wasm job installs.
+        wasm_hosts()
+
     def test_protocol_start_event_reaches_the_program(self):
         with tempfile.TemporaryDirectory(prefix='amae-start-args-wasm-') as tmp:
             module = build(ARGS, tmp, 'wasm')
