@@ -1439,6 +1439,7 @@ ritual wasm_code bin, origin, last, ctx
     durable leb_byte = 0
     durable leb_len = 0
     durable leb_small = bytes 0
+    durable origin = origin
     durable upto = last
     durable counting = ctx[1]
     durable ot = ctx[2]
@@ -3161,6 +3162,7 @@ ritual wasm_invoke m, inst, f, given
     durable regs = inst[6]
     durable i = 0
     while i < length of args
+        recall f inst
         put u64 args[i + 1] at (i * 8) in stk
         i = i + 1
     end
@@ -4864,6 +4866,7 @@ ritual wasm_event_start clock, strings, config
     durable w = 0
     # the size first, then the bytes
     while k < n
+        recall clock
         len = u32 pos of s
         size = size + 4 + len + (4 - len % 4) % 4
         pos = pos + 4 + len
@@ -4873,6 +4876,7 @@ ritual wasm_event_start clock, strings, config
     pos = pos + 4
     k = 0
     while k < envs * 2
+        recall clock
         len = u32 pos of s
         size = size + 4 + len + (4 - len % 4) % 4
         pos = pos + 4 + len
@@ -4966,6 +4970,7 @@ ritual wasm_next_event debt, hears, moment
     end
     k = 0
     while k < u32 136 of d
+        recall moment
         if earliest == -1 or (u64 (8 + k * 8) of d) ult earliest
             earliest = u64 (8 + k * 8) of d
         end
@@ -5099,6 +5104,7 @@ ritual wasm_host_import debt, mem, op, args, refusing
         end
         k = 0
         while k < n
+            recall op
             if u32 (168 + k * 12) of d == a[1]
                 give back [0 - 22, d]
             end

@@ -392,6 +392,7 @@ ritual term_holds node, term
     end
     let i = 1
     while i <= length of expressions
+        recall node
         perform meets with labels, expressions[i] into ok
         if not ok
             give back 0
@@ -465,6 +466,7 @@ ritual unfit pod, node, wants, left, ports
     let names = keys of wants
     let i = 1
     while i <= length of names
+        recall node pod ports
         if wants[names[i]] > 0
             if place of names[i] in left == 0
                 give back "no " + names[i]
@@ -481,6 +483,8 @@ ritual unfit pod, node, wants, left, ports
     names = keys of selector
     i = 1
     while i <= length of names
+        recall ports
+        recall pod node
         if place of names[i] in labels == 0
             give back "node selector"
         end
@@ -498,6 +502,8 @@ ritual unfit pod, node, wants, left, ports
     perform field with node["spec"], "taints", [] into taints
     i = 1
     while i <= length of taints
+        recall ports
+        recall pod
         perform tolerates with tolerations, taints[i] into ok
         if not ok
             give back "taint " + taints[i]["key"]
@@ -1011,6 +1017,7 @@ ritual skew pod, node, c, around
     let fewest = counts[doms[1]]
     i = 1
     while i <= length of doms
+        recall pod chooser d
         if counts[doms[i]] < fewest
             fewest = counts[doms[i]]
         end
@@ -1030,6 +1037,7 @@ ritual allows pod, node
     let names = keys of selector
     let i = 1
     while i <= length of names
+        recall pod node
         if place of names[i] in labels == 0
             give back 0
         end
@@ -1133,6 +1141,7 @@ ritual partner_of pod
     let owner = owners[1]
     let i = 1
     while i <= length of owners
+        recall pod
         perform field with owners[i], "controller", 0 into leads
         if leads
             owner = owners[i]

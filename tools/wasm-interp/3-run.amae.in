@@ -87,6 +87,7 @@ ritual wasm_invoke m, inst, f, given
     durable regs = inst[6]
     durable i = 0
     while i < length of args
+        recall f inst
         put u64 args[i + 1] at (i * 8) in stk
         i = i + 1
     end

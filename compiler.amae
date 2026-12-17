@@ -253,6 +253,8 @@ ritual lex_number
     end
     let value = digits
     while length of value > 1 and part 1 1 of value == "0"
+        recall digits
+        recall q
         value = part 2 (length of value) of value
     end
     if length of value > 19 or (length of value == 19 and value > "9223372036854775807")
@@ -2932,6 +2934,9 @@ ritual compare a, b
     perform script_with with b, name_a into sb
     let i = 1
     while i <= length of sa
+        recall sb
+        recall name_a
+        recall name_b
         if sa[i][4] > 0
             give back 0
         end
@@ -2940,6 +2945,9 @@ ritual compare a, b
     end
     i = 1
     while i <= length of sb
+        recall sa
+        recall name_a
+        recall name_b
         if sb[i][4] > 0
             give back 0
         end

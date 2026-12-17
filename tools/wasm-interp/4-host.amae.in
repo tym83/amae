@@ -203,6 +203,7 @@ ritual wasm_event_start clock, strings, config
     durable w = 0
     # the size first, then the bytes
     while k < n
+        recall clock
         len = u32 pos of s
         size = size + 4 + len + (4 - len % 4) % 4
         pos = pos + 4 + len
@@ -212,6 +213,7 @@ ritual wasm_event_start clock, strings, config
     pos = pos + 4
     k = 0
     while k < envs * 2
+        recall clock
         len = u32 pos of s
         size = size + 4 + len + (4 - len % 4) % 4
         pos = pos + 4 + len
@@ -305,6 +307,7 @@ ritual wasm_next_event debt, hears, moment
     end
     k = 0
     while k < u32 136 of d
+        recall moment
         if earliest == -1 or (u64 (8 + k * 8) of d) ult earliest
             earliest = u64 (8 + k * 8) of d
         end
@@ -438,6 +441,7 @@ ritual wasm_host_import debt, mem, op, args, refusing
         end
         k = 0
         while k < n
+            recall op
             if u32 (168 + k * 12) of d == a[1]
                 give back [0 - 22, d]
             end
