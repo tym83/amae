@@ -901,6 +901,14 @@ ritual e_primary
         perform tmp with "t_feeling(w, s, " + word at of kinds + ", " + who + ")" into t
         give back t
     end
+    if v == "pain"
+        if place of "pain" in note ("as " + note "u") == 0
+            perform expect_word with "of"
+            perform e_target into who
+            perform tmp with "t_feeling(w, s, F_PAIN, " + who + ")" into t
+            give back t
+        end
+    end
     if v == "now"
         perform tmp with "t_now(w)" into t
         give back t
