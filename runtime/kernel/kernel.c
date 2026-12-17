@@ -165,7 +165,7 @@ void kl_fault_report(uint64_t vector, uint64_t rip, uint64_t address) {
 }
 
 static _Noreturn void stop(const char *why) {
-    char b[160];
+    char b[288];
     line(b, (size_t)amae_snprintf(b, sizeof b, "STOP kernel=relations cpu=%d %s\n",
             has_cpu() ? me()->slot : -1, why));
     for (;;) __asm__ volatile("cli; hlt");
@@ -291,16 +291,27 @@ static void grant(const char *name, uint64_t base, uint64_t len, unsigned flags)
 
 /* The boot record's version and bounds, then the grants of the partition
  * record (6.4): its regions by the spec's names, the ports of its devices,
- * and the kernel's own memory, which page tables map and `region` does not. */
+ * and the kernel's own memory, which page tables map and `region` does not.
+ * A refusal names each value it read beside the one it expected, so the
+ * starter can tell a moved table from a changed magic or version. */
+typedef unsigned long long Ull;
+static char refusal[200];
 static const char *setup(const unsigned char *b) {
     const unsigned char *t = (const unsigned char *)kl_rd(b, SO_BOOTINFO_PTABLE, 8);
-    if (kl_rd(b, SO_BOOTINFO_MAGIC,
-            8) != ((uint64_t)BOOTINFO_MAGIC_HI << 32 | BOOTINFO_MAGIC_LO)) return
-                    "boot record without its magic";
-    if ((uint64_t)t != PTABLE_ADDR || kl_rd(t, SO_PTABLE_MAGIC,
-            8) != ((uint64_t)PTABLE_MAGIC_HI << 32 | PTABLE_MAGIC_LO) ||
-        kl_rd(t, SO_PTABLE_SPEC_VERSION, 4) != SPEC_VERSION)
-        return "partition table of another version";
+    uint64_t bmagic = kl_rd(b, SO_BOOTINFO_MAGIC, 8), at = (uint64_t)t,
+            bwant = (uint64_t)BOOTINFO_MAGIC_HI << 32 | BOOTINFO_MAGIC_LO,
+            want = (uint64_t)PTABLE_MAGIC_HI << 32 | PTABLE_MAGIC_LO;
+    if (bmagic != bwant) return amae_snprintf(refusal, sizeof refusal,
+            "boot record without its magic: record=%llx magic=%llx want=%llx",
+            (Ull)(uint64_t)b, (Ull)bmagic, (Ull)bwant), refusal;
+    /* a record that names another table is not read through */
+    uint64_t magic = at == PTABLE_ADDR ? kl_rd(t, SO_PTABLE_MAGIC, 8) : 0,
+            version = at == PTABLE_ADDR ? kl_rd(t, SO_PTABLE_SPEC_VERSION, 4) : 0;
+    if (at != PTABLE_ADDR || magic != want || version != SPEC_VERSION)
+        return amae_snprintf(refusal, sizeof refusal, "partition table of another version: "
+                "record=%llx table=%llx want=%llx magic=%llx want=%llx version=%llu want=%llu",
+                (Ull)(uint64_t)b, (Ull)at, (Ull)PTABLE_ADDR, (Ull)magic, (Ull)want, (Ull)version,
+                (Ull)SPEC_VERSION), refusal;
     int k = (int)kl_rd(b, SO_BOOTINFO_KERNEL, 4), nr = (int)kl_rd(t, SO_PTABLE_NREGION, 1);
     int nd = (int)kl_rd(t, SO_PTABLE_NDEVICE, 1);
     if (k >= (int)kl_rd(t, SO_PTABLE_NPART,

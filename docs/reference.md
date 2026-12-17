@@ -1297,6 +1297,19 @@ Multiboot test kernel, embeds the operating system's accepted handoff blob in
 operating system comes from `tests/kernel/os.sh`, which checks it out at the
 commit `tests/limits.json` pins.
 
+When processor 0 cannot accept the boot record or the partition table, the
+kernel prints one `STOP` line on COM3 and halts. The line names the values it
+read and the values it expected:
+
+```
+STOP kernel=relations cpu=-1 partition table of another version: record=30020000 table=50000000 want=50000000 magic=cc42545053464c45 want=4c42545053464c45 version=1 want=1
+```
+
+Here the table is at the right address and has the right version, but bit 63
+of its magic is set: the magic was changed after the table was written. The check is
+described in docs/design/kernel.md, section 11, and
+`python3 tests/kernel/test_restart.py` runs it in a hosted process.
+
 ### One world per processor
 
 The kernel runs one world on each of its two processors. A soul lives in the

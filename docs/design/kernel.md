@@ -701,6 +701,30 @@ back to the previous one in the boot slots. Rollback to graph-b is the same
 mechanism: graph-b's generation stays in the lineage and boot slots, and
 `rollback-to-graph-b` in `make test-kernel` exercises it.
 
+Before processor 0 builds anything, `kernel_main` checks the boot record and
+the partition table, and a refusal names every value it compared beside the
+value it expected, so the kernel that started this one can tell a table at
+another address from a changed magic or version without reading memory over
+a debugger:
+
+```
+STOP kernel=relations cpu=-1 boot record without its magic: record=30020000 magic=1122334455667788 want=544f4f4253464c45
+STOP kernel=relations cpu=-1 partition table of another version: record=30020000 table=50000000 want=50000000 magic=cc42545053464c45 want=4c42545053464c45 version=1 want=1
+```
+
+`record` is the address of the boot record in `rdi`, `table` the table address
+the record names, `magic` and `version` the words read from the table, each
+followed by the value the kernel expects. When the record names a table at
+another address, the kernel does not read through it and prints `magic=0`
+and `version=0`. The prefix of each line stays as before, so parsers that
+match it keep working. A second start in the same partition, the way the
+leader restarts the kernel with its image loaded again, passes the same check
+when the leader has left the table intact; `tests/kernel/test_restart.py`
+runs the layer's check in a hosted process for a first and a second start,
+for a table whose words were copied through 63-bit fixnums (bit 62 copied into
+bit 63, which turns the magic `4c42...` into `cc42...`), for a moved table, for
+another spec version and for a record without its magic.
+
 ## 12. Test plan
 
 | Behaviour | Level | Test | Pass |
