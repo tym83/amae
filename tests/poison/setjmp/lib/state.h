@@ -61,6 +61,14 @@ struct Soul {
     Table guarded;      /* notes behind this soul's boundary */
     struct Handler *handlers;   /* the enduring this soul is inside of */
     size_t nhandlers, caphandlers;
+    /* Scars (docs/design/scars.md), as in runtime/lib/state.h. */
+    int kind;
+    struct Rel **mine;
+    size_t nmine, capmine;
+    struct Rel **wounds;
+    size_t nwounds, capwounds;
+    int64_t scar_due, scars_made;
+    int64_t echo_due;
 };
 
 typedef struct Handler { int unit, depth, start, end, to, slot; } Handler;
@@ -69,7 +77,19 @@ typedef struct Letter { int from; int64_t arrives; Value v; int read; } Letter;
 
 typedef struct { int fd; char *buf; size_t n, cap; int closed; int pid; } Source;
 
+/* The large scar a relationship leaves when it ends (scars.md 4-6): its
+ * brightness when it was made (b0) and now (b), the step it last faded at,
+ * whether it was the one who left, its stage, whether it never heals, and
+ * the soul through whose love it no longer makes this one guarded (-1). The
+ * other soul's kind and ways of loving decide whom it guards against. */
 typedef struct {
+    int on, left, feeling, unhealing, eased_by, kind, style;
+    int64_t b0, b, fell, order;
+    Value words;
+    int has_words;
+} Wound;
+
+typedef struct Rel {
     int a, b;
     int met, gift, closed, left, abandoned;
     int64_t trust, intimacy, passion, commitment, pressure, last_meet, faded;
@@ -79,7 +99,17 @@ typedef struct {
     int64_t crossings, chemistry;
     int64_t love, close;   /* the love built so far, and the closeness not yet counted into it */
     int kindled;           /* passion has once been full: building can begin */
-    List heard, scars;
+    List heard;
+    int64_t *heard_at;
+    size_t heard_atcap;
+    List scars;
+    Value last_word;
+    int has_last_word;
+    int ended;
+    Wound wound;
+    int bkind, bstyle;
+    int64_t g_warms, g_stretches, g_run, g_raise;
+    int g_warmed, g_wounded, ever_wounded;
 } Rel;
 
 struct World {
@@ -113,4 +143,12 @@ Value text_value(Text *);
 void needs_word(World *, const char *, Value);
 void store(Slot *, Value, int64_t);
 void advance(Soul *);
+
+/* Scars (docs/design/scars.md), as in runtime/lib/state.h. */
+void echo_hear(Rel *, Soul *owner, Value);
+void relationship_ends(World *, Soul *leaver, Soul *left);
+void letters_fold(World *, Soul *reader, Soul *writer);
+void love_grew(Soul *owner, Rel *);
+void wounded_by(Soul *owner, Rel *);
+int64_t trust_cap(Soul *owner, Rel *);
 #endif
