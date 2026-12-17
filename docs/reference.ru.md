@@ -1260,6 +1260,8 @@ make test-kernel                             # проверки слоя ядр�
 достаёт `tests/kernel/os.sh` на том коммите, который закреплён в
 `tests/limits.json`.
 
+<!-- TODO ru: Kernel platform, the STOP line of a refused boot record or partition table -->
+
 ### По миру на процессор
 
 У ядра два процессора, и на каждом работает свой мир. Душа живёт в мире
