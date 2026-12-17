@@ -380,6 +380,25 @@ both lose something. In the second loop `recall year` keeps the year, and the
 name, still untouched, goes on fading. `note` writes something down instead:
 notes never fade. Programs that wait a lot keep what matters in notes.
 
+The compiler sees some of this coming. It counts the steps between the line
+that last touched a variable and the line that reads it, and it warns when
+there are fifty or more of them, or when a loop that never touches the
+variable lies between. The program still compiles. If the program above is
+saved as `penelope.amae`, the compiler warns three times: about the year and
+the name after the first loop, and about the name after the second. The first
+warning reads:
+
+```text
+amae: line 10 of penelope.amae: warning: year was last touched at line 4, before the loop at line 7, which does not touch it; the loop can run long enough for year to fade: recall it in the loop, keep it in a note, or declare it durable
+```
+
+A `recall` in the loop, a note or a [durable](#24-bytes-and-what-must-not-fade)
+variable makes the warning go away. The compiler counts only the steps it can
+be sure of: it cannot tell how long a soul waits for another, so a variable
+can still fade without a warning. `AMAE_FADE_WARNINGS=0` silences the
+warnings, and the [reference](reference.md#fading-the-compiler-can-see) lists
+what the compiler counts.
+
 ## 9. Many souls
 
 ```amae

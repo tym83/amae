@@ -62,7 +62,9 @@ if [ ! -x "$core" ]; then
 fi
 AMAE_DIR=$(cd "$(dirname "$source")" && pwd)
 AMAE_LIB=${AMAE_LIB:-$home/lib}
-export AMAE_DIR AMAE_LIB
+# The name of the program's file, for the warnings that point into it.
+AMAE_SOURCE=$(basename "$source")
+export AMAE_DIR AMAE_LIB AMAE_SOURCE
 if [ $only_c = 1 ]; then
     exec "$core" < "$source"
 fi

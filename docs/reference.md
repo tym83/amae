@@ -695,6 +695,42 @@ never touched by fading, however long nobody reads it. Bytes never fade
 either, whatever variable holds them; a list that holds bytes still loses its
 last items.
 
+### Fading the compiler can see
+
+The compiler warns, on standard error, about a variable it can see fading
+before it is read; the program compiles as before, and the exit code does not
+change. It counts the fewest steps the soul can take between the instruction
+that last touched the variable and the one that reads it. Every instruction on
+the way is one step, including the test of an `if` or a `while`. A ritual the
+soul performs is one step, because the soul's variables are held while the
+ritual lasts, and a ritual's parameters are set one step before its first
+instruction. `hear`, `meet`, `wait` and the other waits count as one step,
+although they may last longer. A block that may not run counts only its first
+step, and what is touched inside it counts as touched at its end. When the
+count reaches 50, the compiler warns:
+
+```text
+amae: line 54 of prog.amae: warning: x is read at least 50 steps after it was last touched, at line 4, and fades every 50 steps: recall it sooner, keep it in a note, or declare it durable
+```
+
+It also warns about a variable touched before a `while` and read after it when
+the loop, its test included, neither reads, sets nor recalls the variable,
+because a loop can run for any number of steps:
+
+```text
+amae: line 9 of prog.amae: warning: count was last touched at line 4, before the loop at line 6, which does not touch it; the loop can run long enough for count to fade: recall it in the loop, keep it in a note, or declare it durable
+```
+
+A loop inside a block that may be passed by, such as an `if` that ends with
+`give back`, does not count after that block. Durable variables are never
+warned about, and neither are variables the compiler sees holding bytes: one
+made by `bytes n`, or the buffer of a load, a store, a copy or a fill. The
+compiler does not see how long a soul waits, the doubts of an anxious soul or
+a loop built with `mark` and `return to`, so it can miss a fade it cannot
+count. The warnings come once the program has compiled; `tc` tells the
+compiler the name of the program's file, so that the warnings name it, and
+`AMAE_FADE_WARNINGS=0` silences them.
+
 ### Remembering rewrites
 
 A memory cannot be read without being rewritten. When a soul reads a variable
