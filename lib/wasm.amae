@@ -102,18 +102,18 @@ end
 # natural width). Types: 127 i32, 126 i64, 125 f32, 124 f64. Handler 255
 # means the instruction does nothing at run time and is not emitted.
 ritual wasm_optable
-    let rows = [40, 3, 127, 127, 8, 2, 41, 3, 127, 126, 10, 3, 42, 3, 127, 125, 8, 2, 43, 3, 127, 124, 10, 3, 44, 3, 127, 127, 76, 0, 45, 3, 127, 127, 24, 0, 46, 3, 127, 127, 77, 1, 47, 3, 127, 127, 65, 1, 48, 3, 127, 126, 89, 0, 49, 3, 127, 126, 24, 0, 50, 3, 127, 126, 90, 1, 51, 3, 127, 126, 65, 1, 52, 3, 127, 126, 78, 2, 53, 3, 127, 126, 8, 2]
-    rows = rows + [54, 4, 127, 0, 14, 2, 55, 4, 126, 0, 7, 3, 56, 4, 125, 0, 14, 2, 57, 4, 124, 0, 7, 3, 58, 4, 127, 0, 33, 0, 59, 4, 127, 0, 79, 1, 60, 4, 126, 0, 33, 0, 61, 4, 126, 0, 79, 1, 62, 4, 126, 0, 14, 2]
-    rows = rows + [69, 1, 127, 127, 17, 0, 70, 2, 127, 127, 31, 0, 71, 2, 127, 127, 25, 0, 72, 2, 127, 127, 35, 0, 73, 2, 127, 127, 32, 0, 74, 2, 127, 127, 60, 0, 75, 2, 127, 127, 36, 0, 76, 2, 127, 127, 72, 0, 77, 2, 127, 127, 57, 0, 78, 2, 127, 127, 63, 0, 79, 2, 127, 127, 44, 0]
-    rows = rows + [80, 1, 126, 127, 53, 0, 81, 2, 126, 127, 62, 0, 82, 2, 126, 127, 39, 0, 83, 2, 126, 127, 51, 0, 84, 2, 126, 127, 52, 0, 85, 2, 126, 127, 55, 0, 86, 2, 126, 127, 66, 0, 87, 2, 126, 127, 80, 0, 88, 2, 126, 127, 81, 0, 89, 2, 126, 127, 68, 0, 90, 2, 126, 127, 64, 0]
-    rows = rows + [91, 2, 125, 127, 119, 0, 92, 2, 125, 127, 120, 0, 93, 2, 125, 127, 121, 0, 94, 2, 125, 127, 122, 0, 95, 2, 125, 127, 123, 0, 96, 2, 125, 127, 124, 0]
-    rows = rows + [97, 2, 124, 127, 69, 0, 98, 2, 124, 127, 102, 0, 99, 2, 124, 127, 70, 0, 100, 2, 124, 127, 83, 0, 101, 2, 124, 127, 103, 0, 102, 2, 124, 127, 104, 0]
-    rows = rows + [103, 1, 127, 127, 111, 0, 104, 1, 127, 127, 112, 0, 105, 1, 127, 127, 166, 0, 106, 2, 127, 127, 2, 0, 107, 2, 127, 127, 30, 0, 108, 2, 127, 127, 28, 0, 109, 2, 127, 127, 95, 0, 110, 2, 127, 127, 96, 0, 111, 2, 127, 127, 97, 0, 112, 2, 127, 127, 98, 0, 113, 2, 127, 127, 21, 0, 114, 2, 127, 127, 46, 0, 115, 2, 127, 127, 43, 0, 116, 2, 127, 127, 27, 0, 117, 2, 127, 127, 73, 0, 118, 2, 127, 127, 58, 0, 119, 2, 127, 127, 113, 0, 120, 2, 127, 127, 114, 0]
-    rows = rows + [121, 1, 126, 126, 115, 0, 122, 1, 126, 126, 116, 0, 123, 1, 126, 126, 167, 0, 124, 2, 126, 126, 26, 0, 125, 2, 126, 126, 40, 0, 126, 2, 126, 126, 49, 0, 127, 2, 126, 126, 74, 0, 128, 2, 126, 126, 99, 0, 129, 2, 126, 126, 100, 0, 130, 2, 126, 126, 101, 0, 131, 2, 126, 126, 45, 0, 132, 2, 126, 126, 56, 0, 133, 2, 126, 126, 75, 0, 134, 2, 126, 126, 61, 0, 135, 2, 126, 126, 82, 0, 136, 2, 126, 126, 50, 0, 137, 2, 126, 126, 117, 0, 138, 2, 126, 126, 118, 0]
-    rows = rows + [139, 1, 125, 125, 125, 0, 140, 1, 125, 125, 126, 0, 141, 1, 125, 125, 143, 0, 142, 1, 125, 125, 144, 0, 143, 1, 125, 125, 145, 0, 144, 1, 125, 125, 133, 0, 145, 1, 125, 125, 132, 0, 146, 2, 125, 125, 128, 0, 147, 2, 125, 125, 129, 0, 148, 2, 125, 125, 130, 0, 149, 2, 125, 125, 131, 0, 150, 2, 125, 125, 134, 0, 151, 2, 125, 125, 135, 0, 152, 2, 125, 125, 127, 0]
-    rows = rows + [153, 1, 124, 124, 105, 0, 154, 1, 124, 124, 106, 0, 155, 1, 124, 124, 141, 0, 156, 1, 124, 124, 140, 0, 157, 1, 124, 124, 142, 0, 158, 1, 124, 124, 146, 0, 159, 1, 124, 124, 137, 0, 160, 2, 124, 124, 84, 0, 161, 2, 124, 124, 85, 0, 162, 2, 124, 124, 86, 0, 163, 2, 124, 124, 87, 0, 164, 2, 124, 124, 138, 0, 165, 2, 124, 124, 139, 0, 166, 2, 124, 124, 136, 0]
-    rows = rows + [167, 1, 126, 127, 42, 0, 168, 1, 125, 127, 147, 0, 169, 1, 125, 127, 148, 0, 170, 1, 124, 127, 149, 0, 171, 1, 124, 127, 150, 0, 172, 1, 127, 126, 67, 0, 173, 1, 127, 126, 255, 0, 174, 1, 125, 126, 151, 0, 175, 1, 125, 126, 152, 0, 176, 1, 124, 126, 153, 0, 177, 1, 124, 126, 154, 0]
-    rows = rows + [178, 1, 127, 125, 155, 0, 179, 1, 127, 125, 156, 0, 180, 1, 126, 125, 157, 0, 181, 1, 126, 125, 158, 0, 182, 1, 124, 125, 159, 0, 183, 1, 127, 124, 107, 0, 184, 1, 127, 124, 108, 0, 185, 1, 126, 124, 109, 0, 186, 1, 126, 124, 110, 0, 187, 1, 125, 124, 160, 0, 188, 1, 125, 127, 255, 0, 189, 1, 124, 126, 255, 0, 190, 1, 127, 125, 255, 0, 191, 1, 126, 124, 255, 0]
+    let rows = [40, 3, 127, 127, 8, 2, 41, 3, 127, 126, 10, 3, 42, 3, 127, 125, 8, 2, 43, 3, 127, 124, 10, 3, 44, 3, 127, 127, 81, 0, 45, 3, 127, 127, 28, 0, 46, 3, 127, 127, 82, 1, 47, 3, 127, 127, 70, 1, 48, 3, 127, 126, 94, 0, 49, 3, 127, 126, 28, 0, 50, 3, 127, 126, 95, 1, 51, 3, 127, 126, 70, 1, 52, 3, 127, 126, 83, 2, 53, 3, 127, 126, 8, 2]
+    rows = rows + [54, 4, 127, 0, 15, 2, 55, 4, 126, 0, 7, 3, 56, 4, 125, 0, 15, 2, 57, 4, 124, 0, 7, 3, 58, 4, 127, 0, 38, 0, 59, 4, 127, 0, 84, 1, 60, 4, 126, 0, 38, 0, 61, 4, 126, 0, 84, 1, 62, 4, 126, 0, 15, 2]
+    rows = rows + [69, 1, 127, 127, 18, 0, 70, 2, 127, 127, 36, 0, 71, 2, 127, 127, 29, 0, 72, 2, 127, 127, 40, 0, 73, 2, 127, 127, 37, 0, 74, 2, 127, 127, 65, 0, 75, 2, 127, 127, 41, 0, 76, 2, 127, 127, 77, 0, 77, 2, 127, 127, 62, 0, 78, 2, 127, 127, 68, 0, 79, 2, 127, 127, 49, 0]
+    rows = rows + [80, 1, 126, 127, 58, 0, 81, 2, 126, 127, 67, 0, 82, 2, 126, 127, 44, 0, 83, 2, 126, 127, 56, 0, 84, 2, 126, 127, 57, 0, 85, 2, 126, 127, 60, 0, 86, 2, 126, 127, 71, 0, 87, 2, 126, 127, 85, 0, 88, 2, 126, 127, 86, 0, 89, 2, 126, 127, 73, 0, 90, 2, 126, 127, 69, 0]
+    rows = rows + [91, 2, 125, 127, 124, 0, 92, 2, 125, 127, 125, 0, 93, 2, 125, 127, 126, 0, 94, 2, 125, 127, 127, 0, 95, 2, 125, 127, 128, 0, 96, 2, 125, 127, 129, 0]
+    rows = rows + [97, 2, 124, 127, 74, 0, 98, 2, 124, 127, 107, 0, 99, 2, 124, 127, 75, 0, 100, 2, 124, 127, 88, 0, 101, 2, 124, 127, 108, 0, 102, 2, 124, 127, 109, 0]
+    rows = rows + [103, 1, 127, 127, 116, 0, 104, 1, 127, 127, 117, 0, 105, 1, 127, 127, 171, 0, 106, 2, 127, 127, 2, 0, 107, 2, 127, 127, 35, 0, 108, 2, 127, 127, 33, 0, 109, 2, 127, 127, 100, 0, 110, 2, 127, 127, 101, 0, 111, 2, 127, 127, 102, 0, 112, 2, 127, 127, 103, 0, 113, 2, 127, 127, 25, 0, 114, 2, 127, 127, 51, 0, 115, 2, 127, 127, 48, 0, 116, 2, 127, 127, 31, 0, 117, 2, 127, 127, 78, 0, 118, 2, 127, 127, 63, 0, 119, 2, 127, 127, 118, 0, 120, 2, 127, 127, 119, 0]
+    rows = rows + [121, 1, 126, 126, 120, 0, 122, 1, 126, 126, 121, 0, 123, 1, 126, 126, 172, 0, 124, 2, 126, 126, 30, 0, 125, 2, 126, 126, 45, 0, 126, 2, 126, 126, 54, 0, 127, 2, 126, 126, 79, 0, 128, 2, 126, 126, 104, 0, 129, 2, 126, 126, 105, 0, 130, 2, 126, 126, 106, 0, 131, 2, 126, 126, 50, 0, 132, 2, 126, 126, 61, 0, 133, 2, 126, 126, 80, 0, 134, 2, 126, 126, 66, 0, 135, 2, 126, 126, 87, 0, 136, 2, 126, 126, 55, 0, 137, 2, 126, 126, 122, 0, 138, 2, 126, 126, 123, 0]
+    rows = rows + [139, 1, 125, 125, 130, 0, 140, 1, 125, 125, 131, 0, 141, 1, 125, 125, 148, 0, 142, 1, 125, 125, 149, 0, 143, 1, 125, 125, 150, 0, 144, 1, 125, 125, 138, 0, 145, 1, 125, 125, 137, 0, 146, 2, 125, 125, 133, 0, 147, 2, 125, 125, 134, 0, 148, 2, 125, 125, 135, 0, 149, 2, 125, 125, 136, 0, 150, 2, 125, 125, 139, 0, 151, 2, 125, 125, 140, 0, 152, 2, 125, 125, 132, 0]
+    rows = rows + [153, 1, 124, 124, 110, 0, 154, 1, 124, 124, 111, 0, 155, 1, 124, 124, 146, 0, 156, 1, 124, 124, 145, 0, 157, 1, 124, 124, 147, 0, 158, 1, 124, 124, 151, 0, 159, 1, 124, 124, 142, 0, 160, 2, 124, 124, 89, 0, 161, 2, 124, 124, 90, 0, 162, 2, 124, 124, 91, 0, 163, 2, 124, 124, 92, 0, 164, 2, 124, 124, 143, 0, 165, 2, 124, 124, 144, 0, 166, 2, 124, 124, 141, 0]
+    rows = rows + [167, 1, 126, 127, 47, 0, 168, 1, 125, 127, 152, 0, 169, 1, 125, 127, 153, 0, 170, 1, 124, 127, 154, 0, 171, 1, 124, 127, 155, 0, 172, 1, 127, 126, 72, 0, 173, 1, 127, 126, 255, 0, 174, 1, 125, 126, 156, 0, 175, 1, 125, 126, 157, 0, 176, 1, 124, 126, 158, 0, 177, 1, 124, 126, 159, 0]
+    rows = rows + [178, 1, 127, 125, 160, 0, 179, 1, 127, 125, 161, 0, 180, 1, 126, 125, 162, 0, 181, 1, 126, 125, 163, 0, 182, 1, 124, 125, 164, 0, 183, 1, 127, 124, 112, 0, 184, 1, 127, 124, 113, 0, 185, 1, 126, 124, 114, 0, 186, 1, 126, 124, 115, 0, 187, 1, 125, 124, 165, 0, 188, 1, 125, 127, 255, 0, 189, 1, 124, 126, 255, 0, 190, 1, 127, 125, 255, 0, 191, 1, 126, 124, 255, 0]
     let table = bytes 2056
     let i = 1
     while i <= length of rows
@@ -137,6 +137,10 @@ end
 # wasm-differential. Gives back a map; its "error" is "" for a valid module
 # and says what is wrong otherwise.
 ritual wasm_load bin, counts
+    durable leb_at = 0
+    durable leb_byte = 0
+    durable leb_len = 0
+    durable leb_small = bytes 0
     durable counting = counts
     durable n = length of bin
     durable p = 8
@@ -220,7 +224,26 @@ ritual wasm_load bin, counts
     while p < n
         id = byte p of bin
         p = p + 1
-        perform wasm_leb with bin, p, 32, 0 into r
+        leb_at = p
+        if leb_at >= length of bin
+            r = [0, -1]
+        else
+            leb_byte = byte leb_at of bin
+            if leb_byte < 128
+                r = [leb_byte, leb_at + 1]
+            else
+                leb_len = 5
+                if leb_at + leb_len > length of bin
+                    leb_len = length of bin - leb_at
+                end
+                leb_small = bytes leb_len
+                copy leb_len from bin at leb_at to leb_small at 0
+                perform wasm_leb with leb_small, 0, 32, 0 into r
+                if r[2] >= 0
+                    r[2] = r[2] + leb_at
+                end
+            end
+        end
         size = r[1]
         p = r[2]
         if p < 0 or p + size > n
@@ -250,14 +273,52 @@ ritual wasm_load bin, counts
             last = rank
         end
         if id == 0
-            perform wasm_leb with bin, p, 32, 0 into r
+            leb_at = p
+            if leb_at >= length of bin
+                r = [0, -1]
+            else
+                leb_byte = byte leb_at of bin
+                if leb_byte < 128
+                    r = [leb_byte, leb_at + 1]
+                else
+                    leb_len = 5
+                    if leb_at + leb_len > length of bin
+                        leb_len = length of bin - leb_at
+                    end
+                    leb_small = bytes leb_len
+                    copy leb_len from bin at leb_at to leb_small at 0
+                    perform wasm_leb with leb_small, 0, 32, 0 into r
+                    if r[2] >= 0
+                        r[2] = r[2] + leb_at
+                    end
+                end
+            end
             if r[2] < 0 or r[2] + r[1] > sectend
                 give back {"error": "malformed module: a custom section name runs past its section"}
             end
             p = sectend
         end
         if id == 1
-            perform wasm_leb with bin, p, 32, 0 into r
+            leb_at = p
+            if leb_at >= length of bin
+                r = [0, -1]
+            else
+                leb_byte = byte leb_at of bin
+                if leb_byte < 128
+                    r = [leb_byte, leb_at + 1]
+                else
+                    leb_len = 5
+                    if leb_at + leb_len > length of bin
+                        leb_len = length of bin - leb_at
+                    end
+                    leb_small = bytes leb_len
+                    copy leb_len from bin at leb_at to leb_small at 0
+                    perform wasm_leb with leb_small, 0, 32, 0 into r
+                    if r[2] >= 0
+                        r[2] = r[2] + leb_at
+                    end
+                end
+            end
             ntypes = r[1]
             p = r[2]
             if p < 0 or ntypes > 100000
@@ -271,7 +332,26 @@ ritual wasm_load bin, counts
                 if p >= sectend or byte p of bin != 96
                     give back {"error": "malformed type section: a type that is not a function"}
                 end
-                perform wasm_leb with bin, p + 1, 32, 0 into r
+                leb_at = p + 1
+                if leb_at >= length of bin
+                    r = [0, -1]
+                else
+                    leb_byte = byte leb_at of bin
+                    if leb_byte < 128
+                        r = [leb_byte, leb_at + 1]
+                    else
+                        leb_len = 5
+                        if leb_at + leb_len > length of bin
+                            leb_len = length of bin - leb_at
+                        end
+                        leb_small = bytes leb_len
+                        copy leb_len from bin at leb_at to leb_small at 0
+                        perform wasm_leb with leb_small, 0, 32, 0 into r
+                        if r[2] >= 0
+                            r[2] = r[2] + leb_at
+                        end
+                    end
+                end
                 np = r[1]
                 p = r[2]
                 if p < 0 or p + np > sectend
@@ -291,7 +371,26 @@ ritual wasm_load bin, counts
                 end
                 pos = pos + np
                 p = p + np
-                perform wasm_leb with bin, p, 32, 0 into r
+                leb_at = p
+                if leb_at >= length of bin
+                    r = [0, -1]
+                else
+                    leb_byte = byte leb_at of bin
+                    if leb_byte < 128
+                        r = [leb_byte, leb_at + 1]
+                    else
+                        leb_len = 5
+                        if leb_at + leb_len > length of bin
+                            leb_len = length of bin - leb_at
+                        end
+                        leb_small = bytes leb_len
+                        copy leb_len from bin at leb_at to leb_small at 0
+                        perform wasm_leb with leb_small, 0, 32, 0 into r
+                        if r[2] >= 0
+                            r[2] = r[2] + leb_at
+                        end
+                    end
+                end
                 nr = r[1]
                 p = r[2]
                 if p < 0 or nr > 1
@@ -318,12 +417,50 @@ ritual wasm_load bin, counts
             end
         end
         if id == 2
-            perform wasm_leb with bin, p, 32, 0 into r
+            leb_at = p
+            if leb_at >= length of bin
+                r = [0, -1]
+            else
+                leb_byte = byte leb_at of bin
+                if leb_byte < 128
+                    r = [leb_byte, leb_at + 1]
+                else
+                    leb_len = 5
+                    if leb_at + leb_len > length of bin
+                        leb_len = length of bin - leb_at
+                    end
+                    leb_small = bytes leb_len
+                    copy leb_len from bin at leb_at to leb_small at 0
+                    perform wasm_leb with leb_small, 0, 32, 0 into r
+                    if r[2] >= 0
+                        r[2] = r[2] + leb_at
+                    end
+                end
+            end
             count = r[1]
             p = r[2]
             k = 0
             while k < count
-                perform wasm_leb with bin, p, 32, 0 into r
+                leb_at = p
+                if leb_at >= length of bin
+                    r = [0, -1]
+                else
+                    leb_byte = byte leb_at of bin
+                    if leb_byte < 128
+                        r = [leb_byte, leb_at + 1]
+                    else
+                        leb_len = 5
+                        if leb_at + leb_len > length of bin
+                            leb_len = length of bin - leb_at
+                        end
+                        leb_small = bytes leb_len
+                        copy leb_len from bin at leb_at to leb_small at 0
+                        perform wasm_leb with leb_small, 0, 32, 0 into r
+                        if r[2] >= 0
+                            r[2] = r[2] + leb_at
+                        end
+                    end
+                end
                 if r[2] < 0 or r[2] + r[1] > sectend
                     give back {"error": "malformed import section"}
                 end
@@ -331,7 +468,26 @@ ritual wasm_load bin, counts
                 copy r[1] from bin at r[2] to piece at 0
                 name = "" + piece
                 p = r[2] + r[1]
-                perform wasm_leb with bin, p, 32, 0 into r
+                leb_at = p
+                if leb_at >= length of bin
+                    r = [0, -1]
+                else
+                    leb_byte = byte leb_at of bin
+                    if leb_byte < 128
+                        r = [leb_byte, leb_at + 1]
+                    else
+                        leb_len = 5
+                        if leb_at + leb_len > length of bin
+                            leb_len = length of bin - leb_at
+                        end
+                        leb_small = bytes leb_len
+                        copy leb_len from bin at leb_at to leb_small at 0
+                        perform wasm_leb with leb_small, 0, 32, 0 into r
+                        if r[2] >= 0
+                            r[2] = r[2] + leb_at
+                        end
+                    end
+                end
                 if r[2] < 0 or r[2] + r[1] > sectend
                     give back {"error": "malformed import section"}
                 end
@@ -343,7 +499,26 @@ ritual wasm_load bin, counts
                 if kd != 0
                     give back {"error": "only function imports are supported: import " + piece + " of module " + name + " is a table, a memory or a global"}
                 end
-                perform wasm_leb with bin, p, 32, 0 into r
+                leb_at = p
+                if leb_at >= length of bin
+                    r = [0, -1]
+                else
+                    leb_byte = byte leb_at of bin
+                    if leb_byte < 128
+                        r = [leb_byte, leb_at + 1]
+                    else
+                        leb_len = 5
+                        if leb_at + leb_len > length of bin
+                            leb_len = length of bin - leb_at
+                        end
+                        leb_small = bytes leb_len
+                        copy leb_len from bin at leb_at to leb_small at 0
+                        perform wasm_leb with leb_small, 0, 32, 0 into r
+                        if r[2] >= 0
+                            r[2] = r[2] + leb_at
+                        end
+                    end
+                end
                 p = r[2]
                 if p < 0 or r[1] >= ntypes
                     give back {"error": "an import refers to an unknown type"}
@@ -355,12 +530,50 @@ ritual wasm_load bin, counts
             nimports = count
         end
         if id == 3
-            perform wasm_leb with bin, p, 32, 0 into r
+            leb_at = p
+            if leb_at >= length of bin
+                r = [0, -1]
+            else
+                leb_byte = byte leb_at of bin
+                if leb_byte < 128
+                    r = [leb_byte, leb_at + 1]
+                else
+                    leb_len = 5
+                    if leb_at + leb_len > length of bin
+                        leb_len = length of bin - leb_at
+                    end
+                    leb_small = bytes leb_len
+                    copy leb_len from bin at leb_at to leb_small at 0
+                    perform wasm_leb with leb_small, 0, 32, 0 into r
+                    if r[2] >= 0
+                        r[2] = r[2] + leb_at
+                    end
+                end
+            end
             count = r[1]
             p = r[2]
             k = 0
             while k < count
-                perform wasm_leb with bin, p, 32, 0 into r
+                leb_at = p
+                if leb_at >= length of bin
+                    r = [0, -1]
+                else
+                    leb_byte = byte leb_at of bin
+                    if leb_byte < 128
+                        r = [leb_byte, leb_at + 1]
+                    else
+                        leb_len = 5
+                        if leb_at + leb_len > length of bin
+                            leb_len = length of bin - leb_at
+                        end
+                        leb_small = bytes leb_len
+                        copy leb_len from bin at leb_at to leb_small at 0
+                        perform wasm_leb with leb_small, 0, 32, 0 into r
+                        if r[2] >= 0
+                            r[2] = r[2] + leb_at
+                        end
+                    end
+                end
                 p = r[2]
                 if p < 0 or r[1] >= ntypes
                     give back {"error": "a function refers to an unknown type"}
@@ -371,7 +584,26 @@ ritual wasm_load bin, counts
             ndefined = count
         end
         if id == 4
-            perform wasm_leb with bin, p, 32, 0 into r
+            leb_at = p
+            if leb_at >= length of bin
+                r = [0, -1]
+            else
+                leb_byte = byte leb_at of bin
+                if leb_byte < 128
+                    r = [leb_byte, leb_at + 1]
+                else
+                    leb_len = 5
+                    if leb_at + leb_len > length of bin
+                        leb_len = length of bin - leb_at
+                    end
+                    leb_small = bytes leb_len
+                    copy leb_len from bin at leb_at to leb_small at 0
+                    perform wasm_leb with leb_small, 0, 32, 0 into r
+                    if r[2] >= 0
+                        r[2] = r[2] + leb_at
+                    end
+                end
+            end
             count = r[1]
             p = r[2]
             if count > 1
@@ -385,12 +617,50 @@ ritual wasm_load bin, counts
                 if flags > 1
                     give back {"error": "malformed table limits"}
                 end
-                perform wasm_leb with bin, p + 2, 32, 0 into r
+                leb_at = p + 2
+                if leb_at >= length of bin
+                    r = [0, -1]
+                else
+                    leb_byte = byte leb_at of bin
+                    if leb_byte < 128
+                        r = [leb_byte, leb_at + 1]
+                    else
+                        leb_len = 5
+                        if leb_at + leb_len > length of bin
+                            leb_len = length of bin - leb_at
+                        end
+                        leb_small = bytes leb_len
+                        copy leb_len from bin at leb_at to leb_small at 0
+                        perform wasm_leb with leb_small, 0, 32, 0 into r
+                        if r[2] >= 0
+                            r[2] = r[2] + leb_at
+                        end
+                    end
+                end
                 tmin = r[1]
                 p = r[2]
                 tmax = -1
                 if flags == 1
-                    perform wasm_leb with bin, p, 32, 0 into r
+                    leb_at = p
+                    if leb_at >= length of bin
+                        r = [0, -1]
+                    else
+                        leb_byte = byte leb_at of bin
+                        if leb_byte < 128
+                            r = [leb_byte, leb_at + 1]
+                        else
+                            leb_len = 5
+                            if leb_at + leb_len > length of bin
+                                leb_len = length of bin - leb_at
+                            end
+                            leb_small = bytes leb_len
+                            copy leb_len from bin at leb_at to leb_small at 0
+                            perform wasm_leb with leb_small, 0, 32, 0 into r
+                            if r[2] >= 0
+                                r[2] = r[2] + leb_at
+                            end
+                        end
+                    end
                     tmax = r[1]
                     p = r[2]
                     if tmax < tmin
@@ -404,7 +674,26 @@ ritual wasm_load bin, counts
             end
         end
         if id == 5
-            perform wasm_leb with bin, p, 32, 0 into r
+            leb_at = p
+            if leb_at >= length of bin
+                r = [0, -1]
+            else
+                leb_byte = byte leb_at of bin
+                if leb_byte < 128
+                    r = [leb_byte, leb_at + 1]
+                else
+                    leb_len = 5
+                    if leb_at + leb_len > length of bin
+                        leb_len = length of bin - leb_at
+                    end
+                    leb_small = bytes leb_len
+                    copy leb_len from bin at leb_at to leb_small at 0
+                    perform wasm_leb with leb_small, 0, 32, 0 into r
+                    if r[2] >= 0
+                        r[2] = r[2] + leb_at
+                    end
+                end
+            end
             count = r[1]
             p = r[2]
             if count > 1
@@ -418,12 +707,50 @@ ritual wasm_load bin, counts
                 if flags > 3
                     give back {"error": "memory limits with flags " + flags + " need memory64 or another proposal, which is not accepted"}
                 end
-                perform wasm_leb with bin, p + 1, 32, 0 into r
+                leb_at = p + 1
+                if leb_at >= length of bin
+                    r = [0, -1]
+                else
+                    leb_byte = byte leb_at of bin
+                    if leb_byte < 128
+                        r = [leb_byte, leb_at + 1]
+                    else
+                        leb_len = 5
+                        if leb_at + leb_len > length of bin
+                            leb_len = length of bin - leb_at
+                        end
+                        leb_small = bytes leb_len
+                        copy leb_len from bin at leb_at to leb_small at 0
+                        perform wasm_leb with leb_small, 0, 32, 0 into r
+                        if r[2] >= 0
+                            r[2] = r[2] + leb_at
+                        end
+                    end
+                end
                 mmin = r[1]
                 p = r[2]
                 mmax = -1
                 if flags == 1
-                    perform wasm_leb with bin, p, 32, 0 into r
+                    leb_at = p
+                    if leb_at >= length of bin
+                        r = [0, -1]
+                    else
+                        leb_byte = byte leb_at of bin
+                        if leb_byte < 128
+                            r = [leb_byte, leb_at + 1]
+                        else
+                            leb_len = 5
+                            if leb_at + leb_len > length of bin
+                                leb_len = length of bin - leb_at
+                            end
+                            leb_small = bytes leb_len
+                            copy leb_len from bin at leb_at to leb_small at 0
+                            perform wasm_leb with leb_small, 0, 32, 0 into r
+                            if r[2] >= 0
+                                r[2] = r[2] + leb_at
+                            end
+                        end
+                    end
                     mmax = r[1]
                     p = r[2]
                 end
@@ -440,7 +767,26 @@ ritual wasm_load bin, counts
             end
         end
         if id == 6
-            perform wasm_leb with bin, p, 32, 0 into r
+            leb_at = p
+            if leb_at >= length of bin
+                r = [0, -1]
+            else
+                leb_byte = byte leb_at of bin
+                if leb_byte < 128
+                    r = [leb_byte, leb_at + 1]
+                else
+                    leb_len = 5
+                    if leb_at + leb_len > length of bin
+                        leb_len = length of bin - leb_at
+                    end
+                    leb_small = bytes leb_len
+                    copy leb_len from bin at leb_at to leb_small at 0
+                    perform wasm_leb with leb_small, 0, 32, 0 into r
+                    if r[2] >= 0
+                        r[2] = r[2] + leb_at
+                    end
+                end
+            end
             nglobals = r[1]
             p = r[2]
             if p < 0 or nglobals > 100000
@@ -469,12 +815,50 @@ ritual wasm_load bin, counts
             end
         end
         if id == 7
-            perform wasm_leb with bin, p, 32, 0 into r
+            leb_at = p
+            if leb_at >= length of bin
+                r = [0, -1]
+            else
+                leb_byte = byte leb_at of bin
+                if leb_byte < 128
+                    r = [leb_byte, leb_at + 1]
+                else
+                    leb_len = 5
+                    if leb_at + leb_len > length of bin
+                        leb_len = length of bin - leb_at
+                    end
+                    leb_small = bytes leb_len
+                    copy leb_len from bin at leb_at to leb_small at 0
+                    perform wasm_leb with leb_small, 0, 32, 0 into r
+                    if r[2] >= 0
+                        r[2] = r[2] + leb_at
+                    end
+                end
+            end
             count = r[1]
             p = r[2]
             k = 0
             while k < count
-                perform wasm_leb with bin, p, 32, 0 into r
+                leb_at = p
+                if leb_at >= length of bin
+                    r = [0, -1]
+                else
+                    leb_byte = byte leb_at of bin
+                    if leb_byte < 128
+                        r = [leb_byte, leb_at + 1]
+                    else
+                        leb_len = 5
+                        if leb_at + leb_len > length of bin
+                            leb_len = length of bin - leb_at
+                        end
+                        leb_small = bytes leb_len
+                        copy leb_len from bin at leb_at to leb_small at 0
+                        perform wasm_leb with leb_small, 0, 32, 0 into r
+                        if r[2] >= 0
+                            r[2] = r[2] + leb_at
+                        end
+                    end
+                end
                 if r[2] < 0 or r[2] + r[1] > sectend
                     give back {"error": "malformed export section"}
                 end
@@ -483,7 +867,26 @@ ritual wasm_load bin, counts
                 name = "" + piece
                 p = r[2] + r[1]
                 kd = byte p of bin
-                perform wasm_leb with bin, p + 1, 32, 0 into r
+                leb_at = p + 1
+                if leb_at >= length of bin
+                    r = [0, -1]
+                else
+                    leb_byte = byte leb_at of bin
+                    if leb_byte < 128
+                        r = [leb_byte, leb_at + 1]
+                    else
+                        leb_len = 5
+                        if leb_at + leb_len > length of bin
+                            leb_len = length of bin - leb_at
+                        end
+                        leb_small = bytes leb_len
+                        copy leb_len from bin at leb_at to leb_small at 0
+                        perform wasm_leb with leb_small, 0, 32, 0 into r
+                        if r[2] >= 0
+                            r[2] = r[2] + leb_at
+                        end
+                    end
+                end
                 p = r[2]
                 if p < 0 or kd > 3
                     give back {"error": "malformed export section"}
@@ -497,24 +900,100 @@ ritual wasm_load bin, counts
             end
         end
         if id == 8
-            perform wasm_leb with bin, p, 32, 0 into r
+            leb_at = p
+            if leb_at >= length of bin
+                r = [0, -1]
+            else
+                leb_byte = byte leb_at of bin
+                if leb_byte < 128
+                    r = [leb_byte, leb_at + 1]
+                else
+                    leb_len = 5
+                    if leb_at + leb_len > length of bin
+                        leb_len = length of bin - leb_at
+                    end
+                    leb_small = bytes leb_len
+                    copy leb_len from bin at leb_at to leb_small at 0
+                    perform wasm_leb with leb_small, 0, 32, 0 into r
+                    if r[2] >= 0
+                        r[2] = r[2] + leb_at
+                    end
+                end
+            end
             start = r[1]
             p = r[2]
         end
         if id == 9
-            perform wasm_leb with bin, p, 32, 0 into r
+            leb_at = p
+            if leb_at >= length of bin
+                r = [0, -1]
+            else
+                leb_byte = byte leb_at of bin
+                if leb_byte < 128
+                    r = [leb_byte, leb_at + 1]
+                else
+                    leb_len = 5
+                    if leb_at + leb_len > length of bin
+                        leb_len = length of bin - leb_at
+                    end
+                    leb_small = bytes leb_len
+                    copy leb_len from bin at leb_at to leb_small at 0
+                    perform wasm_leb with leb_small, 0, 32, 0 into r
+                    if r[2] >= 0
+                        r[2] = r[2] + leb_at
+                    end
+                end
+            end
             count = r[1]
             p = r[2]
             k = 0
             while k < count
-                perform wasm_leb with bin, p, 32, 0 into r
+                leb_at = p
+                if leb_at >= length of bin
+                    r = [0, -1]
+                else
+                    leb_byte = byte leb_at of bin
+                    if leb_byte < 128
+                        r = [leb_byte, leb_at + 1]
+                    else
+                        leb_len = 5
+                        if leb_at + leb_len > length of bin
+                            leb_len = length of bin - leb_at
+                        end
+                        leb_small = bytes leb_len
+                        copy leb_len from bin at leb_at to leb_small at 0
+                        perform wasm_leb with leb_small, 0, 32, 0 into r
+                        if r[2] >= 0
+                            r[2] = r[2] + leb_at
+                        end
+                    end
+                end
                 flags = r[1]
                 p = r[2]
                 if flags > 2
                     give back {"error": "element segments of kind " + flags + " need reference types, which are not accepted"}
                 end
                 if flags == 2
-                    perform wasm_leb with bin, p, 32, 0 into r
+                    leb_at = p
+                    if leb_at >= length of bin
+                        r = [0, -1]
+                    else
+                        leb_byte = byte leb_at of bin
+                        if leb_byte < 128
+                            r = [leb_byte, leb_at + 1]
+                        else
+                            leb_len = 5
+                            if leb_at + leb_len > length of bin
+                                leb_len = length of bin - leb_at
+                            end
+                            leb_small = bytes leb_len
+                            copy leb_len from bin at leb_at to leb_small at 0
+                            perform wasm_leb with leb_small, 0, 32, 0 into r
+                            if r[2] >= 0
+                                r[2] = r[2] + leb_at
+                            end
+                        end
+                    end
                     p = r[2]
                     if r[1] != 0
                         give back {"error": "an element segment for table " + r[1] + ", which does not exist"}
@@ -540,7 +1019,26 @@ ritual wasm_load bin, counts
                     end
                     p = p + 1
                 end
-                perform wasm_leb with bin, p, 32, 0 into r
+                leb_at = p
+                if leb_at >= length of bin
+                    r = [0, -1]
+                else
+                    leb_byte = byte leb_at of bin
+                    if leb_byte < 128
+                        r = [leb_byte, leb_at + 1]
+                    else
+                        leb_len = 5
+                        if leb_at + leb_len > length of bin
+                            leb_len = length of bin - leb_at
+                        end
+                        leb_small = bytes leb_len
+                        copy leb_len from bin at leb_at to leb_small at 0
+                        perform wasm_leb with leb_small, 0, 32, 0 into r
+                        if r[2] >= 0
+                            r[2] = r[2] + leb_at
+                        end
+                    end
+                end
                 cnt = r[1]
                 p = r[2]
                 if p < 0 or cnt > 10000000
@@ -549,7 +1047,26 @@ ritual wasm_load bin, counts
                 list = bytes (cnt * 4 + 8)
                 j = 0
                 while j < cnt
-                    perform wasm_leb with bin, p, 32, 0 into r
+                    leb_at = p
+                    if leb_at >= length of bin
+                        r = [0, -1]
+                    else
+                        leb_byte = byte leb_at of bin
+                        if leb_byte < 128
+                            r = [leb_byte, leb_at + 1]
+                        else
+                            leb_len = 5
+                            if leb_at + leb_len > length of bin
+                                leb_len = length of bin - leb_at
+                            end
+                            leb_small = bytes leb_len
+                            copy leb_len from bin at leb_at to leb_small at 0
+                            perform wasm_leb with leb_small, 0, 32, 0 into r
+                            if r[2] >= 0
+                                r[2] = r[2] + leb_at
+                            end
+                        end
+                    end
                     p = r[2]
                     if p < 0 or r[1] >= length of ftype
                         give back {"error": "an element segment refers to an unknown function"}
@@ -562,12 +1079,50 @@ ritual wasm_load bin, counts
             end
         end
         if id == 12
-            perform wasm_leb with bin, p, 32, 0 into r
+            leb_at = p
+            if leb_at >= length of bin
+                r = [0, -1]
+            else
+                leb_byte = byte leb_at of bin
+                if leb_byte < 128
+                    r = [leb_byte, leb_at + 1]
+                else
+                    leb_len = 5
+                    if leb_at + leb_len > length of bin
+                        leb_len = length of bin - leb_at
+                    end
+                    leb_small = bytes leb_len
+                    copy leb_len from bin at leb_at to leb_small at 0
+                    perform wasm_leb with leb_small, 0, 32, 0 into r
+                    if r[2] >= 0
+                        r[2] = r[2] + leb_at
+                    end
+                end
+            end
             datacount = r[1]
             p = r[2]
         end
         if id == 10
-            perform wasm_leb with bin, p, 32, 0 into r
+            leb_at = p
+            if leb_at >= length of bin
+                r = [0, -1]
+            else
+                leb_byte = byte leb_at of bin
+                if leb_byte < 128
+                    r = [leb_byte, leb_at + 1]
+                else
+                    leb_len = 5
+                    if leb_at + leb_len > length of bin
+                        leb_len = length of bin - leb_at
+                    end
+                    leb_small = bytes leb_len
+                    copy leb_len from bin at leb_at to leb_small at 0
+                    perform wasm_leb with leb_small, 0, 32, 0 into r
+                    if r[2] >= 0
+                        r[2] = r[2] + leb_at
+                    end
+                end
+            end
             count = r[1]
             p = r[2]
             if ndefined < 0
@@ -591,7 +1146,26 @@ ritual wasm_load bin, counts
             p = sectend
         end
         if id == 11
-            perform wasm_leb with bin, p, 32, 0 into r
+            leb_at = p
+            if leb_at >= length of bin
+                r = [0, -1]
+            else
+                leb_byte = byte leb_at of bin
+                if leb_byte < 128
+                    r = [leb_byte, leb_at + 1]
+                else
+                    leb_len = 5
+                    if leb_at + leb_len > length of bin
+                        leb_len = length of bin - leb_at
+                    end
+                    leb_small = bytes leb_len
+                    copy leb_len from bin at leb_at to leb_small at 0
+                    perform wasm_leb with leb_small, 0, 32, 0 into r
+                    if r[2] >= 0
+                        r[2] = r[2] + leb_at
+                    end
+                end
+            end
             ndata = r[1]
             p = r[2]
             if datacount >= 0 and datacount != ndata
@@ -602,14 +1176,52 @@ ritual wasm_load bin, counts
             dtotal = 0
             k = 0
             while k < ndata
-                perform wasm_leb with bin, p, 32, 0 into r
+                leb_at = p
+                if leb_at >= length of bin
+                    r = [0, -1]
+                else
+                    leb_byte = byte leb_at of bin
+                    if leb_byte < 128
+                        r = [leb_byte, leb_at + 1]
+                    else
+                        leb_len = 5
+                        if leb_at + leb_len > length of bin
+                            leb_len = length of bin - leb_at
+                        end
+                        leb_small = bytes leb_len
+                        copy leb_len from bin at leb_at to leb_small at 0
+                        perform wasm_leb with leb_small, 0, 32, 0 into r
+                        if r[2] >= 0
+                            r[2] = r[2] + leb_at
+                        end
+                    end
+                end
                 flags = r[1]
                 p = r[2]
                 if flags > 2
                     give back {"error": "malformed data segment"}
                 end
                 if flags == 2
-                    perform wasm_leb with bin, p, 32, 0 into r
+                    leb_at = p
+                    if leb_at >= length of bin
+                        r = [0, -1]
+                    else
+                        leb_byte = byte leb_at of bin
+                        if leb_byte < 128
+                            r = [leb_byte, leb_at + 1]
+                        else
+                            leb_len = 5
+                            if leb_at + leb_len > length of bin
+                                leb_len = length of bin - leb_at
+                            end
+                            leb_small = bytes leb_len
+                            copy leb_len from bin at leb_at to leb_small at 0
+                            perform wasm_leb with leb_small, 0, 32, 0 into r
+                            if r[2] >= 0
+                                r[2] = r[2] + leb_at
+                            end
+                        end
+                    end
                     p = r[2]
                     if r[1] != 0
                         give back {"error": "a data segment for memory " + r[1] + ", which does not exist"}
@@ -629,7 +1241,26 @@ ritual wasm_load bin, counts
                     off = r[1]
                     p = r[2]
                 end
-                perform wasm_leb with bin, p, 32, 0 into r
+                leb_at = p
+                if leb_at >= length of bin
+                    r = [0, -1]
+                else
+                    leb_byte = byte leb_at of bin
+                    if leb_byte < 128
+                        r = [leb_byte, leb_at + 1]
+                    else
+                        leb_len = 5
+                        if leb_at + leb_len > length of bin
+                            leb_len = length of bin - leb_at
+                        end
+                        leb_small = bytes leb_len
+                        copy leb_len from bin at leb_at to leb_small at 0
+                        perform wasm_leb with leb_small, 0, 32, 0 into r
+                        if r[2] >= 0
+                            r[2] = r[2] + leb_at
+                        end
+                    end
+                end
                 if r[2] < 0 or r[2] + r[1] > sectend
                     give back {"error": "malformed data section: a segment runs past the end"}
                 end
@@ -700,6 +1331,10 @@ end
 # [value as a 64-bit pattern, the offset after it] or [reason, -1]. Only the
 # four constants are constant here, since a module imports no global.
 ritual wasm_const bin, origin, wanted
+    durable leb_at = 0
+    durable leb_byte = 0
+    durable leb_len = 0
+    durable leb_small = bytes 0
     durable want = wanted
     durable op = byte origin of bin
     durable r = [0, 0]
@@ -707,13 +1342,51 @@ ritual wasm_const bin, origin, wanted
     durable p = origin + 1
     durable t = 0
     if op == 65
-        perform wasm_leb with bin, p, 32, 1 into r
+        leb_at = p
+        if leb_at >= length of bin
+            r = [0, -1]
+        else
+            leb_byte = byte leb_at of bin
+            if leb_byte < 128
+                r = [leb_byte - 128 * (leb_byte >= 64), leb_at + 1]
+            else
+                leb_len = 5
+                if leb_at + leb_len > length of bin
+                    leb_len = length of bin - leb_at
+                end
+                leb_small = bytes leb_len
+                copy leb_len from bin at leb_at to leb_small at 0
+                perform wasm_leb with leb_small, 0, 32, 1 into r
+                if r[2] >= 0
+                    r[2] = r[2] + leb_at
+                end
+            end
+        end
         v = low 32 of r[1]
         p = r[2]
         t = 127
     end
     if op == 66
-        perform wasm_leb with bin, p, 64, 1 into r
+        leb_at = p
+        if leb_at >= length of bin
+            r = [0, -1]
+        else
+            leb_byte = byte leb_at of bin
+            if leb_byte < 128
+                r = [leb_byte - 128 * (leb_byte >= 64), leb_at + 1]
+            else
+                leb_len = 10
+                if leb_at + leb_len > length of bin
+                    leb_len = length of bin - leb_at
+                end
+                leb_small = bytes leb_len
+                copy leb_len from bin at leb_at to leb_small at 0
+                perform wasm_leb with leb_small, 0, 64, 1 into r
+                if r[2] >= 0
+                    r[2] = r[2] + leb_at
+                end
+            end
+        end
         v = r[1]
         p = r[2]
         t = 126
@@ -762,6 +1435,10 @@ end
 # count (-1 without one), element segments]. A list, since a perform with
 # many arguments outlasts the compiler's memory of the ritual's name.
 ritual wasm_code bin, origin, last, ctx
+    durable leb_at = 0
+    durable leb_byte = 0
+    durable leb_len = 0
+    durable leb_small = bytes 0
     durable upto = last
     durable counting = ctx[1]
     durable ot = ctx[2]
@@ -843,7 +1520,7 @@ ritual wasm_code bin, origin, last, ctx
     durable tablerow = 0
     durable calls = bytes ((upto - origin) * 2 + 8)
     durable ncalls = 0
-    put u32 168 at 0 in code
+    put u32 173 at 0 in code
     if counting == 1
         segs = bytes ((upto - origin) * 8 + 64)
         seghist = bytes ((upto - origin) * 4 + 64)
@@ -879,7 +1556,26 @@ ritual wasm_code bin, origin, last, ctx
         copy cp from code at 0 to shrunk at 0
         give back {"error": "", "code": shrunk, "funcs": funcs, "segs": segs, "nsegs": nsegs, "seghist": seghist}
     end
-    perform wasm_leb with bin, p, 32, 0 into r
+    leb_at = p
+    if leb_at >= length of bin
+        r = [0, -1]
+    else
+        leb_byte = byte leb_at of bin
+        if leb_byte < 128
+            r = [leb_byte, leb_at + 1]
+        else
+            leb_len = 5
+            if leb_at + leb_len > length of bin
+                leb_len = length of bin - leb_at
+            end
+            leb_small = bytes leb_len
+            copy leb_len from bin at leb_at to leb_small at 0
+            perform wasm_leb with leb_small, 0, 32, 0 into r
+            if r[2] >= 0
+                r[2] = r[2] + leb_at
+            end
+        end
+    end
     if r[2] < 0 or r[2] + r[1] > upto
         fail = "malformed code section: a body runs past the end"
         return to failed
@@ -888,7 +1584,26 @@ ritual wasm_code bin, origin, last, ctx
     fend = p + r[1]
     ti = ftype[f + 1]
     nl = u32 (ti * 16) of tinfo
-    perform wasm_leb with bin, p, 32, 0 into r
+    leb_at = p
+    if leb_at >= length of bin
+        r = [0, -1]
+    else
+        leb_byte = byte leb_at of bin
+        if leb_byte < 128
+            r = [leb_byte, leb_at + 1]
+        else
+            leb_len = 5
+            if leb_at + leb_len > length of bin
+                leb_len = length of bin - leb_at
+            end
+            leb_small = bytes leb_len
+            copy leb_len from bin at leb_at to leb_small at 0
+            perform wasm_leb with leb_small, 0, 32, 0 into r
+            if r[2] >= 0
+                r[2] = r[2] + leb_at
+            end
+        end
+    end
     p = r[2]
     cnt = r[1]
     if p < 0 or cnt > 50000
@@ -899,7 +1614,26 @@ ritual wasm_code bin, origin, last, ctx
     decl = []
     i = 0
     while i < cnt
-        perform wasm_leb with bin, p, 32, 0 into r
+        leb_at = p
+        if leb_at >= length of bin
+            r = [0, -1]
+        else
+            leb_byte = byte leb_at of bin
+            if leb_byte < 128
+                r = [leb_byte, leb_at + 1]
+            else
+                leb_len = 5
+                if leb_at + leb_len > length of bin
+                    leb_len = length of bin - leb_at
+                end
+                leb_small = bytes leb_len
+                copy leb_len from bin at leb_at to leb_small at 0
+                perform wasm_leb with leb_small, 0, 32, 0 into r
+                if r[2] >= 0
+                    r[2] = r[2] + leb_at
+                end
+            end
+        end
         if r[2] < 0 or r[2] >= fend
             fail = "malformed locals"
             return to failed
@@ -981,9 +1715,47 @@ ritual wasm_code bin, origin, last, ctx
             fail = "a memory instruction in a module without memory"
             return to failed
         end
-        perform wasm_leb with bin, p, 32, 0 into r
+        leb_at = p
+        if leb_at >= length of bin
+            r = [0, -1]
+        else
+            leb_byte = byte leb_at of bin
+            if leb_byte < 128
+                r = [leb_byte, leb_at + 1]
+            else
+                leb_len = 5
+                if leb_at + leb_len > length of bin
+                    leb_len = length of bin - leb_at
+                end
+                leb_small = bytes leb_len
+                copy leb_len from bin at leb_at to leb_small at 0
+                perform wasm_leb with leb_small, 0, 32, 0 into r
+                if r[2] >= 0
+                    r[2] = r[2] + leb_at
+                end
+            end
+        end
         align = r[1]
-        perform wasm_leb with bin, r[2], 32, 0 into r
+        leb_at = r[2]
+        if leb_at >= length of bin
+            r = [0, -1]
+        else
+            leb_byte = byte leb_at of bin
+            if leb_byte < 128
+                r = [leb_byte, leb_at + 1]
+            else
+                leb_len = 5
+                if leb_at + leb_len > length of bin
+                    leb_len = length of bin - leb_at
+                end
+                leb_small = bytes leb_len
+                copy leb_len from bin at leb_at to leb_small at 0
+                perform wasm_leb with leb_small, 0, 32, 0 into r
+                if r[2] >= 0
+                    r[2] = r[2] + leb_at
+                end
+            end
+        end
         ea = r[1]
         p = r[2]
         if p < 0
@@ -1007,7 +1779,26 @@ ritual wasm_code bin, origin, last, ctx
         return to plain
     end
     if op == 32
-        perform wasm_leb with bin, p, 32, 0 into r
+        leb_at = p
+        if leb_at >= length of bin
+            r = [0, -1]
+        else
+            leb_byte = byte leb_at of bin
+            if leb_byte < 128
+                r = [leb_byte, leb_at + 1]
+            else
+                leb_len = 5
+                if leb_at + leb_len > length of bin
+                    leb_len = length of bin - leb_at
+                end
+                leb_small = bytes leb_len
+                copy leb_len from bin at leb_at to leb_small at 0
+                perform wasm_leb with leb_small, 0, 32, 0 into r
+                if r[2] >= 0
+                    r[2] = r[2] + leb_at
+                end
+            end
+        end
         p = r[2]
         if p < 0 or r[1] >= total
             fail = "unknown local " + r[1]
@@ -1022,7 +1813,26 @@ ritual wasm_code bin, origin, last, ctx
         return to plain
     end
     if op == 33 or op == 34
-        perform wasm_leb with bin, p, 32, 0 into r
+        leb_at = p
+        if leb_at >= length of bin
+            r = [0, -1]
+        else
+            leb_byte = byte leb_at of bin
+            if leb_byte < 128
+                r = [leb_byte, leb_at + 1]
+            else
+                leb_len = 5
+                if leb_at + leb_len > length of bin
+                    leb_len = length of bin - leb_at
+                end
+                leb_small = bytes leb_len
+                copy leb_len from bin at leb_at to leb_small at 0
+                perform wasm_leb with leb_small, 0, 32, 0 into r
+                if r[2] >= 0
+                    r[2] = r[2] + leb_at
+                end
+            end
+        end
         p = r[2]
         if p < 0 or r[1] >= total
             fail = "unknown local " + r[1]
@@ -1044,12 +1854,50 @@ ritual wasm_code bin, origin, last, ctx
     if op >= 65 and op <= 68
         push = 192 - op
         if op == 65
-            perform wasm_leb with bin, p, 32, 1 into r
+            leb_at = p
+            if leb_at >= length of bin
+                r = [0, -1]
+            else
+                leb_byte = byte leb_at of bin
+                if leb_byte < 128
+                    r = [leb_byte - 128 * (leb_byte >= 64), leb_at + 1]
+                else
+                    leb_len = 5
+                    if leb_at + leb_len > length of bin
+                        leb_len = length of bin - leb_at
+                    end
+                    leb_small = bytes leb_len
+                    copy leb_len from bin at leb_at to leb_small at 0
+                    perform wasm_leb with leb_small, 0, 32, 1 into r
+                    if r[2] >= 0
+                        r[2] = r[2] + leb_at
+                    end
+                end
+            end
             e64 = low 32 of r[1]
             p = r[2]
         end
         if op == 66
-            perform wasm_leb with bin, p, 64, 1 into r
+            leb_at = p
+            if leb_at >= length of bin
+                r = [0, -1]
+            else
+                leb_byte = byte leb_at of bin
+                if leb_byte < 128
+                    r = [leb_byte - 128 * (leb_byte >= 64), leb_at + 1]
+                else
+                    leb_len = 10
+                    if leb_at + leb_len > length of bin
+                        leb_len = length of bin - leb_at
+                    end
+                    leb_small = bytes leb_len
+                    copy leb_len from bin at leb_at to leb_small at 0
+                    perform wasm_leb with leb_small, 0, 64, 1 into r
+                    if r[2] >= 0
+                        r[2] = r[2] + leb_at
+                    end
+                end
+            end
             e64 = r[1]
             p = r[2]
         end
@@ -1074,7 +1922,26 @@ ritual wasm_code bin, origin, last, ctx
         return to ending
     end
     if op == 13 or op == 12
-        perform wasm_leb with bin, p, 32, 0 into r
+        leb_at = p
+        if leb_at >= length of bin
+            r = [0, -1]
+        else
+            leb_byte = byte leb_at of bin
+            if leb_byte < 128
+                r = [leb_byte, leb_at + 1]
+            else
+                leb_len = 5
+                if leb_at + leb_len > length of bin
+                    leb_len = length of bin - leb_at
+                end
+                leb_small = bytes leb_len
+                copy leb_len from bin at leb_at to leb_small at 0
+                perform wasm_leb with leb_small, 0, 32, 0 into r
+                if r[2] >= 0
+                    r[2] = r[2] + leb_at
+                end
+            end
+        end
         p = r[2]
         lab = ch - 1 - r[1]
         if p < 0 or lab < 0
@@ -1099,7 +1966,7 @@ ritual wasm_code bin, origin, last, ctx
     if op == 0
         # a trap ends a straight run like a branch, so its run is charged
         # and counted before it
-        eh = 170
+        eh = 175
         ea = 0
         eb = 0
         ec = 0
@@ -1156,7 +2023,26 @@ ritual wasm_code bin, origin, last, ctx
         return to popneed
     end
     if op == 14
-        perform wasm_leb with bin, p, 32, 0 into r
+        leb_at = p
+        if leb_at >= length of bin
+            r = [0, -1]
+        else
+            leb_byte = byte leb_at of bin
+            if leb_byte < 128
+                r = [leb_byte, leb_at + 1]
+            else
+                leb_len = 5
+                if leb_at + leb_len > length of bin
+                    leb_len = length of bin - leb_at
+                end
+                leb_small = bytes leb_len
+                copy leb_len from bin at leb_at to leb_small at 0
+                perform wasm_leb with leb_small, 0, 32, 0 into r
+                if r[2] >= 0
+                    r[2] = r[2] + leb_at
+                end
+            end
+        end
         ntab = r[1]
         p = r[2]
         if p < 0 or ntab > 100000
@@ -1178,7 +2064,26 @@ ritual wasm_code bin, origin, last, ctx
         return to popneed
     end
     if op == 16
-        perform wasm_leb with bin, p, 32, 0 into r
+        leb_at = p
+        if leb_at >= length of bin
+            r = [0, -1]
+        else
+            leb_byte = byte leb_at of bin
+            if leb_byte < 128
+                r = [leb_byte, leb_at + 1]
+            else
+                leb_len = 5
+                if leb_at + leb_len > length of bin
+                    leb_len = length of bin - leb_at
+                end
+                leb_small = bytes leb_len
+                copy leb_len from bin at leb_at to leb_small at 0
+                perform wasm_leb with leb_small, 0, 32, 0 into r
+                if r[2] >= 0
+                    r[2] = r[2] + leb_at
+                end
+            end
+        end
         p = r[2]
         if p < 0 or r[1] >= nfuncs
             fail = "unknown function " + r[1]
@@ -1188,18 +2093,37 @@ ritual wasm_code bin, origin, last, ctx
         nneed = u32 (x * 16) of tinfo
         copy nneed from tparm at u32 (x * 16 + 8) of tinfo to need at 0
         push = byte (x * 16 + 12) of tinfo
-        eh = 12
+        eh = 13
         ea = u32 (r[1] * 32 + 16) of funcs
         eb = nneed * 8
         ec = r[1]
         if r[1] < nimports
-            eh = 88
+            eh = 93
         end
         cont = 11
         return to popneed
     end
     if op == 17
-        perform wasm_leb with bin, p, 32, 0 into r
+        leb_at = p
+        if leb_at >= length of bin
+            r = [0, -1]
+        else
+            leb_byte = byte leb_at of bin
+            if leb_byte < 128
+                r = [leb_byte, leb_at + 1]
+            else
+                leb_len = 5
+                if leb_at + leb_len > length of bin
+                    leb_len = length of bin - leb_at
+                end
+                leb_small = bytes leb_len
+                copy leb_len from bin at leb_at to leb_small at 0
+                perform wasm_leb with leb_small, 0, 32, 0 into r
+                if r[2] >= 0
+                    r[2] = r[2] + leb_at
+                end
+            end
+        end
         p = r[2]
         if p < 0
             fail = "unknown type"
@@ -1224,7 +2148,7 @@ ritual wasm_code bin, origin, last, ctx
         put byte 127 at nneed in need
         nneed = nneed + 1
         push = byte (x * 16 + 12) of tinfo
-        eh = 71
+        eh = 76
         ea = u16 (x * 16 + 14) of tinfo
         eb = x
         ec = (nneed - 1) * 8
@@ -1235,7 +2159,7 @@ ritual wasm_code bin, origin, last, ctx
         put byte 0 at 0 in need
         nneed = 1
         push = 0
-        eh = 34
+        eh = 39
         ea = 0
         eb = 0
         ec = 0
@@ -1248,7 +2172,26 @@ ritual wasm_code bin, origin, last, ctx
         return to popneed
     end
     if op == 35 or op == 36
-        perform wasm_leb with bin, p, 32, 0 into r
+        leb_at = p
+        if leb_at >= length of bin
+            r = [0, -1]
+        else
+            leb_byte = byte leb_at of bin
+            if leb_byte < 128
+                r = [leb_byte, leb_at + 1]
+            else
+                leb_len = 5
+                if leb_at + leb_len > length of bin
+                    leb_len = length of bin - leb_at
+                end
+                leb_small = bytes leb_len
+                copy leb_len from bin at leb_at to leb_small at 0
+                perform wasm_leb with leb_small, 0, 32, 0 into r
+                if r[2] >= 0
+                    r[2] = r[2] + leb_at
+                end
+            end
+        end
         p = r[2]
         if p < 0 or r[1] >= nglobals
             fail = "unknown global " + r[1]
@@ -1260,7 +2203,7 @@ ritual wasm_code bin, origin, last, ctx
         if op == 35
             nneed = 0
             push = byte (r[1] * 2) of gtypes
-            eh = 22
+            eh = 26
             return to plain
         end
         if byte (r[1] * 2 + 1) of gtypes == 0
@@ -1270,7 +2213,7 @@ ritual wasm_code bin, origin, last, ctx
         put byte byte (r[1] * 2) of gtypes at 0 in need
         nneed = 1
         push = 0
-        eh = 23
+        eh = 27
         return to plain
     end
     if op == 63 or op == 64
@@ -1288,16 +2231,35 @@ ritual wasm_code bin, origin, last, ctx
         ec = 0
         push = 127
         nneed = 0
-        eh = 91
+        eh = 96
         if op == 64
             put byte 127 at 0 in need
             nneed = 1
-            eh = 92
+            eh = 97
         end
         return to plain
     end
     if op == 252
-        perform wasm_leb with bin, p, 32, 0 into r
+        leb_at = p
+        if leb_at >= length of bin
+            r = [0, -1]
+        else
+            leb_byte = byte leb_at of bin
+            if leb_byte < 128
+                r = [leb_byte, leb_at + 1]
+            else
+                leb_len = 5
+                if leb_at + leb_len > length of bin
+                    leb_len = length of bin - leb_at
+                end
+                leb_small = bytes leb_len
+                copy leb_len from bin at leb_at to leb_small at 0
+                perform wasm_leb with leb_small, 0, 32, 0 into r
+                if r[2] >= 0
+                    r[2] = r[2] + leb_at
+                end
+            end
+        end
         sub = r[1]
         p = r[2]
         if p < 0
@@ -1320,7 +2282,26 @@ ritual wasm_code bin, origin, last, ctx
         put byte 127 at 2 in need
         nneed = 3
         if sub == 8 or sub == 9
-            perform wasm_leb with bin, p, 32, 0 into r
+            leb_at = p
+            if leb_at >= length of bin
+                r = [0, -1]
+            else
+                leb_byte = byte leb_at of bin
+                if leb_byte < 128
+                    r = [leb_byte, leb_at + 1]
+                else
+                    leb_len = 5
+                    if leb_at + leb_len > length of bin
+                        leb_len = length of bin - leb_at
+                    end
+                    leb_small = bytes leb_len
+                    copy leb_len from bin at leb_at to leb_small at 0
+                    perform wasm_leb with leb_small, 0, 32, 0 into r
+                    if r[2] >= 0
+                        r[2] = r[2] + leb_at
+                    end
+                end
+            end
             p = r[2]
             ea = r[1]
             if datacount < 0
@@ -1333,7 +2314,7 @@ ritual wasm_code bin, origin, last, ctx
             end
             if sub == 9
                 nneed = 0
-                eh = 162
+                eh = 167
                 return to plain
             end
             if p >= fend or byte p of bin != 0 or hasmem == 0
@@ -1341,7 +2322,7 @@ ritual wasm_code bin, origin, last, ctx
                 return to failed
             end
             p = p + 1
-            eh = 161
+            eh = 166
             return to plain
         end
         if sub == 10 or sub == 11
@@ -1350,19 +2331,38 @@ ritual wasm_code bin, origin, last, ctx
                 return to failed
             end
             p = p + 1
-            eh = 94
+            eh = 99
             if sub == 10
                 if p >= fend or byte p of bin != 0
                     fail = "memory.copy needs memory 0"
                     return to failed
                 end
                 p = p + 1
-                eh = 93
+                eh = 98
             end
             return to plain
         end
         if sub == 12 or sub == 13
-            perform wasm_leb with bin, p, 32, 0 into r
+            leb_at = p
+            if leb_at >= length of bin
+                r = [0, -1]
+            else
+                leb_byte = byte leb_at of bin
+                if leb_byte < 128
+                    r = [leb_byte, leb_at + 1]
+                else
+                    leb_len = 5
+                    if leb_at + leb_len > length of bin
+                        leb_len = length of bin - leb_at
+                    end
+                    leb_small = bytes leb_len
+                    copy leb_len from bin at leb_at to leb_small at 0
+                    perform wasm_leb with leb_small, 0, 32, 0 into r
+                    if r[2] >= 0
+                        r[2] = r[2] + leb_at
+                    end
+                end
+            end
             p = r[2]
             ea = r[1]
             if p < 0 or ea >= nelems
@@ -1371,27 +2371,84 @@ ritual wasm_code bin, origin, last, ctx
             end
             if sub == 13
                 nneed = 0
-                eh = 164
+                eh = 169
                 return to plain
             end
-            perform wasm_leb with bin, p, 32, 0 into r
+            leb_at = p
+            if leb_at >= length of bin
+                r = [0, -1]
+            else
+                leb_byte = byte leb_at of bin
+                if leb_byte < 128
+                    r = [leb_byte, leb_at + 1]
+                else
+                    leb_len = 5
+                    if leb_at + leb_len > length of bin
+                        leb_len = length of bin - leb_at
+                    end
+                    leb_small = bytes leb_len
+                    copy leb_len from bin at leb_at to leb_small at 0
+                    perform wasm_leb with leb_small, 0, 32, 0 into r
+                    if r[2] >= 0
+                        r[2] = r[2] + leb_at
+                    end
+                end
+            end
             p = r[2]
             if p < 0 or r[1] != 0 or hastable == 0
                 fail = "table.init needs table 0; more tables need reference types, which are not accepted"
                 return to failed
             end
-            eh = 163
+            eh = 168
             return to plain
         end
         if sub == 14
-            perform wasm_leb with bin, p, 32, 0 into r
-            perform wasm_leb with bin, r[2], 32, 0 into r
+            leb_at = p
+            if leb_at >= length of bin
+                r = [0, -1]
+            else
+                leb_byte = byte leb_at of bin
+                if leb_byte < 128
+                    r = [leb_byte, leb_at + 1]
+                else
+                    leb_len = 5
+                    if leb_at + leb_len > length of bin
+                        leb_len = length of bin - leb_at
+                    end
+                    leb_small = bytes leb_len
+                    copy leb_len from bin at leb_at to leb_small at 0
+                    perform wasm_leb with leb_small, 0, 32, 0 into r
+                    if r[2] >= 0
+                        r[2] = r[2] + leb_at
+                    end
+                end
+            end
+            leb_at = r[2]
+            if leb_at >= length of bin
+                r = [0, -1]
+            else
+                leb_byte = byte leb_at of bin
+                if leb_byte < 128
+                    r = [leb_byte, leb_at + 1]
+                else
+                    leb_len = 5
+                    if leb_at + leb_len > length of bin
+                        leb_len = length of bin - leb_at
+                    end
+                    leb_small = bytes leb_len
+                    copy leb_len from bin at leb_at to leb_small at 0
+                    perform wasm_leb with leb_small, 0, 32, 0 into r
+                    if r[2] >= 0
+                        r[2] = r[2] + leb_at
+                    end
+                end
+            end
             p = r[2]
             if p < 0 or hastable == 0
                 fail = "table.copy needs table 0; more tables need reference types, which are not accepted"
                 return to failed
             end
-            eh = 165
+            eh = 170
             return to plain
         end
         fail = "the instruction 0xfc " + sub + " needs reference types or another proposal, which is not accepted"
@@ -1491,10 +2548,43 @@ ritual wasm_code bin, origin, last, ctx
         if byte last1 of code == 0
             put u32 (u32 (last1 + 4) of code) at (last1 + 8) in code
             put u32 ea at (last1 + 4) in code
-            put u32 13 at last1 in code
+            put u32 14 at last1 in code
             if eh == 10
-                put u32 15 at last1 in code
+                put u32 16 at last1 in code
             end
+            last1 = 0
+            return to opcode
+        end
+    end
+    # A validated local.set can consume the preceding producer directly.
+    # Never cross a segment/branch boundary; fuel and opcode counts still
+    # describe the original instructions, and maxh still includes the push.
+    if eh == 4 and last1 >= fuse
+        if byte last1 of code == 1
+            put u32 12 at last1 in code
+            put u32 ea at (last1 + 4) in code
+            last1 = 0
+            return to opcode
+        end
+        if byte last1 of code == 0
+            put u32 19 at last1 in code
+            put u32 ea at (last1 + 8) in code
+            last1 = 0
+            return to opcode
+        end
+        if byte last1 of code == 3
+            put u32 20 at last1 in code
+            put u32 ea at (last1 + 12) in code
+            last1 = 0
+            return to opcode
+        end
+        if byte last1 of code == 14 or byte last1 of code == 16
+            if byte last1 of code == 14
+                put u32 21 at last1 in code
+            else
+                put u32 32 at last1 in code
+            end
+            put u32 ea at (last1 + 12) in code
             last1 = 0
             return to opcode
         end
@@ -1535,7 +2625,7 @@ ritual wasm_code bin, origin, last, ctx
             put u32 nrun at (nsegs * 8 + 4) in segs
             copy nrun * 2 from runops at 0 to seghist at hp
             hp = hp + nrun * 2
-            put u32 169 at cp in code
+            put u32 174 at cp in code
             put u32 nsegs at (cp + 4) in code
             cp = cp + 16
             nsegs = nsegs + 1
@@ -1546,7 +2636,7 @@ ritual wasm_code bin, origin, last, ctx
     put u32 ea at (cp + 4) in code
     put u32 eb at (cp + 8) in code
     put u32 ec at (cp + 12) in code
-    if eh == 12
+    if eh == 13
         put u32 cp at (ncalls * 4) in calls
         ncalls = ncalls + 1
     end
@@ -1627,7 +2717,7 @@ ritual wasm_code bin, origin, last, ctx
     return to pushframe
 
     mark iffing
-    eh = 19
+    eh = 23
     ea = 0
     eb = 0
     ec = 0
@@ -1645,7 +2735,7 @@ ritual wasm_code bin, origin, last, ctx
         fail = "type mismatch: values remain at the end of the then branch"
         return to failed
     end
-    eh = 18
+    eh = 22
     ea = u32 (top + 12) of cs
     eb = 0
     ec = 0
@@ -1685,17 +2775,17 @@ ritual wasm_code bin, origin, last, ctx
     ea = 0
     ec = 0
     if op == 12
-        eh = 37
+        eh = 42
         if arity == 1
-            eh = 47
+            eh = 52
         end
         if fu == 0 and vh == u32 (lab * 32 + 4) of cs
-            eh = 18
+            eh = 22
         end
     else
-        eh = 48
+        eh = 53
         if arity == 1
-            eh = 59
+            eh = 64
         end
         if fu == 0 and (vh - arity) == u32 (lab * 32 + 4) of cs
             eh = 5
@@ -1725,7 +2815,26 @@ ritual wasm_code bin, origin, last, ctx
     y = p
     i = 0
     while i <= ntab
-        perform wasm_leb with bin, y, 32, 0 into r
+        leb_at = y
+        if leb_at >= length of bin
+            r = [0, -1]
+        else
+            leb_byte = byte leb_at of bin
+            if leb_byte < 128
+                r = [leb_byte, leb_at + 1]
+            else
+                leb_len = 5
+                if leb_at + leb_len > length of bin
+                    leb_len = length of bin - leb_at
+                end
+                leb_small = bytes leb_len
+                copy leb_len from bin at leb_at to leb_small at 0
+                perform wasm_leb with leb_small, 0, 32, 0 into r
+                if r[2] >= 0
+                    r[2] = r[2] + leb_at
+                end
+            end
+        end
         y = r[2]
         if y < 0 or r[1] >= ch
             fail = "unknown label"
@@ -1756,7 +2865,7 @@ ritual wasm_code bin, origin, last, ctx
             return to failed
         end
     end
-    eh = 54
+    eh = 59
     ea = ntab
     eb = 0
     ec = 0
@@ -1765,7 +2874,26 @@ ritual wasm_code bin, origin, last, ctx
     mark tabled
     i = 0
     while i <= ntab
-        perform wasm_leb with bin, p, 32, 0 into r
+        leb_at = p
+        if leb_at >= length of bin
+            r = [0, -1]
+        else
+            leb_byte = byte leb_at of bin
+            if leb_byte < 128
+                r = [leb_byte, leb_at + 1]
+            else
+                leb_len = 5
+                if leb_at + leb_len > length of bin
+                    leb_len = length of bin - leb_at
+                end
+                leb_small = bytes leb_len
+                copy leb_len from bin at leb_at to leb_small at 0
+                perform wasm_leb with leb_small, 0, 32, 0 into r
+                if r[2] >= 0
+                    r[2] = r[2] + leb_at
+                end
+            end
+        end
         p = r[2]
         lab = ch - 1 - r[1]
         lk = byte (lab * 32) of cs
@@ -1799,9 +2927,9 @@ ritual wasm_code bin, origin, last, ctx
 
     # ------------------------------------------------------------ return
     mark returning
-    eh = 16
+    eh = 17
     if byte 1 of cs != 0
-        eh = 20
+        eh = 24
     end
     ea = 0
     eb = 0
@@ -1839,7 +2967,7 @@ ritual wasm_code bin, origin, last, ctx
     if x == 0
         push = y
     end
-    eh = 29
+    eh = 34
     ea = 0
     eb = 0
     ec = 0
@@ -1916,9 +3044,9 @@ ritual wasm_code bin, origin, last, ctx
     last1 = 0
     ch = ch - 1
     if ch == 0
-        eh = 16
+        eh = 17
         if rt != 0
-            eh = 20
+            eh = 24
         end
         ea = 0
         eb = 0
@@ -2169,7 +3297,7 @@ ritual wasm_run m, inst, budget
             ps = ps + 16777224
             return to next
         end
-        if byte (ps shr 20) of code < 12
+        if byte (ps shr 20) of code < 13
             if byte (ps shr 20) of code < 8
                 if byte (ps shr 20) of code < 6
                     if byte (ps shr 20) of code == 4
@@ -2198,33 +3326,39 @@ ritual wasm_run m, inst, budget
                 ps = ps + 16777200
                 return to next
             end
-            if byte (ps shr 20) of code < 10
-                if byte (ps shr 20) of code == 8
-                    # L32
-                    put u64 (u32 ((u64 ((ps band 1048575) - 8) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem) at ((ps band 1048575) - 8) in stk
+            if byte (ps shr 20) of code < 11
+                if byte (ps shr 20) of code < 10
+                    if byte (ps shr 20) of code == 8
+                        # L32
+                        put u64 (u32 ((u64 ((ps band 1048575) - 8) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem) at ((ps band 1048575) - 8) in stk
+                        ps = ps + 16777216
+                        return to next
+                    end
+                    # SEG
+                    fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
                     ps = ps + 16777216
                     return to next
                 end
-                # SEG
-                fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
-                ps = ps + 16777216
-                return to next
-            end
-            if byte (ps shr 20) of code == 10
                 # L64
                 put u64 (u64 ((u64 ((ps band 1048575) - 8) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem) at ((ps band 1048575) - 8) in stk
                 ps = ps + 16777216
                 return to next
             end
-            # ADDC
-            put u64 (low 32 of ((u64 ((ps band 1048575) - 8) of stk) +% (u32 ((ps shr 20) + 8) of code))) at ((ps band 1048575) - 8) in stk
+            if byte (ps shr 20) of code == 11
+                # ADDC
+                put u64 (low 32 of ((u64 ((ps band 1048575) - 8) of stk) +% (u32 ((ps shr 20) + 8) of code))) at ((ps band 1048575) - 8) in stk
+                ps = ps + 16777216
+                return to next
+            end
+            # CONSTSET
+            put u64 (u64 ((ps shr 20) + 8) of code) at (fp + (u32 ((ps shr 20) + 4) of code)) in stk
             ps = ps + 16777216
             return to next
         end
-        if byte (ps shr 20) of code < 21
-            if byte (ps shr 20) of code < 16
-                if byte (ps shr 20) of code < 14
-                    if byte (ps shr 20) of code == 12
+        if byte (ps shr 20) of code < 24
+            if byte (ps shr 20) of code < 17
+                if byte (ps shr 20) of code < 15
+                    if byte (ps shr 20) of code == 13
                         # CALL
                         fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
                         if depth >= 1024 or (ps band 1048575) - (u32 ((ps shr 20) + 8) of code) + u32 ((u32 ((ps shr 20) + 12) of code) * 32 + 24) of funcs > 262144
@@ -2242,7 +3376,7 @@ ritual wasm_run m, inst, budget
                     ps = ps + 16777224
                     return to next
                 end
-                if byte (ps shr 20) of code == 14
+                if byte (ps shr 20) of code == 15
                     # S32
                     put u32 (u64 ((ps band 1048575) - 8) of stk) at ((u64 ((ps band 1048575) - 16) of stk) + (u32 ((ps shr 20) + 4) of code)) in mem
                     ps = ps + 16777200
@@ -2253,9 +3387,9 @@ ritual wasm_run m, inst, budget
                 ps = ps + 16777224
                 return to next
             end
-            if byte (ps shr 20) of code < 19
-                if byte (ps shr 20) of code < 18
-                    if byte (ps shr 20) of code == 16
+            if byte (ps shr 20) of code < 21
+                if byte (ps shr 20) of code < 19
+                    if byte (ps shr 20) of code == 17
                         # RET0
                         fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
                         depth = depth - 1
@@ -2268,71 +3402,95 @@ ritual wasm_run m, inst, budget
                     ps = ps + 16777216
                     return to next
                 end
+                if byte (ps shr 20) of code == 19
+                    # LGETSET
+                    put u64 (u64 (fp + (u32 ((ps shr 20) + 4) of code)) of stk) at (fp + (u32 ((ps shr 20) + 8) of code)) in stk
+                    ps = ps + 16777216
+                    return to next
+                end
+                # LGETADDSET
+                put u64 (low 32 of ((u64 (fp + (u32 ((ps shr 20) + 4) of code)) of stk) +% (u32 ((ps shr 20) + 8) of code))) at (fp + (u32 ((ps shr 20) + 12) of code)) in stk
+                ps = ps + 16777216
+                return to next
+            end
+            if byte (ps shr 20) of code < 23
+                if byte (ps shr 20) of code == 21
+                    # LGETL32SET
+                    put u64 (u32 ((u64 (fp + (u32 ((ps shr 20) + 8) of code)) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem) at (fp + (u32 ((ps shr 20) + 12) of code)) in stk
+                    ps = ps + 16777216
+                    return to next
+                end
                 # JMP
                 fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
                 ps = (u32 ((ps shr 20) + 4) of code) * 1048576 + (ps band 1048575)
                 return to next
             end
-            if byte (ps shr 20) of code == 19
-                # IFZ
-                fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
-                if (u64 ((ps band 1048575) - 8) of stk) == 0
-                ps = (u32 ((ps shr 20) + 4) of code) * 1048576 + (ps band 1048575) - 8
-                return to next
-                end
-                ps = ps + 16777208
-                return to next
-            end
-            # RET1
+            # IFZ
             fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
-            put u64 (u64 ((ps band 1048575) - 8) of stk) at fp in stk
-            depth = depth - 1
-            ps = ((u64 (depth * 8) of frames) shr 32) * 1048576 + fp + 8
-            fp = (u64 (depth * 8) of frames) band 4294967295
+            if (u64 ((ps band 1048575) - 8) of stk) == 0
+            ps = (u32 ((ps shr 20) + 4) of code) * 1048576 + (ps band 1048575) - 8
+            return to next
+            end
+            ps = ps + 16777208
             return to next
         end
-        if byte (ps shr 20) of code < 33
-            if byte (ps shr 20) of code < 26
-                if byte (ps shr 20) of code < 24
-                    if byte (ps shr 20) of code < 23
-                        if byte (ps shr 20) of code == 21
-                            # AND32
-                            put u64 ((u64 ((ps band 1048575) - 16) of stk) band (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                            ps = ps + 16777208
+        if byte (ps shr 20) of code < 35
+            if byte (ps shr 20) of code < 29
+                if byte (ps shr 20) of code < 27
+                    if byte (ps shr 20) of code < 26
+                        if byte (ps shr 20) of code == 24
+                            # RET1
+                            fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
+                            put u64 (u64 ((ps band 1048575) - 8) of stk) at fp in stk
+                            depth = depth - 1
+                            ps = ((u64 (depth * 8) of frames) shr 32) * 1048576 + fp + 8
+                            fp = (u64 (depth * 8) of frames) band 4294967295
                             return to next
                         end
-                        # GGET
-                        put u64 (u64 (u32 ((ps shr 20) + 4) of code) of globals) at (ps band 1048575) in stk
-                        ps = ps + 16777224
+                        # AND32
+                        put u64 ((u64 ((ps band 1048575) - 16) of stk) band (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+                        ps = ps + 16777208
                         return to next
                     end
+                    # GGET
+                    put u64 (u64 (u32 ((ps shr 20) + 4) of code) of globals) at (ps band 1048575) in stk
+                    ps = ps + 16777224
+                    return to next
+                end
+                if byte (ps shr 20) of code == 27
                     # GSET
                     put u64 (u64 ((ps band 1048575) - 8) of stk) at (u32 ((ps shr 20) + 4) of code) in globals
                     ps = ps + 16777208
                     return to next
                 end
-                if byte (ps shr 20) of code == 24
-                    # L8U
-                    put u64 (byte ((u64 ((ps band 1048575) - 8) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem) at ((ps band 1048575) - 8) in stk
-                    ps = ps + 16777216
-                    return to next
-                end
-                # NE32
-                put u64 ((u64 ((ps band 1048575) - 16) of stk) != (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                ps = ps + 16777208
+                # L8U
+                put u64 (byte ((u64 ((ps band 1048575) - 8) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem) at ((ps band 1048575) - 8) in stk
+                ps = ps + 16777216
                 return to next
             end
-            if byte (ps shr 20) of code < 29
-                if byte (ps shr 20) of code < 28
-                    if byte (ps shr 20) of code == 26
-                        # ADD64
-                        put u64 ((u64 ((ps band 1048575) - 16) of stk) +% (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+            if byte (ps shr 20) of code < 32
+                if byte (ps shr 20) of code < 31
+                    if byte (ps shr 20) of code == 29
+                        # NE32
+                        put u64 ((u64 ((ps band 1048575) - 16) of stk) != (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
                         ps = ps + 16777208
                         return to next
                     end
-                    # SHL32
-                    put u64 (low 32 of ((u64 ((ps band 1048575) - 16) of stk) shl ((u64 ((ps band 1048575) - 8) of stk) band 31))) at ((ps band 1048575) - 16) in stk
+                    # ADD64
+                    put u64 ((u64 ((ps band 1048575) - 16) of stk) +% (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
                     ps = ps + 16777208
+                    return to next
+                end
+                # SHL32
+                put u64 (low 32 of ((u64 ((ps band 1048575) - 16) of stk) shl ((u64 ((ps band 1048575) - 8) of stk) band 31))) at ((ps band 1048575) - 16) in stk
+                ps = ps + 16777208
+                return to next
+            end
+            if byte (ps shr 20) of code < 34
+                if byte (ps shr 20) of code == 32
+                    # LGETL64SET
+                    put u64 (u64 ((u64 (fp + (u32 ((ps shr 20) + 8) of code)) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem) at (fp + (u32 ((ps shr 20) + 12) of code)) in stk
+                    ps = ps + 16777216
                     return to next
                 end
                 # MUL32
@@ -2340,56 +3498,56 @@ ritual wasm_run m, inst, budget
                 ps = ps + 16777208
                 return to next
             end
-            if byte (ps shr 20) of code < 31
-                if byte (ps shr 20) of code == 29
-                    # SELECT
-                    put u64 (((u64 ((ps band 1048575) - 24) of stk) band (0 -% ((u64 ((ps band 1048575) - 8) of stk) != 0))) bor ((u64 ((ps band 1048575) - 16) of stk) band (0 -% ((u64 ((ps band 1048575) - 8) of stk) == 0)))) at ((ps band 1048575) - 24) in stk
+            # SELECT
+            put u64 (((u64 ((ps band 1048575) - 24) of stk) band (0 -% ((u64 ((ps band 1048575) - 8) of stk) != 0))) bor ((u64 ((ps band 1048575) - 16) of stk) band (0 -% ((u64 ((ps band 1048575) - 8) of stk) == 0)))) at ((ps band 1048575) - 24) in stk
+            ps = ps + 16777200
+            return to next
+        end
+        if byte (ps shr 20) of code < 50
+            if byte (ps shr 20) of code < 42
+                if byte (ps shr 20) of code < 39
+                    if byte (ps shr 20) of code < 37
+                        if byte (ps shr 20) of code == 35
+                            # SUB32
+                            put u64 (low 32 of ((u64 ((ps band 1048575) - 16) of stk) -% (u64 ((ps band 1048575) - 8) of stk))) at ((ps band 1048575) - 16) in stk
+                            ps = ps + 16777208
+                            return to next
+                        end
+                        # EQ32
+                        put u64 ((u64 ((ps band 1048575) - 16) of stk) == (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+                        ps = ps + 16777208
+                        return to next
+                    end
+                    if byte (ps shr 20) of code == 37
+                        # LTU32
+                        put u64 ((u64 ((ps band 1048575) - 16) of stk) < (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+                        ps = ps + 16777208
+                        return to next
+                    end
+                    # S8
+                    put byte (u64 ((ps band 1048575) - 8) of stk) at ((u64 ((ps band 1048575) - 16) of stk) + (u32 ((ps shr 20) + 4) of code)) in mem
                     ps = ps + 16777200
                     return to next
                 end
-                # SUB32
-                put u64 (low 32 of ((u64 ((ps band 1048575) - 16) of stk) -% (u64 ((ps band 1048575) - 8) of stk))) at ((ps band 1048575) - 16) in stk
-                ps = ps + 16777208
-                return to next
-            end
-            if byte (ps shr 20) of code == 31
-                # EQ32
-                put u64 ((u64 ((ps band 1048575) - 16) of stk) == (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                ps = ps + 16777208
-                return to next
-            end
-            # LTU32
-            put u64 ((u64 ((ps band 1048575) - 16) of stk) < (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-            ps = ps + 16777208
-            return to next
-        end
-        if byte (ps shr 20) of code < 48
-            if byte (ps shr 20) of code < 40
-                if byte (ps shr 20) of code < 37
-                    if byte (ps shr 20) of code < 35
-                        if byte (ps shr 20) of code == 33
-                            # S8
-                            put byte (u64 ((ps band 1048575) - 8) of stk) at ((u64 ((ps band 1048575) - 16) of stk) + (u32 ((ps shr 20) + 4) of code)) in mem
-                            ps = ps + 16777200
-                            return to next
-                        end
+                if byte (ps shr 20) of code < 41
+                    if byte (ps shr 20) of code == 39
                         # DROP
                         ps = ps + 16777208
                         return to next
                     end
-                    if byte (ps shr 20) of code == 35
-                        # LTS32
-                        put u64 ((signed 32 of (u64 ((ps band 1048575) - 16) of stk)) < (signed 32 of (u64 ((ps band 1048575) - 8) of stk))) at ((ps band 1048575) - 16) in stk
-                        ps = ps + 16777208
-                        return to next
-                    end
-                    # GTU32
-                    put u64 ((u64 ((ps band 1048575) - 16) of stk) > (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+                    # LTS32
+                    put u64 ((signed 32 of (u64 ((ps band 1048575) - 16) of stk)) < (signed 32 of (u64 ((ps band 1048575) - 8) of stk))) at ((ps band 1048575) - 16) in stk
                     ps = ps + 16777208
                     return to next
                 end
-                if byte (ps shr 20) of code < 39
-                    if byte (ps shr 20) of code == 37
+                # GTU32
+                put u64 ((u64 ((ps band 1048575) - 16) of stk) > (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+                ps = ps + 16777208
+                return to next
+            end
+            if byte (ps shr 20) of code < 46
+                if byte (ps shr 20) of code < 44
+                    if byte (ps shr 20) of code == 42
                         # BR0
                         fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
                         ps = (u32 ((ps shr 20) + 4) of code) * 1048576 + fp + (u32 ((ps shr 20) + 8) of code)
@@ -2399,90 +3557,90 @@ ritual wasm_run m, inst, budget
                     ps = ps + 16777216
                     return to next
                 end
-                # NE64
-                put u64 ((u64 ((ps band 1048575) - 16) of stk) != (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+                if byte (ps shr 20) of code == 44
+                    # NE64
+                    put u64 ((u64 ((ps band 1048575) - 16) of stk) != (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+                    ps = ps + 16777208
+                    return to next
+                end
+                # SUB64
+                put u64 ((u64 ((ps band 1048575) - 16) of stk) -% (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
                 ps = ps + 16777208
                 return to next
             end
-            if byte (ps shr 20) of code < 44
-                if byte (ps shr 20) of code < 42
-                    if byte (ps shr 20) of code == 40
-                        # SUB64
-                        put u64 ((u64 ((ps band 1048575) - 16) of stk) -% (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                        ps = ps + 16777208
-                        return to next
-                    end
+            if byte (ps shr 20) of code < 48
+                if byte (ps shr 20) of code == 46
                     # EXTU
                     ps = ps + 16777216
                     return to next
                 end
-                if byte (ps shr 20) of code == 42
-                    # WRAP
-                    put u64 (low 32 of (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 8) in stk
-                    ps = ps + 16777216
-                    return to next
-                end
+                # WRAP
+                put u64 (low 32 of (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 8) in stk
+                ps = ps + 16777216
+                return to next
+            end
+            if byte (ps shr 20) of code == 48
                 # XOR32
                 put u64 ((u64 ((ps band 1048575) - 16) of stk) bxor (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
                 ps = ps + 16777208
                 return to next
             end
-            if byte (ps shr 20) of code < 46
-                if byte (ps shr 20) of code == 44
-                    # GEU32
-                    put u64 ((u64 ((ps band 1048575) - 16) of stk) >= (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                    ps = ps + 16777208
-                    return to next
-                end
-                # AND64
-                put u64 ((u64 ((ps band 1048575) - 16) of stk) band (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                ps = ps + 16777208
-                return to next
-            end
-            if byte (ps shr 20) of code == 46
-                # OR32
-                put u64 ((u64 ((ps band 1048575) - 16) of stk) bor (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                ps = ps + 16777208
-                return to next
-            end
-            # BR1
-            fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
-            put u64 (u64 ((ps band 1048575) - 8) of stk) at (fp + (u32 ((ps shr 20) + 8) of code)) in stk
-            ps = (u32 ((ps shr 20) + 4) of code) * 1048576 + fp + (u32 ((ps shr 20) + 8) of code) + 8
+            # GEU32
+            put u64 ((u64 ((ps band 1048575) - 16) of stk) >= (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+            ps = ps + 16777208
             return to next
         end
-        if byte (ps shr 20) of code < 65
-            if byte (ps shr 20) of code < 55
-                if byte (ps shr 20) of code < 52
-                    if byte (ps shr 20) of code < 50
-                        if byte (ps shr 20) of code == 48
-                            # BRIF0
-                            fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
-                            if (u64 ((ps band 1048575) - 8) of stk) == 0
+        if byte (ps shr 20) of code < 66
+            if byte (ps shr 20) of code < 57
+                if byte (ps shr 20) of code < 54
+                    if byte (ps shr 20) of code < 52
+                        if byte (ps shr 20) of code == 50
+                            # AND64
+                            put u64 ((u64 ((ps band 1048575) - 16) of stk) band (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
                             ps = ps + 16777208
                             return to next
-                            end
-                            ps = (u32 ((ps shr 20) + 4) of code) * 1048576 + fp + (u32 ((ps shr 20) + 8) of code)
-                            return to next
                         end
+                        # OR32
+                        put u64 ((u64 ((ps band 1048575) - 16) of stk) bor (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+                        ps = ps + 16777208
+                        return to next
+                    end
+                    if byte (ps shr 20) of code == 52
+                        # BR1
+                        fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
+                        put u64 (u64 ((ps band 1048575) - 8) of stk) at (fp + (u32 ((ps shr 20) + 8) of code)) in stk
+                        ps = (u32 ((ps shr 20) + 4) of code) * 1048576 + fp + (u32 ((ps shr 20) + 8) of code) + 8
+                        return to next
+                    end
+                    # BRIF0
+                    fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
+                    if (u64 ((ps band 1048575) - 8) of stk) == 0
+                    ps = ps + 16777208
+                    return to next
+                    end
+                    ps = (u32 ((ps shr 20) + 4) of code) * 1048576 + fp + (u32 ((ps shr 20) + 8) of code)
+                    return to next
+                end
+                if byte (ps shr 20) of code < 56
+                    if byte (ps shr 20) of code == 54
                         # MUL64
                         put u64 ((u64 ((ps band 1048575) - 16) of stk) *% (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
                         ps = ps + 16777208
                         return to next
                     end
-                    if byte (ps shr 20) of code == 50
-                        # SHRU64
-                        put u64 ((u64 ((ps band 1048575) - 16) of stk) shr (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                        ps = ps + 16777208
-                        return to next
-                    end
-                    # LTS64
-                    put u64 ((u64 ((ps band 1048575) - 16) of stk) < (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+                    # SHRU64
+                    put u64 ((u64 ((ps band 1048575) - 16) of stk) shr (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
                     ps = ps + 16777208
                     return to next
                 end
-                if byte (ps shr 20) of code < 54
-                    if byte (ps shr 20) of code == 52
+                # LTS64
+                put u64 ((u64 ((ps band 1048575) - 16) of stk) < (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+                ps = ps + 16777208
+                return to next
+            end
+            if byte (ps shr 20) of code < 61
+                if byte (ps shr 20) of code < 59
+                    if byte (ps shr 20) of code == 57
                         # LTU64
                         put u64 ((u64 ((ps band 1048575) - 16) of stk) ult (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
                         ps = ps + 16777208
@@ -2493,26 +3651,26 @@ ritual wasm_run m, inst, budget
                     ps = ps + 16777216
                     return to next
                 end
-                # BRTABLE
-                fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
-                brt = (ps shr 20) + 16 + 16 * ((((u64 ((ps band 1048575) - 8) of stk) < (u32 ((ps shr 20) + 4) of code)) * (u64 ((ps band 1048575) - 8) of stk)) + (((u64 ((ps band 1048575) - 8) of stk) >= (u32 ((ps shr 20) + 4) of code)) * (u32 ((ps shr 20) + 4) of code)))
-                if u32 (brt + 12) of code == 0
-                ps = (u32 (brt + 4) of code) * 1048576 + fp + u32 (brt + 8) of code
-                return to next
+                if byte (ps shr 20) of code == 59
+                    # BRTABLE
+                    fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
+                    brt = (ps shr 20) + 16 + 16 * ((((u64 ((ps band 1048575) - 8) of stk) < (u32 ((ps shr 20) + 4) of code)) * (u64 ((ps band 1048575) - 8) of stk)) + (((u64 ((ps band 1048575) - 8) of stk) >= (u32 ((ps shr 20) + 4) of code)) * (u32 ((ps shr 20) + 4) of code)))
+                    if u32 (brt + 12) of code == 0
+                    ps = (u32 (brt + 4) of code) * 1048576 + fp + u32 (brt + 8) of code
+                    return to next
+                    end
+                    put u64 (u64 ((ps band 1048575) - 16) of stk) at (fp + u32 (brt + 8) of code) in stk
+                    ps = (u32 (brt + 4) of code) * 1048576 + fp + u32 (brt + 8) of code + 8
+                    return to next
                 end
-                put u64 (u64 ((ps band 1048575) - 16) of stk) at (fp + u32 (brt + 8) of code) in stk
-                ps = (u32 (brt + 4) of code) * 1048576 + fp + u32 (brt + 8) of code + 8
+                # GTS64
+                put u64 ((u64 ((ps band 1048575) - 16) of stk) > (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+                ps = ps + 16777208
                 return to next
             end
-            if byte (ps shr 20) of code < 60
-                if byte (ps shr 20) of code < 58
-                    if byte (ps shr 20) of code < 57
-                        if byte (ps shr 20) of code == 55
-                            # GTS64
-                            put u64 ((u64 ((ps band 1048575) - 16) of stk) > (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                            ps = ps + 16777208
-                            return to next
-                        end
+            if byte (ps shr 20) of code < 64
+                if byte (ps shr 20) of code < 63
+                    if byte (ps shr 20) of code == 61
                         # OR64
                         put u64 ((u64 ((ps band 1048575) - 16) of stk) bor (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
                         ps = ps + 16777208
@@ -2523,12 +3681,12 @@ ritual wasm_run m, inst, budget
                     ps = ps + 16777208
                     return to next
                 end
-                if byte (ps shr 20) of code == 58
-                    # SHRU32
-                    put u64 ((u64 ((ps band 1048575) - 16) of stk) shr ((u64 ((ps band 1048575) - 8) of stk) band 31)) at ((ps band 1048575) - 16) in stk
-                    ps = ps + 16777208
-                    return to next
-                end
+                # SHRU32
+                put u64 ((u64 ((ps band 1048575) - 16) of stk) shr ((u64 ((ps band 1048575) - 8) of stk) band 31)) at ((ps band 1048575) - 16) in stk
+                ps = ps + 16777208
+                return to next
+            end
+            if byte (ps shr 20) of code == 64
                 # BRIF1
                 fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
                 if (u64 ((ps band 1048575) - 8) of stk) == 0
@@ -2539,131 +3697,131 @@ ritual wasm_run m, inst, budget
                 ps = (u32 ((ps shr 20) + 4) of code) * 1048576 + fp + (u32 ((ps shr 20) + 8) of code) + 8
                 return to next
             end
-            if byte (ps shr 20) of code < 63
-                if byte (ps shr 20) of code < 62
-                    if byte (ps shr 20) of code == 60
-                        # GTS32
-                        put u64 ((signed 32 of (u64 ((ps band 1048575) - 16) of stk)) > (signed 32 of (u64 ((ps band 1048575) - 8) of stk))) at ((ps band 1048575) - 16) in stk
-                        ps = ps + 16777208
-                        return to next
-                    end
-                    # SHL64
-                    put u64 ((u64 ((ps band 1048575) - 16) of stk) shl (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                    ps = ps + 16777208
-                    return to next
-                end
-                # EQ64
-                put u64 ((u64 ((ps band 1048575) - 16) of stk) == (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                ps = ps + 16777208
-                return to next
-            end
-            if byte (ps shr 20) of code == 63
-                # GES32
-                put u64 ((signed 32 of (u64 ((ps band 1048575) - 16) of stk)) >= (signed 32 of (u64 ((ps band 1048575) - 8) of stk))) at ((ps band 1048575) - 16) in stk
-                ps = ps + 16777208
-                return to next
-            end
-            # GEU64
-            put u64 ((u64 ((ps band 1048575) - 8) of stk) ule (u64 ((ps band 1048575) - 16) of stk)) at ((ps band 1048575) - 16) in stk
+            # GTS32
+            put u64 ((signed 32 of (u64 ((ps band 1048575) - 16) of stk)) > (signed 32 of (u64 ((ps band 1048575) - 8) of stk))) at ((ps band 1048575) - 16) in stk
             ps = ps + 16777208
             return to next
         end
-        if byte (ps shr 20) of code < 87
-            if byte (ps shr 20) of code < 74
-                if byte (ps shr 20) of code < 69
-                    if byte (ps shr 20) of code < 67
-                        if byte (ps shr 20) of code == 65
-                            # L16U
-                            put u64 (u16 ((u64 ((ps band 1048575) - 8) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem) at ((ps band 1048575) - 8) in stk
-                            ps = ps + 16777216
+        if byte (ps shr 20) of code < 88
+            if byte (ps shr 20) of code < 75
+                if byte (ps shr 20) of code < 71
+                    if byte (ps shr 20) of code < 69
+                        if byte (ps shr 20) of code < 68
+                            if byte (ps shr 20) of code == 66
+                                # SHL64
+                                put u64 ((u64 ((ps band 1048575) - 16) of stk) shl (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+                                ps = ps + 16777208
+                                return to next
+                            end
+                            # EQ64
+                            put u64 ((u64 ((ps band 1048575) - 16) of stk) == (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+                            ps = ps + 16777208
                             return to next
                         end
+                        # GES32
+                        put u64 ((signed 32 of (u64 ((ps band 1048575) - 16) of stk)) >= (signed 32 of (u64 ((ps band 1048575) - 8) of stk))) at ((ps band 1048575) - 16) in stk
+                        ps = ps + 16777208
+                        return to next
+                    end
+                    if byte (ps shr 20) of code == 69
+                        # GEU64
+                        put u64 ((u64 ((ps band 1048575) - 8) of stk) ule (u64 ((ps band 1048575) - 16) of stk)) at ((ps band 1048575) - 16) in stk
+                        ps = ps + 16777208
+                        return to next
+                    end
+                    # L16U
+                    put u64 (u16 ((u64 ((ps band 1048575) - 8) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem) at ((ps band 1048575) - 8) in stk
+                    ps = ps + 16777216
+                    return to next
+                end
+                if byte (ps shr 20) of code < 73
+                    if byte (ps shr 20) of code == 71
                         # GTU64
                         put u64 ((u64 ((ps band 1048575) - 8) of stk) ult (u64 ((ps band 1048575) - 16) of stk)) at ((ps band 1048575) - 16) in stk
                         ps = ps + 16777208
                         return to next
                     end
-                    if byte (ps shr 20) of code == 67
-                        # EXTS
-                        put u64 (signed 32 of (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 8) in stk
-                        ps = ps + 16777216
-                        return to next
-                    end
+                    # EXTS
+                    put u64 (signed 32 of (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 8) in stk
+                    ps = ps + 16777216
+                    return to next
+                end
+                if byte (ps shr 20) of code == 73
                     # GES64
                     put u64 ((u64 ((ps band 1048575) - 16) of stk) >= (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
                     ps = ps + 16777208
                     return to next
                 end
-                if byte (ps shr 20) of code < 72
-                    if byte (ps shr 20) of code < 71
-                        if byte (ps shr 20) of code == 69
-                            # EQF64
-                            put u64 ((1 - (((u64 ((ps band 1048575) - 16) of stk) band 9223372036854775807) > 9218868437227405312)) * (1 - (((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807) > 9218868437227405312)) * ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) == (decimal of bits (u64 ((ps band 1048575) - 8) of stk)))) at ((ps band 1048575) - 16) in stk
-                            ps = ps + 16777208
-                            return to next
-                        end
-                        # LTF64
-                        put u64 ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) < (decimal of bits (u64 ((ps band 1048575) - 8) of stk))) at ((ps band 1048575) - 16) in stk
-                        ps = ps + 16777208
-                        return to next
-                    end
-                    # CALLI
-                    fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
-                    callee = (u64 ((ps band 1048575) - 8) of stk)
-                    if callee >= tsize
-                    return to undefined
-                    end
-                    callee = u32 (callee * 4) of table
-                    if callee == 4294967295
-                    return to uninitialized
-                    end
-                    if u32 (callee * 32 + 4) of funcs != (u32 ((ps shr 20) + 4) of code)
-                    return to mismatch
-                    end
-                    ps = ps - 8
-                    if u32 (callee * 32 + 28) of funcs == 1
-                    aux = u32 (callee * 32 + 16) of funcs
-                    ps = ps + 16777216 - (u32 ((ps shr 20) + 12) of code)
-                    return to suspended
-                    end
-                    if depth >= 1024 or (ps band 1048575) - (u32 ((ps shr 20) + 12) of code) + u32 (callee * 32 + 24) of funcs > 262144
-                    return to exhausted
-                    end
-                    put u64 (((ps shr 20) + 16) * 4294967296 + fp) at (depth * 8) in frames
-                    depth = depth + 1
-                    fp = (ps band 1048575) - (u32 ((ps shr 20) + 12) of code)
-                    fill stk at (ps band 1048575) with 0 for u32 (callee * 32 + 20) of funcs
-                    ps = (u32 (callee * 32 + 16) of funcs) * 1048576 + (ps band 1048575) + u32 (callee * 32 + 20) of funcs
-                    return to next
-                end
-                if byte (ps shr 20) of code == 72
-                    # LES32
-                    put u64 ((signed 32 of (u64 ((ps band 1048575) - 16) of stk)) <= (signed 32 of (u64 ((ps band 1048575) - 8) of stk))) at ((ps band 1048575) - 16) in stk
-                    ps = ps + 16777208
-                    return to next
-                end
-                # SHRS32
-                put u64 (low 32 of ((signed 32 of (u64 ((ps band 1048575) - 16) of stk)) sar ((u64 ((ps band 1048575) - 8) of stk) band 31))) at ((ps band 1048575) - 16) in stk
+                # EQF64
+                put u64 ((1 - (((u64 ((ps band 1048575) - 16) of stk) band 9223372036854775807) > 9218868437227405312)) * (1 - (((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807) > 9218868437227405312)) * ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) == (decimal of bits (u64 ((ps band 1048575) - 8) of stk)))) at ((ps band 1048575) - 16) in stk
                 ps = ps + 16777208
                 return to next
             end
             if byte (ps shr 20) of code < 81
                 if byte (ps shr 20) of code < 78
-                    if byte (ps shr 20) of code < 76
-                        if byte (ps shr 20) of code == 74
-                            # DIVS64
-                            sx = 0 -% ((u64 ((ps band 1048575) - 16) of stk) < 0)
-                            sy = 0 -% ((u64 ((ps band 1048575) - 8) of stk) < 0)
-                            put u64 ((((((u64 ((ps band 1048575) - 16) of stk) bxor sx) -% sx) udiv (((u64 ((ps band 1048575) - 8) of stk) bxor sy) -% sy)) bxor (sx bxor sy)) -% (sx bxor sy) + 0 * (9223372036854775807 + (((u64 ((ps band 1048575) - 16) of stk) == (1 shl 63)) * ((u64 ((ps band 1048575) - 8) of stk) == -1)))) at ((ps band 1048575) - 16) in stk
+                    if byte (ps shr 20) of code < 77
+                        if byte (ps shr 20) of code == 75
+                            # LTF64
+                            put u64 ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) < (decimal of bits (u64 ((ps band 1048575) - 8) of stk))) at ((ps band 1048575) - 16) in stk
                             ps = ps + 16777208
                             return to next
                         end
-                        # XOR64
-                        put u64 ((u64 ((ps band 1048575) - 16) of stk) bxor (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+                        # CALLI
+                        fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
+                        callee = (u64 ((ps band 1048575) - 8) of stk)
+                        if callee >= tsize
+                        return to undefined
+                        end
+                        callee = u32 (callee * 4) of table
+                        if callee == 4294967295
+                        return to uninitialized
+                        end
+                        if u32 (callee * 32 + 4) of funcs != (u32 ((ps shr 20) + 4) of code)
+                        return to mismatch
+                        end
+                        ps = ps - 8
+                        if u32 (callee * 32 + 28) of funcs == 1
+                        aux = u32 (callee * 32 + 16) of funcs
+                        ps = ps + 16777216 - (u32 ((ps shr 20) + 12) of code)
+                        return to suspended
+                        end
+                        if depth >= 1024 or (ps band 1048575) - (u32 ((ps shr 20) + 12) of code) + u32 (callee * 32 + 24) of funcs > 262144
+                        return to exhausted
+                        end
+                        put u64 (((ps shr 20) + 16) * 4294967296 + fp) at (depth * 8) in frames
+                        depth = depth + 1
+                        fp = (ps band 1048575) - (u32 ((ps shr 20) + 12) of code)
+                        fill stk at (ps band 1048575) with 0 for u32 (callee * 32 + 20) of funcs
+                        ps = (u32 (callee * 32 + 16) of funcs) * 1048576 + (ps band 1048575) + u32 (callee * 32 + 20) of funcs
+                        return to next
+                    end
+                    # LES32
+                    put u64 ((signed 32 of (u64 ((ps band 1048575) - 16) of stk)) <= (signed 32 of (u64 ((ps band 1048575) - 8) of stk))) at ((ps band 1048575) - 16) in stk
+                    ps = ps + 16777208
+                    return to next
+                end
+                if byte (ps shr 20) of code < 80
+                    if byte (ps shr 20) of code == 78
+                        # SHRS32
+                        put u64 (low 32 of ((signed 32 of (u64 ((ps band 1048575) - 16) of stk)) sar ((u64 ((ps band 1048575) - 8) of stk) band 31))) at ((ps band 1048575) - 16) in stk
                         ps = ps + 16777208
                         return to next
                     end
-                    if byte (ps shr 20) of code == 76
+                    # DIVS64
+                    sx = 0 -% ((u64 ((ps band 1048575) - 16) of stk) < 0)
+                    sy = 0 -% ((u64 ((ps band 1048575) - 8) of stk) < 0)
+                    put u64 ((((((u64 ((ps band 1048575) - 16) of stk) bxor sx) -% sx) udiv (((u64 ((ps band 1048575) - 8) of stk) bxor sy) -% sy)) bxor (sx bxor sy)) -% (sx bxor sy) + 0 * (9223372036854775807 + (((u64 ((ps band 1048575) - 16) of stk) == (1 shl 63)) * ((u64 ((ps band 1048575) - 8) of stk) == -1)))) at ((ps band 1048575) - 16) in stk
+                    ps = ps + 16777208
+                    return to next
+                end
+                # XOR64
+                put u64 ((u64 ((ps band 1048575) - 16) of stk) bxor (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+                ps = ps + 16777208
+                return to next
+            end
+            if byte (ps shr 20) of code < 85
+                if byte (ps shr 20) of code < 83
+                    if byte (ps shr 20) of code == 81
                         # L8S32
                         put u64 (low 32 of (signed 8 of (byte ((u64 ((ps band 1048575) - 8) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem))) at ((ps band 1048575) - 8) in stk
                         ps = ps + 16777216
@@ -2674,71 +3832,71 @@ ritual wasm_run m, inst, budget
                     ps = ps + 16777216
                     return to next
                 end
-                if byte (ps shr 20) of code < 80
-                    if byte (ps shr 20) of code == 78
-                        # L32S64
-                        put u64 (s32 ((u64 ((ps band 1048575) - 8) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem) at ((ps band 1048575) - 8) in stk
-                        ps = ps + 16777216
-                        return to next
-                    end
-                    # S16
-                    put u16 (u64 ((ps band 1048575) - 8) of stk) at ((u64 ((ps band 1048575) - 16) of stk) + (u32 ((ps shr 20) + 4) of code)) in mem
-                    ps = ps + 16777200
+                if byte (ps shr 20) of code == 83
+                    # L32S64
+                    put u64 (s32 ((u64 ((ps band 1048575) - 8) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem) at ((ps band 1048575) - 8) in stk
+                    ps = ps + 16777216
                     return to next
                 end
-                # LES64
-                put u64 ((u64 ((ps band 1048575) - 16) of stk) <= (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                ps = ps + 16777208
+                # S16
+                put u16 (u64 ((ps band 1048575) - 8) of stk) at ((u64 ((ps band 1048575) - 16) of stk) + (u32 ((ps shr 20) + 4) of code)) in mem
+                ps = ps + 16777200
                 return to next
             end
-            if byte (ps shr 20) of code < 84
-                if byte (ps shr 20) of code < 83
-                    if byte (ps shr 20) of code == 81
-                        # LEU64
-                        put u64 ((u64 ((ps band 1048575) - 16) of stk) ule (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                        ps = ps + 16777208
-                        return to next
-                    end
-                    # SHRS64
-                    put u64 ((u64 ((ps band 1048575) - 16) of stk) sar (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+            if byte (ps shr 20) of code < 87
+                if byte (ps shr 20) of code == 85
+                    # LES64
+                    put u64 ((u64 ((ps band 1048575) - 16) of stk) <= (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
                     ps = ps + 16777208
                     return to next
                 end
-                # GTF64
-                put u64 ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) > (decimal of bits (u64 ((ps band 1048575) - 8) of stk))) at ((ps band 1048575) - 16) in stk
+                # LEU64
+                put u64 ((u64 ((ps band 1048575) - 16) of stk) ule (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
                 ps = ps + 16777208
                 return to next
             end
-            if byte (ps shr 20) of code < 86
-                if byte (ps shr 20) of code == 84
-                    # ADDF64
-                    put u64 (bits of ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) + (decimal of bits (u64 ((ps band 1048575) - 8) of stk)))) at ((ps band 1048575) - 16) in stk
-                    ps = ps + 16777208
-                    return to next
-                end
-                # SUBF64
-                put u64 (bits of ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) - (decimal of bits (u64 ((ps band 1048575) - 8) of stk)))) at ((ps band 1048575) - 16) in stk
-                ps = ps + 16777208
-                return to next
-            end
-            # MULF64
-            put u64 (bits of ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) * (decimal of bits (u64 ((ps band 1048575) - 8) of stk)))) at ((ps band 1048575) - 16) in stk
+            # SHRS64
+            put u64 ((u64 ((ps band 1048575) - 16) of stk) sar (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
             ps = ps + 16777208
             return to next
         end
-        if byte (ps shr 20) of code < 118
-            if byte (ps shr 20) of code < 101
-                if byte (ps shr 20) of code < 94
-                    if byte (ps shr 20) of code < 90
-                        if byte (ps shr 20) of code == 87
-                            # DIVF64
-                            sx = bits of ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) / ((decimal of bits (u64 ((ps band 1048575) - 8) of stk)) + (((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807) == 0)))
-                            sy = (((((u64 ((ps band 1048575) - 16) of stk) band 9223372036854775807) == 0) bor (((u64 ((ps band 1048575) - 16) of stk) band 9223372036854775807) > 9218868437227405312)) * 9221120237041090560) + ((1 - ((((u64 ((ps band 1048575) - 16) of stk) band 9223372036854775807) == 0) bor (((u64 ((ps band 1048575) - 16) of stk) band 9223372036854775807) > 9218868437227405312))) * (9218868437227405312 bor (((u64 ((ps band 1048575) - 16) of stk) bxor (u64 ((ps band 1048575) - 8) of stk)) band (1 shl 63))))
-                            put u64 ((sx band ((((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807) == 0) - 1)) bor (sy band (0 -% (((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807) == 0)))) at ((ps band 1048575) - 16) in stk
+        if byte (ps shr 20) of code < 117
+            if byte (ps shr 20) of code < 100
+                if byte (ps shr 20) of code < 93
+                    if byte (ps shr 20) of code < 91
+                        if byte (ps shr 20) of code < 90
+                            if byte (ps shr 20) of code == 88
+                                # GTF64
+                                put u64 ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) > (decimal of bits (u64 ((ps band 1048575) - 8) of stk))) at ((ps band 1048575) - 16) in stk
+                                ps = ps + 16777208
+                                return to next
+                            end
+                            # ADDF64
+                            put u64 (bits of ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) + (decimal of bits (u64 ((ps band 1048575) - 8) of stk)))) at ((ps band 1048575) - 16) in stk
                             ps = ps + 16777208
                             return to next
                         end
-                        if byte (ps shr 20) of code == 88
+                        # SUBF64
+                        put u64 (bits of ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) - (decimal of bits (u64 ((ps band 1048575) - 8) of stk)))) at ((ps band 1048575) - 16) in stk
+                        ps = ps + 16777208
+                        return to next
+                    end
+                    if byte (ps shr 20) of code == 91
+                        # MULF64
+                        put u64 (bits of ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) * (decimal of bits (u64 ((ps band 1048575) - 8) of stk)))) at ((ps band 1048575) - 16) in stk
+                        ps = ps + 16777208
+                        return to next
+                    end
+                    # DIVF64
+                    sx = bits of ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) / ((decimal of bits (u64 ((ps band 1048575) - 8) of stk)) + (((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807) == 0)))
+                    sy = (((((u64 ((ps band 1048575) - 16) of stk) band 9223372036854775807) == 0) bor (((u64 ((ps band 1048575) - 16) of stk) band 9223372036854775807) > 9218868437227405312)) * 9221120237041090560) + ((1 - ((((u64 ((ps band 1048575) - 16) of stk) band 9223372036854775807) == 0) bor (((u64 ((ps band 1048575) - 16) of stk) band 9223372036854775807) > 9218868437227405312))) * (9218868437227405312 bor (((u64 ((ps band 1048575) - 16) of stk) bxor (u64 ((ps band 1048575) - 8) of stk)) band (1 shl 63))))
+                    put u64 ((sx band ((((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807) == 0) - 1)) bor (sy band (0 -% (((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807) == 0)))) at ((ps band 1048575) - 16) in stk
+                    ps = ps + 16777208
+                    return to next
+                end
+                if byte (ps shr 20) of code < 97
+                    if byte (ps shr 20) of code < 95
+                        if byte (ps shr 20) of code == 93
                             # CALLIMP
                             fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
                             aux = (u32 ((ps shr 20) + 4) of code)
@@ -2750,53 +3908,53 @@ ritual wasm_run m, inst, budget
                         ps = ps + 16777216
                         return to next
                     end
-                    if byte (ps shr 20) of code < 92
-                        if byte (ps shr 20) of code == 90
-                            # L16S64
-                            put u64 (s16 ((u64 ((ps band 1048575) - 8) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem) at ((ps band 1048575) - 8) in stk
-                            ps = ps + 16777216
-                            return to next
-                        end
-                        # MSIZE
-                        put u64 pages at (ps band 1048575) in stk
-                        ps = ps + 16777224
+                    if byte (ps shr 20) of code == 95
+                        # L16S64
+                        put u64 (s16 ((u64 ((ps band 1048575) - 8) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem) at ((ps band 1048575) - 8) in stk
+                        ps = ps + 16777216
                         return to next
                     end
-                    if byte (ps shr 20) of code == 92
+                    # MSIZE
+                    put u64 pages at (ps band 1048575) in stk
+                    ps = ps + 16777224
+                    return to next
+                end
+                if byte (ps shr 20) of code < 99
+                    if byte (ps shr 20) of code == 97
                         # MGROW
                         return to grow
                     end
                     # MCOPY
                     return to memcopy
                 end
-                if byte (ps shr 20) of code < 98
-                    if byte (ps shr 20) of code < 96
-                        if byte (ps shr 20) of code == 94
-                            # MFILL
-                            return to memfill
+                # MFILL
+                return to memfill
+            end
+            if byte (ps shr 20) of code < 109
+                if byte (ps shr 20) of code < 105
+                    if byte (ps shr 20) of code < 103
+                        if byte (ps shr 20) of code < 102
+                            if byte (ps shr 20) of code == 100
+                                # DIVS32
+                                sx = signed 32 of (u64 ((ps band 1048575) - 16) of stk)
+                                sy = signed 32 of (u64 ((ps band 1048575) - 8) of stk)
+                                put u64 (low 32 of (((sx * (1 - 2 * (sx < 0))) udiv (sy * (1 - 2 * (sy < 0)))) * (1 - 2 * ((sx < 0) bxor (sy < 0))) + 0 * (9223372036854775807 + ((sx == -2147483648) * (sy == -1))))) at ((ps band 1048575) - 16) in stk
+                                ps = ps + 16777208
+                                return to next
+                            end
+                            # DIVU32
+                            put u64 ((u64 ((ps band 1048575) - 16) of stk) udiv (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+                            ps = ps + 16777208
+                            return to next
                         end
-                        # DIVS32
+                        # REMS32
                         sx = signed 32 of (u64 ((ps band 1048575) - 16) of stk)
                         sy = signed 32 of (u64 ((ps band 1048575) - 8) of stk)
-                        put u64 (low 32 of (((sx * (1 - 2 * (sx < 0))) udiv (sy * (1 - 2 * (sy < 0)))) * (1 - 2 * ((sx < 0) bxor (sy < 0))) + 0 * (9223372036854775807 + ((sx == -2147483648) * (sy == -1))))) at ((ps band 1048575) - 16) in stk
+                        put u64 (low 32 of (((sx * (1 - 2 * (sx < 0))) urem (sy * (1 - 2 * (sy < 0)))) * (1 - 2 * (sx < 0)))) at ((ps band 1048575) - 16) in stk
                         ps = ps + 16777208
                         return to next
                     end
-                    if byte (ps shr 20) of code == 96
-                        # DIVU32
-                        put u64 ((u64 ((ps band 1048575) - 16) of stk) udiv (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                        ps = ps + 16777208
-                        return to next
-                    end
-                    # REMS32
-                    sx = signed 32 of (u64 ((ps band 1048575) - 16) of stk)
-                    sy = signed 32 of (u64 ((ps band 1048575) - 8) of stk)
-                    put u64 (low 32 of (((sx * (1 - 2 * (sx < 0))) urem (sy * (1 - 2 * (sy < 0)))) * (1 - 2 * (sx < 0)))) at ((ps band 1048575) - 16) in stk
-                    ps = ps + 16777208
-                    return to next
-                end
-                if byte (ps shr 20) of code < 100
-                    if byte (ps shr 20) of code == 98
+                    if byte (ps shr 20) of code == 103
                         # REMU32
                         put u64 ((u64 ((ps band 1048575) - 16) of stk) urem (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
                         ps = ps + 16777208
@@ -2807,148 +3965,148 @@ ritual wasm_run m, inst, budget
                     ps = ps + 16777208
                     return to next
                 end
-                # REMS64
-                sx = 0 -% ((u64 ((ps band 1048575) - 16) of stk) < 0)
-                sy = 0 -% ((u64 ((ps band 1048575) - 8) of stk) < 0)
-                put u64 ((((((u64 ((ps band 1048575) - 16) of stk) bxor sx) -% sx) urem (((u64 ((ps band 1048575) - 8) of stk) bxor sy) -% sy)) bxor sx) -% sx) at ((ps band 1048575) - 16) in stk
-                ps = ps + 16777208
-                return to next
-            end
-            if byte (ps shr 20) of code < 109
-                if byte (ps shr 20) of code < 105
-                    if byte (ps shr 20) of code < 103
-                        if byte (ps shr 20) of code == 101
-                            # REMU64
-                            put u64 ((u64 ((ps band 1048575) - 16) of stk) urem (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                            ps = ps + 16777208
-                            return to next
-                        end
-                        # NEF64
-                        put u64 (1 - (1 - (((u64 ((ps band 1048575) - 16) of stk) band 9223372036854775807) > 9218868437227405312)) * (1 - (((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807) > 9218868437227405312)) * ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) == (decimal of bits (u64 ((ps band 1048575) - 8) of stk)))) at ((ps band 1048575) - 16) in stk
+                if byte (ps shr 20) of code < 107
+                    if byte (ps shr 20) of code == 105
+                        # REMS64
+                        sx = 0 -% ((u64 ((ps band 1048575) - 16) of stk) < 0)
+                        sy = 0 -% ((u64 ((ps band 1048575) - 8) of stk) < 0)
+                        put u64 ((((((u64 ((ps band 1048575) - 16) of stk) bxor sx) -% sx) urem (((u64 ((ps band 1048575) - 8) of stk) bxor sy) -% sy)) bxor sx) -% sx) at ((ps band 1048575) - 16) in stk
                         ps = ps + 16777208
                         return to next
                     end
-                    if byte (ps shr 20) of code == 103
-                        # LEF64
-                        put u64 (((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) < (decimal of bits (u64 ((ps band 1048575) - 8) of stk))) bor ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) == (decimal of bits (u64 ((ps band 1048575) - 8) of stk)))) at ((ps band 1048575) - 16) in stk
-                        ps = ps + 16777208
-                        return to next
-                    end
-                    # GEF64
-                    put u64 (((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) > (decimal of bits (u64 ((ps band 1048575) - 8) of stk))) bor ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) == (decimal of bits (u64 ((ps band 1048575) - 8) of stk)))) at ((ps band 1048575) - 16) in stk
+                    # REMU64
+                    put u64 ((u64 ((ps band 1048575) - 16) of stk) urem (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
                     ps = ps + 16777208
                     return to next
                 end
-                if byte (ps shr 20) of code < 107
-                    if byte (ps shr 20) of code == 105
-                        # ABSF64
-                        put u64 ((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807) at ((ps band 1048575) - 8) in stk
-                        ps = ps + 16777216
-                        return to next
-                    end
-                    # NEGF64
-                    put u64 ((u64 ((ps band 1048575) - 8) of stk) bxor (1 shl 63)) at ((ps band 1048575) - 8) in stk
-                    ps = ps + 16777216
-                    return to next
-                end
                 if byte (ps shr 20) of code == 107
-                    # F64CONVI32S
-                    put u64 (bits of ((signed 32 of (u64 ((ps band 1048575) - 8) of stk)) + 0.0)) at ((ps band 1048575) - 8) in stk
-                    ps = ps + 16777216
+                    # NEF64
+                    put u64 (1 - (1 - (((u64 ((ps band 1048575) - 16) of stk) band 9223372036854775807) > 9218868437227405312)) * (1 - (((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807) > 9218868437227405312)) * ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) == (decimal of bits (u64 ((ps band 1048575) - 8) of stk)))) at ((ps band 1048575) - 16) in stk
+                    ps = ps + 16777208
                     return to next
                 end
-                # F64CONVI32U
-                put u64 (bits of ((u64 ((ps band 1048575) - 8) of stk) + 0.0)) at ((ps band 1048575) - 8) in stk
-                ps = ps + 16777216
+                # LEF64
+                put u64 (((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) < (decimal of bits (u64 ((ps band 1048575) - 8) of stk))) bor ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) == (decimal of bits (u64 ((ps band 1048575) - 8) of stk)))) at ((ps band 1048575) - 16) in stk
+                ps = ps + 16777208
                 return to next
             end
             if byte (ps shr 20) of code < 113
                 if byte (ps shr 20) of code < 111
                     if byte (ps shr 20) of code == 109
-                        # F64CONVI64S
-                        put u64 (bits of ((u64 ((ps band 1048575) - 8) of stk) + 0.0)) at ((ps band 1048575) - 8) in stk
-                        ps = ps + 16777216
+                        # GEF64
+                        put u64 (((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) > (decimal of bits (u64 ((ps band 1048575) - 8) of stk))) bor ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) == (decimal of bits (u64 ((ps band 1048575) - 8) of stk)))) at ((ps band 1048575) - 16) in stk
+                        ps = ps + 16777208
                         return to next
                     end
-                    # F64CONVI64U
-                    put u64 (((bits of ((((u64 ((ps band 1048575) - 8) of stk) shr 1) bor ((u64 ((ps band 1048575) - 8) of stk) band 1)) * 2.0)) band (0 -% ((u64 ((ps band 1048575) - 8) of stk) < 0))) bor ((bits of ((u64 ((ps band 1048575) - 8) of stk) + 0.0)) band (bnot (0 -% ((u64 ((ps band 1048575) - 8) of stk) < 0))))) at ((ps band 1048575) - 8) in stk
+                    # ABSF64
+                    put u64 ((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807) at ((ps band 1048575) - 8) in stk
                     ps = ps + 16777216
                     return to next
                 end
                 if byte (ps shr 20) of code == 111
-                    # CLZ32
-                    put u64 ((clz of (u64 ((ps band 1048575) - 8) of stk)) - 32) at ((ps band 1048575) - 8) in stk
+                    # NEGF64
+                    put u64 ((u64 ((ps band 1048575) - 8) of stk) bxor (1 shl 63)) at ((ps band 1048575) - 8) in stk
                     ps = ps + 16777216
                     return to next
                 end
-                # CTZ32
-                put u64 (ctz of ((u64 ((ps band 1048575) - 8) of stk) bor 4294967296)) at ((ps band 1048575) - 8) in stk
+                # F64CONVI32S
+                put u64 (bits of ((signed 32 of (u64 ((ps band 1048575) - 8) of stk)) + 0.0)) at ((ps band 1048575) - 8) in stk
                 ps = ps + 16777216
                 return to next
             end
-            if byte (ps shr 20) of code < 116
-                if byte (ps shr 20) of code < 115
-                    if byte (ps shr 20) of code == 113
-                        # ROTL32
-                        put u64 (low 32 of (((u64 ((ps band 1048575) - 16) of stk) shl ((u64 ((ps band 1048575) - 8) of stk) band 31)) bor ((u64 ((ps band 1048575) - 16) of stk) shr ((32 - ((u64 ((ps band 1048575) - 8) of stk) band 31)) band 31)))) at ((ps band 1048575) - 16) in stk
+            if byte (ps shr 20) of code < 115
+                if byte (ps shr 20) of code == 113
+                    # F64CONVI32U
+                    put u64 (bits of ((u64 ((ps band 1048575) - 8) of stk) + 0.0)) at ((ps band 1048575) - 8) in stk
+                    ps = ps + 16777216
+                    return to next
+                end
+                # F64CONVI64S
+                put u64 (bits of ((u64 ((ps band 1048575) - 8) of stk) + 0.0)) at ((ps band 1048575) - 8) in stk
+                ps = ps + 16777216
+                return to next
+            end
+            if byte (ps shr 20) of code == 115
+                # F64CONVI64U
+                put u64 (((bits of ((((u64 ((ps band 1048575) - 8) of stk) shr 1) bor ((u64 ((ps band 1048575) - 8) of stk) band 1)) * 2.0)) band (0 -% ((u64 ((ps band 1048575) - 8) of stk) < 0))) bor ((bits of ((u64 ((ps band 1048575) - 8) of stk) + 0.0)) band (bnot (0 -% ((u64 ((ps band 1048575) - 8) of stk) < 0))))) at ((ps band 1048575) - 8) in stk
+                ps = ps + 16777216
+                return to next
+            end
+            # CLZ32
+            put u64 ((clz of (u64 ((ps band 1048575) - 8) of stk)) - 32) at ((ps band 1048575) - 8) in stk
+            ps = ps + 16777216
+            return to next
+        end
+        if byte (ps shr 20) of code < 145
+            if byte (ps shr 20) of code < 131
+                if byte (ps shr 20) of code < 124
+                    if byte (ps shr 20) of code < 121
+                        if byte (ps shr 20) of code < 119
+                            if byte (ps shr 20) of code == 117
+                                # CTZ32
+                                put u64 (ctz of ((u64 ((ps band 1048575) - 8) of stk) bor 4294967296)) at ((ps band 1048575) - 8) in stk
+                                ps = ps + 16777216
+                                return to next
+                            end
+                            # ROTL32
+                            put u64 (low 32 of (((u64 ((ps band 1048575) - 16) of stk) shl ((u64 ((ps band 1048575) - 8) of stk) band 31)) bor ((u64 ((ps band 1048575) - 16) of stk) shr ((32 - ((u64 ((ps band 1048575) - 8) of stk) band 31)) band 31)))) at ((ps band 1048575) - 16) in stk
+                            ps = ps + 16777208
+                            return to next
+                        end
+                        if byte (ps shr 20) of code == 119
+                            # ROTR32
+                            put u64 (low 32 of (((u64 ((ps band 1048575) - 16) of stk) shr ((u64 ((ps band 1048575) - 8) of stk) band 31)) bor ((u64 ((ps band 1048575) - 16) of stk) shl ((32 - ((u64 ((ps band 1048575) - 8) of stk) band 31)) band 31)))) at ((ps band 1048575) - 16) in stk
+                            ps = ps + 16777208
+                            return to next
+                        end
+                        # CLZ64
+                        put u64 (clz of (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 8) in stk
+                        ps = ps + 16777216
+                        return to next
+                    end
+                    if byte (ps shr 20) of code < 123
+                        if byte (ps shr 20) of code == 121
+                            # CTZ64
+                            put u64 (ctz of (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 8) in stk
+                            ps = ps + 16777216
+                            return to next
+                        end
+                        # ROTL64
+                        put u64 ((u64 ((ps band 1048575) - 16) of stk) rotl (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
                         ps = ps + 16777208
                         return to next
                     end
-                    # ROTR32
-                    put u64 (low 32 of (((u64 ((ps band 1048575) - 16) of stk) shr ((u64 ((ps band 1048575) - 8) of stk) band 31)) bor ((u64 ((ps band 1048575) - 16) of stk) shl ((32 - ((u64 ((ps band 1048575) - 8) of stk) band 31)) band 31)))) at ((ps band 1048575) - 16) in stk
+                    # ROTR64
+                    put u64 ((u64 ((ps band 1048575) - 16) of stk) rotr (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
                     ps = ps + 16777208
                     return to next
                 end
-                # CLZ64
-                put u64 (clz of (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 8) in stk
-                ps = ps + 16777216
-                return to next
-            end
-            if byte (ps shr 20) of code == 116
-                # CTZ64
-                put u64 (ctz of (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 8) in stk
-                ps = ps + 16777216
-                return to next
-            end
-            # ROTL64
-            put u64 ((u64 ((ps band 1048575) - 16) of stk) rotl (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-            ps = ps + 16777208
-            return to next
-        end
-        if byte (ps shr 20) of code < 143
-            if byte (ps shr 20) of code < 131
-                if byte (ps shr 20) of code < 125
-                    if byte (ps shr 20) of code < 122
-                        if byte (ps shr 20) of code < 120
-                            if byte (ps shr 20) of code == 118
-                                # ROTR64
-                                put u64 ((u64 ((ps band 1048575) - 16) of stk) rotr (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                                ps = ps + 16777208
-                                return to next
-                            end
+                if byte (ps shr 20) of code < 128
+                    if byte (ps shr 20) of code < 126
+                        if byte (ps shr 20) of code == 124
                             # EQF32
                             put u64 ((1 - (((u64 ((ps band 1048575) - 16) of stk) band 2147483647) > 2139095040)) * (1 - (((u64 ((ps band 1048575) - 8) of stk) band 2147483647) > 2139095040)) * ((((u64 ((ps band 1048575) - 16) of stk) band 2147483647) * (1 - 2 * ((u64 ((ps band 1048575) - 16) of stk) shr 31))) == (((u64 ((ps band 1048575) - 8) of stk) band 2147483647) * (1 - 2 * ((u64 ((ps band 1048575) - 8) of stk) shr 31))))) at ((ps band 1048575) - 16) in stk
                             ps = ps + 16777208
                             return to next
                         end
-                        if byte (ps shr 20) of code == 120
-                            # NEF32
-                            put u64 (1 - (1 - (((u64 ((ps band 1048575) - 16) of stk) band 2147483647) > 2139095040)) * (1 - (((u64 ((ps band 1048575) - 8) of stk) band 2147483647) > 2139095040)) * ((((u64 ((ps band 1048575) - 16) of stk) band 2147483647) * (1 - 2 * ((u64 ((ps band 1048575) - 16) of stk) shr 31))) == (((u64 ((ps band 1048575) - 8) of stk) band 2147483647) * (1 - 2 * ((u64 ((ps band 1048575) - 8) of stk) shr 31))))) at ((ps band 1048575) - 16) in stk
-                            ps = ps + 16777208
-                            return to next
-                        end
+                        # NEF32
+                        put u64 (1 - (1 - (((u64 ((ps band 1048575) - 16) of stk) band 2147483647) > 2139095040)) * (1 - (((u64 ((ps band 1048575) - 8) of stk) band 2147483647) > 2139095040)) * ((((u64 ((ps band 1048575) - 16) of stk) band 2147483647) * (1 - 2 * ((u64 ((ps band 1048575) - 16) of stk) shr 31))) == (((u64 ((ps band 1048575) - 8) of stk) band 2147483647) * (1 - 2 * ((u64 ((ps band 1048575) - 8) of stk) shr 31))))) at ((ps band 1048575) - 16) in stk
+                        ps = ps + 16777208
+                        return to next
+                    end
+                    if byte (ps shr 20) of code == 126
                         # LTF32
                         put u64 ((1 - (((u64 ((ps band 1048575) - 16) of stk) band 2147483647) > 2139095040)) * (1 - (((u64 ((ps band 1048575) - 8) of stk) band 2147483647) > 2139095040)) * ((((u64 ((ps band 1048575) - 16) of stk) band 2147483647) * (1 - 2 * ((u64 ((ps band 1048575) - 16) of stk) shr 31))) < (((u64 ((ps band 1048575) - 8) of stk) band 2147483647) * (1 - 2 * ((u64 ((ps band 1048575) - 8) of stk) shr 31))))) at ((ps band 1048575) - 16) in stk
                         ps = ps + 16777208
                         return to next
                     end
-                    if byte (ps shr 20) of code < 124
-                        if byte (ps shr 20) of code == 122
-                            # GTF32
-                            put u64 ((1 - (((u64 ((ps band 1048575) - 16) of stk) band 2147483647) > 2139095040)) * (1 - (((u64 ((ps band 1048575) - 8) of stk) band 2147483647) > 2139095040)) * ((((u64 ((ps band 1048575) - 16) of stk) band 2147483647) * (1 - 2 * ((u64 ((ps band 1048575) - 16) of stk) shr 31))) > (((u64 ((ps band 1048575) - 8) of stk) band 2147483647) * (1 - 2 * ((u64 ((ps band 1048575) - 8) of stk) shr 31))))) at ((ps band 1048575) - 16) in stk
-                            ps = ps + 16777208
-                            return to next
-                        end
+                    # GTF32
+                    put u64 ((1 - (((u64 ((ps band 1048575) - 16) of stk) band 2147483647) > 2139095040)) * (1 - (((u64 ((ps band 1048575) - 8) of stk) band 2147483647) > 2139095040)) * ((((u64 ((ps band 1048575) - 16) of stk) band 2147483647) * (1 - 2 * ((u64 ((ps band 1048575) - 16) of stk) shr 31))) > (((u64 ((ps band 1048575) - 8) of stk) band 2147483647) * (1 - 2 * ((u64 ((ps band 1048575) - 8) of stk) shr 31))))) at ((ps band 1048575) - 16) in stk
+                    ps = ps + 16777208
+                    return to next
+                end
+                if byte (ps shr 20) of code < 130
+                    if byte (ps shr 20) of code == 128
                         # LEF32
                         put u64 ((1 - (((u64 ((ps band 1048575) - 16) of stk) band 2147483647) > 2139095040)) * (1 - (((u64 ((ps band 1048575) - 8) of stk) band 2147483647) > 2139095040)) * ((((u64 ((ps band 1048575) - 16) of stk) band 2147483647) * (1 - 2 * ((u64 ((ps band 1048575) - 16) of stk) shr 31))) <= (((u64 ((ps band 1048575) - 8) of stk) band 2147483647) * (1 - 2 * ((u64 ((ps band 1048575) - 8) of stk) shr 31))))) at ((ps band 1048575) - 16) in stk
                         ps = ps + 16777208
@@ -2959,26 +4117,26 @@ ritual wasm_run m, inst, budget
                     ps = ps + 16777208
                     return to next
                 end
-                if byte (ps shr 20) of code < 128
-                    if byte (ps shr 20) of code < 127
-                        if byte (ps shr 20) of code == 125
-                            # ABSF32
-                            put u64 ((u64 ((ps band 1048575) - 8) of stk) band 2147483647) at ((ps band 1048575) - 8) in stk
+                # ABSF32
+                put u64 ((u64 ((ps band 1048575) - 8) of stk) band 2147483647) at ((ps band 1048575) - 8) in stk
+                ps = ps + 16777216
+                return to next
+            end
+            if byte (ps shr 20) of code < 138
+                if byte (ps shr 20) of code < 135
+                    if byte (ps shr 20) of code < 133
+                        if byte (ps shr 20) of code == 131
+                            # NEGF32
+                            put u64 ((u64 ((ps band 1048575) - 8) of stk) bxor 2147483648) at ((ps band 1048575) - 8) in stk
                             ps = ps + 16777216
                             return to next
                         end
-                        # NEGF32
-                        put u64 ((u64 ((ps band 1048575) - 8) of stk) bxor 2147483648) at ((ps band 1048575) - 8) in stk
-                        ps = ps + 16777216
+                        # COPYSIGNF32
+                        put u64 (((u64 ((ps band 1048575) - 16) of stk) band 2147483647) bor ((u64 ((ps band 1048575) - 8) of stk) band 2147483648)) at ((ps band 1048575) - 16) in stk
+                        ps = ps + 16777208
                         return to next
                     end
-                    # COPYSIGNF32
-                    put u64 (((u64 ((ps band 1048575) - 16) of stk) band 2147483647) bor ((u64 ((ps band 1048575) - 8) of stk) band 2147483648)) at ((ps band 1048575) - 16) in stk
-                    ps = ps + 16777208
-                    return to next
-                end
-                if byte (ps shr 20) of code < 130
-                    if byte (ps shr 20) of code == 128
+                    if byte (ps shr 20) of code == 133
                         # ADDF32
                         put u64 (kl_fp_f32_add of (u64 ((ps band 1048575) - 16) of stk), (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
                         ps = ps + 16777208
@@ -2989,40 +4147,40 @@ ritual wasm_run m, inst, budget
                     ps = ps + 16777208
                     return to next
                 end
-                # MULF32
-                put u64 (kl_fp_f32_mul of (u64 ((ps band 1048575) - 16) of stk), (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                ps = ps + 16777208
-                return to next
-            end
-            if byte (ps shr 20) of code < 137
-                if byte (ps shr 20) of code < 134
-                    if byte (ps shr 20) of code < 133
-                        if byte (ps shr 20) of code == 131
-                            # DIVF32
-                            put u64 (kl_fp_f32_div of (u64 ((ps band 1048575) - 16) of stk), (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                            ps = ps + 16777208
-                            return to next
-                        end
-                        # SQRTF32
-                        put u64 (kl_fp_f32_sqrt of (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 8) in stk
-                        ps = ps + 16777216
-                        return to next
-                    end
-                    # NEARESTF32
-                    perform wasm_f32_wide with (u64 ((ps band 1048575) - 8) of stk) into wide
-                    put u64 (kl_fp_f32_round of (kl_fp_nearest of wide)) at ((ps band 1048575) - 8) in stk
-                    ps = ps + 16777216
-                    return to next
-                end
-                if byte (ps shr 20) of code < 136
-                    if byte (ps shr 20) of code == 134
-                        # MINF32
-                        perform wasm_f32_wide with (u64 ((ps band 1048575) - 16) of stk) into wide
-                        perform wasm_f32_wide with (u64 ((ps band 1048575) - 8) of stk) into wide2
-                        put u64 (kl_fp_f32_round of (kl_fp_min of wide, wide2)) at ((ps band 1048575) - 16) in stk
+                if byte (ps shr 20) of code < 137
+                    if byte (ps shr 20) of code == 135
+                        # MULF32
+                        put u64 (kl_fp_f32_mul of (u64 ((ps band 1048575) - 16) of stk), (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
                         ps = ps + 16777208
                         return to next
                     end
+                    # DIVF32
+                    put u64 (kl_fp_f32_div of (u64 ((ps band 1048575) - 16) of stk), (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+                    ps = ps + 16777208
+                    return to next
+                end
+                # SQRTF32
+                put u64 (kl_fp_f32_sqrt of (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 8) in stk
+                ps = ps + 16777216
+                return to next
+            end
+            if byte (ps shr 20) of code < 142
+                if byte (ps shr 20) of code < 140
+                    if byte (ps shr 20) of code == 138
+                        # NEARESTF32
+                        perform wasm_f32_wide with (u64 ((ps band 1048575) - 8) of stk) into wide
+                        put u64 (kl_fp_f32_round of (kl_fp_nearest of wide)) at ((ps band 1048575) - 8) in stk
+                        ps = ps + 16777216
+                        return to next
+                    end
+                    # MINF32
+                    perform wasm_f32_wide with (u64 ((ps band 1048575) - 16) of stk) into wide
+                    perform wasm_f32_wide with (u64 ((ps band 1048575) - 8) of stk) into wide2
+                    put u64 (kl_fp_f32_round of (kl_fp_min of wide, wide2)) at ((ps band 1048575) - 16) in stk
+                    ps = ps + 16777208
+                    return to next
+                end
+                if byte (ps shr 20) of code == 140
                     # MAXF32
                     perform wasm_f32_wide with (u64 ((ps band 1048575) - 16) of stk) into wide
                     perform wasm_f32_wide with (u64 ((ps band 1048575) - 8) of stk) into wide2
@@ -3035,53 +4193,53 @@ ritual wasm_run m, inst, budget
                 ps = ps + 16777208
                 return to next
             end
-            if byte (ps shr 20) of code < 140
-                if byte (ps shr 20) of code < 139
-                    if byte (ps shr 20) of code == 137
-                        # SQRTF64
-                        perform wasm_f64_sqrt with (u64 ((ps band 1048575) - 8) of stk) into wide
-                        put u64 wide at ((ps band 1048575) - 8) in stk
-                        ps = ps + 16777216
-                        return to next
-                    end
-                    # MINF64
-                    put u64 (kl_fp_min of (u64 ((ps band 1048575) - 16) of stk), (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                    ps = ps + 16777208
-                    return to next
-                end
-                # MAXF64
-                put u64 (kl_fp_max of (u64 ((ps band 1048575) - 16) of stk), (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                ps = ps + 16777208
-                return to next
-            end
-            if byte (ps shr 20) of code < 142
-                if byte (ps shr 20) of code == 140
-                    # FLOORF64
-                    put u64 ((((u64 ((ps band 1048575) - 8) of stk) bor ((((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807) > 9218868437227405312) * 2251799813685248)) band (((((u64 ((ps band 1048575) - 8) of stk) shr 52) band 2047) >= 1075) * (0 -% 1))) bor ((bits of ((whole of (decimal of bits (u64 ((ps band 1048575) - 8) of stk))) + 0.0) bor ((u64 ((ps band 1048575) - 8) of stk) band (1 shl 63))) band (bnot (((((u64 ((ps band 1048575) - 8) of stk) shr 52) band 2047) >= 1075) * (0 -% 1))))) at ((ps band 1048575) - 8) in stk
+            if byte (ps shr 20) of code < 144
+                if byte (ps shr 20) of code == 142
+                    # SQRTF64
+                    perform wasm_f64_sqrt with (u64 ((ps band 1048575) - 8) of stk) into wide
+                    put u64 wide at ((ps band 1048575) - 8) in stk
                     ps = ps + 16777216
                     return to next
                 end
-                # CEILF64
-                put u64 ((((u64 ((ps band 1048575) - 8) of stk) bor ((((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807) > 9218868437227405312) * 2251799813685248)) band (((((u64 ((ps band 1048575) - 8) of stk) shr 52) band 2047) >= 1075) * (0 -% 1))) bor (((bits of (0.0 - (whole of (0.0 - (decimal of bits (u64 ((ps band 1048575) - 8) of stk)))))) bor ((u64 ((ps band 1048575) - 8) of stk) band (1 shl 63))) band (bnot (((((u64 ((ps band 1048575) - 8) of stk) shr 52) band 2047) >= 1075) * (0 -% 1))))) at ((ps band 1048575) - 8) in stk
-                ps = ps + 16777216
+                # MINF64
+                put u64 (kl_fp_min of (u64 ((ps band 1048575) - 16) of stk), (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+                ps = ps + 16777208
                 return to next
             end
-            # TRUNCF64
-            put u64 ((((u64 ((ps band 1048575) - 8) of stk) bor ((((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807) > 9218868437227405312) * 2251799813685248)) band (((((u64 ((ps band 1048575) - 8) of stk) shr 52) band 2047) >= 1075) * (0 -% 1))) bor ((bits of ((whole of (decimal of bits ((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807))) + 0.0) bor ((u64 ((ps band 1048575) - 8) of stk) band (1 shl 63))) band (bnot (((((u64 ((ps band 1048575) - 8) of stk) shr 52) band 2047) >= 1075) * (0 -% 1))))) at ((ps band 1048575) - 8) in stk
-            ps = ps + 16777216
+            # MAXF64
+            put u64 (kl_fp_max of (u64 ((ps band 1048575) - 16) of stk), (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+            ps = ps + 16777208
             return to next
         end
-        if byte (ps shr 20) of code < 155
-            if byte (ps shr 20) of code < 149
-                if byte (ps shr 20) of code < 146
-                    if byte (ps shr 20) of code < 145
-                        if byte (ps shr 20) of code == 143
-                            # CEILF32
-                            perform wasm_f32_wide with (u64 ((ps band 1048575) - 8) of stk) into wide
-                            put u64 (kl_fp_f32_round of (((wide bor (((wide band 9223372036854775807) > 9218868437227405312) * 2251799813685248)) band ((((wide shr 52) band 2047) >= 1075) * (0 -% 1))) bor (((bits of (0.0 - (whole of (0.0 - (decimal of bits wide))))) bor (wide band (1 shl 63))) band (bnot ((((wide shr 52) band 2047) >= 1075) * (0 -% 1)))))) at ((ps band 1048575) - 8) in stk
+        if byte (ps shr 20) of code < 159
+            if byte (ps shr 20) of code < 152
+                if byte (ps shr 20) of code < 149
+                    if byte (ps shr 20) of code < 147
+                        if byte (ps shr 20) of code == 145
+                            # FLOORF64
+                            put u64 ((((u64 ((ps band 1048575) - 8) of stk) bor ((((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807) > 9218868437227405312) * 2251799813685248)) band (((((u64 ((ps band 1048575) - 8) of stk) shr 52) band 2047) >= 1075) * (0 -% 1))) bor ((bits of ((whole of (decimal of bits (u64 ((ps band 1048575) - 8) of stk))) + 0.0) bor ((u64 ((ps band 1048575) - 8) of stk) band (1 shl 63))) band (bnot (((((u64 ((ps band 1048575) - 8) of stk) shr 52) band 2047) >= 1075) * (0 -% 1))))) at ((ps band 1048575) - 8) in stk
                             ps = ps + 16777216
                             return to next
                         end
+                        # CEILF64
+                        put u64 ((((u64 ((ps band 1048575) - 8) of stk) bor ((((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807) > 9218868437227405312) * 2251799813685248)) band (((((u64 ((ps band 1048575) - 8) of stk) shr 52) band 2047) >= 1075) * (0 -% 1))) bor (((bits of (0.0 - (whole of (0.0 - (decimal of bits (u64 ((ps band 1048575) - 8) of stk)))))) bor ((u64 ((ps band 1048575) - 8) of stk) band (1 shl 63))) band (bnot (((((u64 ((ps band 1048575) - 8) of stk) shr 52) band 2047) >= 1075) * (0 -% 1))))) at ((ps band 1048575) - 8) in stk
+                        ps = ps + 16777216
+                        return to next
+                    end
+                    if byte (ps shr 20) of code == 147
+                        # TRUNCF64
+                        put u64 ((((u64 ((ps band 1048575) - 8) of stk) bor ((((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807) > 9218868437227405312) * 2251799813685248)) band (((((u64 ((ps band 1048575) - 8) of stk) shr 52) band 2047) >= 1075) * (0 -% 1))) bor ((bits of ((whole of (decimal of bits ((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807))) + 0.0) bor ((u64 ((ps band 1048575) - 8) of stk) band (1 shl 63))) band (bnot (((((u64 ((ps band 1048575) - 8) of stk) shr 52) band 2047) >= 1075) * (0 -% 1))))) at ((ps band 1048575) - 8) in stk
+                        ps = ps + 16777216
+                        return to next
+                    end
+                    # CEILF32
+                    perform wasm_f32_wide with (u64 ((ps band 1048575) - 8) of stk) into wide
+                    put u64 (kl_fp_f32_round of (((wide bor (((wide band 9223372036854775807) > 9218868437227405312) * 2251799813685248)) band ((((wide shr 52) band 2047) >= 1075) * (0 -% 1))) bor (((bits of (0.0 - (whole of (0.0 - (decimal of bits wide))))) bor (wide band (1 shl 63))) band (bnot ((((wide shr 52) band 2047) >= 1075) * (0 -% 1)))))) at ((ps band 1048575) - 8) in stk
+                    ps = ps + 16777216
+                    return to next
+                end
+                if byte (ps shr 20) of code < 151
+                    if byte (ps shr 20) of code == 149
                         # FLOORF32
                         perform wasm_f32_wide with (u64 ((ps band 1048575) - 8) of stk) into wide
                         put u64 (kl_fp_f32_round of (((wide bor (((wide band 9223372036854775807) > 9218868437227405312) * 2251799813685248)) band ((((wide shr 52) band 2047) >= 1075) * (0 -% 1))) bor ((bits of ((whole of (decimal of bits wide)) + 0.0) bor (wide band (1 shl 63))) band (bnot ((((wide shr 52) band 2047) >= 1075) * (0 -% 1)))))) at ((ps band 1048575) - 8) in stk
@@ -3094,75 +4252,75 @@ ritual wasm_run m, inst, budget
                     ps = ps + 16777216
                     return to next
                 end
-                if byte (ps shr 20) of code < 148
-                    if byte (ps shr 20) of code == 146
-                        # NEARESTF64
-                        put u64 (kl_fp_nearest of (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 8) in stk
-                        ps = ps + 16777216
-                        return to next
-                    end
-                    # I32TRUNCF32S
-                    perform wasm_f32_wide with (u64 ((ps band 1048575) - 8) of stk) into wide
-                    put u64 ((low 32 of (kl_fp_trunc_i32 of wide, flag)) + 0 * (byte (((byte 0 of flag) == 1) * 72) of tb) + 0 * (9223372036854775807 + ((byte 0 of flag) == 2))) at ((ps band 1048575) - 8) in stk
-                    ps = ps + 16777216
-                    return to next
-                end
-                # I32TRUNCF32U
-                perform wasm_f32_wide with (u64 ((ps band 1048575) - 8) of stk) into wide
-                put u64 ((low 32 of (kl_fp_trunc_u32 of wide, flag)) + 0 * (byte (((byte 0 of flag) == 1) * 72) of tb) + 0 * (9223372036854775807 + ((byte 0 of flag) == 2))) at ((ps band 1048575) - 8) in stk
+                # NEARESTF64
+                put u64 (kl_fp_nearest of (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 8) in stk
                 ps = ps + 16777216
                 return to next
             end
-            if byte (ps shr 20) of code < 152
-                if byte (ps shr 20) of code < 151
-                    if byte (ps shr 20) of code == 149
-                        # I32TRUNCF64S
-                        wide = (u64 ((ps band 1048575) - 8) of stk)
+            if byte (ps shr 20) of code < 156
+                if byte (ps shr 20) of code < 154
+                    if byte (ps shr 20) of code == 152
+                        # I32TRUNCF32S
+                        perform wasm_f32_wide with (u64 ((ps band 1048575) - 8) of stk) into wide
                         put u64 ((low 32 of (kl_fp_trunc_i32 of wide, flag)) + 0 * (byte (((byte 0 of flag) == 1) * 72) of tb) + 0 * (9223372036854775807 + ((byte 0 of flag) == 2))) at ((ps band 1048575) - 8) in stk
                         ps = ps + 16777216
                         return to next
                     end
-                    # I32TRUNCF64U
-                    wide = (u64 ((ps band 1048575) - 8) of stk)
+                    # I32TRUNCF32U
+                    perform wasm_f32_wide with (u64 ((ps band 1048575) - 8) of stk) into wide
                     put u64 ((low 32 of (kl_fp_trunc_u32 of wide, flag)) + 0 * (byte (((byte 0 of flag) == 1) * 72) of tb) + 0 * (9223372036854775807 + ((byte 0 of flag) == 2))) at ((ps band 1048575) - 8) in stk
                     ps = ps + 16777216
                     return to next
                 end
-                # I64TRUNCF32S
-                perform wasm_f32_wide with (u64 ((ps band 1048575) - 8) of stk) into wide
-                put u64 ((kl_fp_trunc_i64 of wide, flag) + 0 * (byte (((byte 0 of flag) == 1) * 72) of tb) + 0 * (9223372036854775807 + ((byte 0 of flag) == 2))) at ((ps band 1048575) - 8) in stk
-                ps = ps + 16777216
-                return to next
-            end
-            if byte (ps shr 20) of code < 154
-                if byte (ps shr 20) of code == 152
-                    # I64TRUNCF32U
-                    perform wasm_f32_wide with (u64 ((ps band 1048575) - 8) of stk) into wide
-                    put u64 ((kl_fp_trunc_u64 of wide, flag) + 0 * (byte (((byte 0 of flag) == 1) * 72) of tb) + 0 * (9223372036854775807 + ((byte 0 of flag) == 2))) at ((ps band 1048575) - 8) in stk
+                if byte (ps shr 20) of code == 154
+                    # I32TRUNCF64S
+                    wide = (u64 ((ps band 1048575) - 8) of stk)
+                    put u64 ((low 32 of (kl_fp_trunc_i32 of wide, flag)) + 0 * (byte (((byte 0 of flag) == 1) * 72) of tb) + 0 * (9223372036854775807 + ((byte 0 of flag) == 2))) at ((ps band 1048575) - 8) in stk
                     ps = ps + 16777216
                     return to next
                 end
-                # I64TRUNCF64S
+                # I32TRUNCF64U
                 wide = (u64 ((ps band 1048575) - 8) of stk)
-                put u64 ((kl_fp_trunc_i64 of wide, flag) + 0 * (byte (((byte 0 of flag) == 1) * 72) of tb) + 0 * (9223372036854775807 + ((byte 0 of flag) == 2))) at ((ps band 1048575) - 8) in stk
+                put u64 ((low 32 of (kl_fp_trunc_u32 of wide, flag)) + 0 * (byte (((byte 0 of flag) == 1) * 72) of tb) + 0 * (9223372036854775807 + ((byte 0 of flag) == 2))) at ((ps band 1048575) - 8) in stk
                 ps = ps + 16777216
                 return to next
             end
-            # I64TRUNCF64U
+            if byte (ps shr 20) of code < 158
+                if byte (ps shr 20) of code == 156
+                    # I64TRUNCF32S
+                    perform wasm_f32_wide with (u64 ((ps band 1048575) - 8) of stk) into wide
+                    put u64 ((kl_fp_trunc_i64 of wide, flag) + 0 * (byte (((byte 0 of flag) == 1) * 72) of tb) + 0 * (9223372036854775807 + ((byte 0 of flag) == 2))) at ((ps band 1048575) - 8) in stk
+                    ps = ps + 16777216
+                    return to next
+                end
+                # I64TRUNCF32U
+                perform wasm_f32_wide with (u64 ((ps band 1048575) - 8) of stk) into wide
+                put u64 ((kl_fp_trunc_u64 of wide, flag) + 0 * (byte (((byte 0 of flag) == 1) * 72) of tb) + 0 * (9223372036854775807 + ((byte 0 of flag) == 2))) at ((ps band 1048575) - 8) in stk
+                ps = ps + 16777216
+                return to next
+            end
+            # I64TRUNCF64S
             wide = (u64 ((ps band 1048575) - 8) of stk)
-            put u64 ((kl_fp_trunc_u64 of wide, flag) + 0 * (byte (((byte 0 of flag) == 1) * 72) of tb) + 0 * (9223372036854775807 + ((byte 0 of flag) == 2))) at ((ps band 1048575) - 8) in stk
+            put u64 ((kl_fp_trunc_i64 of wide, flag) + 0 * (byte (((byte 0 of flag) == 1) * 72) of tb) + 0 * (9223372036854775807 + ((byte 0 of flag) == 2))) at ((ps band 1048575) - 8) in stk
             ps = ps + 16777216
             return to next
         end
-        if byte (ps shr 20) of code < 161
-            if byte (ps shr 20) of code < 158
-                if byte (ps shr 20) of code < 157
-                    if byte (ps shr 20) of code == 155
-                        # F32CONVI32S
-                        put u64 (kl_fp_f32_round of (bits of ((signed 32 of (u64 ((ps band 1048575) - 8) of stk)) + 0.0))) at ((ps band 1048575) - 8) in stk
+        if byte (ps shr 20) of code < 166
+            if byte (ps shr 20) of code < 163
+                if byte (ps shr 20) of code < 161
+                    if byte (ps shr 20) of code == 159
+                        # I64TRUNCF64U
+                        wide = (u64 ((ps band 1048575) - 8) of stk)
+                        put u64 ((kl_fp_trunc_u64 of wide, flag) + 0 * (byte (((byte 0 of flag) == 1) * 72) of tb) + 0 * (9223372036854775807 + ((byte 0 of flag) == 2))) at ((ps band 1048575) - 8) in stk
                         ps = ps + 16777216
                         return to next
                     end
+                    # F32CONVI32S
+                    put u64 (kl_fp_f32_round of (bits of ((signed 32 of (u64 ((ps band 1048575) - 8) of stk)) + 0.0))) at ((ps band 1048575) - 8) in stk
+                    ps = ps + 16777216
+                    return to next
+                end
+                if byte (ps shr 20) of code == 161
                     # F32CONVI32U
                     put u64 (kl_fp_f32_round of (bits of ((u64 ((ps band 1048575) - 8) of stk) + 0.0))) at ((ps band 1048575) - 8) in stk
                     ps = ps + 16777216
@@ -3174,8 +4332,8 @@ ritual wasm_run m, inst, budget
                 ps = ps + 16777216
                 return to next
             end
-            if byte (ps shr 20) of code < 160
-                if byte (ps shr 20) of code == 158
+            if byte (ps shr 20) of code < 165
+                if byte (ps shr 20) of code == 163
                     # F32CONVI64U
                     perform wasm_i64_f32 with (u64 ((ps band 1048575) - 8) of stk), 1 into wide
                     put u64 wide at ((ps band 1048575) - 8) in stk
@@ -3193,10 +4351,10 @@ ritual wasm_run m, inst, budget
             ps = ps + 16777216
             return to next
         end
-        if byte (ps shr 20) of code < 166
-            if byte (ps shr 20) of code < 164
-                if byte (ps shr 20) of code < 163
-                    if byte (ps shr 20) of code == 161
+        if byte (ps shr 20) of code < 171
+            if byte (ps shr 20) of code < 169
+                if byte (ps shr 20) of code < 168
+                    if byte (ps shr 20) of code == 166
                         # MINIT
                         return to meminit
                     end
@@ -3208,7 +4366,7 @@ ritual wasm_run m, inst, budget
                 # TINIT
                 return to tableinit
             end
-            if byte (ps shr 20) of code == 164
+            if byte (ps shr 20) of code == 169
                 # EDROP
                 put byte 1 at (ndata + (u32 ((ps shr 20) + 4) of code)) in dropped
                 ps = ps + 16777216
@@ -3217,8 +4375,8 @@ ritual wasm_run m, inst, budget
             # TCOPY
             return to tablecopy
         end
-        if byte (ps shr 20) of code < 168
-            if byte (ps shr 20) of code == 166
+        if byte (ps shr 20) of code < 173
+            if byte (ps shr 20) of code == 171
                 # POPCNT32
                 put u64 (popcount of (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 8) in stk
                 ps = ps + 16777216
@@ -3229,8 +4387,8 @@ ritual wasm_run m, inst, budget
             ps = ps + 16777216
             return to next
         end
-        if byte (ps shr 20) of code < 170
-            if byte (ps shr 20) of code == 168
+        if byte (ps shr 20) of code < 175
+            if byte (ps shr 20) of code == 173
                 # HALT
                 return to halted
             end

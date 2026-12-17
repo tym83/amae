@@ -481,9 +481,16 @@ globals, written in Amae with bytes and machine words:
 - the loader validates sections, types, control and limits per the MVP
   specification and rejects every post-MVP feature the operating system's
   rejection modules test, at load, never by a trap;
-- code is predecoded into a bytes buffer with resolved branch targets;
+- code is predecoded once into fixed 16-byte records with decoded immediates
+  and resolved branch targets. The loader fuses adjacent local/constant,
+  addition and load operations; a following `local.set` can write the result
+  directly to its local without a temporary operand-stack slot. Fusion never
+  crosses a segment or branch boundary. Validation, maximum stack height,
+  opcode counts and fuel still describe the original wasm instructions.
+  Single-byte LEB128 values are read in place; other decoder calls copy at
+  most five or ten bytes, rather than the entire owned module buffer;
 - the value stack, call frames and linear memory are bytes buffers with fixed
-  limits (1,024 frames, 64 KiB of operands, memory limit from the start
+  limits (1,024 frames, 256 KiB of operands, memory limit from the start
   event); exhaustion is a trap;
 - f64 `add`, `sub`, `mul`, `div` and `sqrt` use Amae decimals, which are IEEE
   doubles, so the relations kernel does not compute them with the same
@@ -616,6 +623,15 @@ debugger.
 | mediation | two modules write the same shared slot | `mediator` decides, the loser waits, the bond is recorded and used in the next dispute |
 | parting | the kernel is rebuilt in a round | `part_reconcile` output is what the handoff and the accepting kernel apply; nothing held is lost |
 | fading | 10,000 idle turns | relationships fade, durable state is byte-identical, no allocation decision used a faded value |
+
+The standalone `tests/kernel/wasm_speed.py` benchmark measures module loading
+and individual protocol events on hosted and on the OS's actual QEMU TCG
+machine. `wasm_speed_prepare.py` builds an isolated OS input tree with the
+current Amae compiler/runtime. See `logs/k5-speed/PROFILE.md` for measured
+rates and workload differences. These tools are deliberately outside the
+regression targets. Runtime optimizations retain one scheduled Amae statement
+per round: small worlds keep their runnable-soul snapshot on the stack,
+so bringing a new soul still affects only the following round.
 
 ## 7. Alternatives considered
 

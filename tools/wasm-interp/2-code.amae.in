@@ -754,6 +754,39 @@ ritual wasm_code bin, origin, last, ctx
             return to opcode
         end
     end
+    # A validated local.set can consume the preceding producer directly.
+    # Never cross a segment/branch boundary; fuel and opcode counts still
+    # describe the original instructions, and maxh still includes the push.
+    if eh == {{LSET}} and last1 >= fuse
+        if byte last1 of code == {{CONST}}
+            put u32 {{CONSTSET}} at last1 in code
+            put u32 ea at (last1 + 4) in code
+            last1 = 0
+            return to opcode
+        end
+        if byte last1 of code == {{LGET}}
+            put u32 {{LGETSET}} at last1 in code
+            put u32 ea at (last1 + 8) in code
+            last1 = 0
+            return to opcode
+        end
+        if byte last1 of code == {{LGETADD}}
+            put u32 {{LGETADDSET}} at last1 in code
+            put u32 ea at (last1 + 12) in code
+            last1 = 0
+            return to opcode
+        end
+        if byte last1 of code == {{LGETL32}} or byte last1 of code == {{LGETL64}}
+            if byte last1 of code == {{LGETL32}}
+                put u32 {{LGETL32SET}} at last1 in code
+            else
+                put u32 {{LGETL64SET}} at last1 in code
+            end
+            put u32 ea at (last1 + 12) in code
+            last1 = 0
+            return to opcode
+        end
+    end
     put u32 eh at cp in code
     put u32 ea at (cp + 4) in code
     put u32 eb at (cp + 8) in code

@@ -2632,7 +2632,11 @@ enum { ROUND_ENDED = -1, ROUND_WAITS = 0, ROUND_ON = 1 };
  * waits, as they always have. */
 static int one_round(World *w) {
     size_t nalive = 0;
-    Soul **alive = scratch(sizeof(Soul *) * (w->nsouls ? w->nsouls : 1));
+    /* Keep the round's snapshot independent of w->order: a step may bring
+     * new souls and reallocate that array. Most worlds fit on the stack,
+     * avoiding allocator traffic for every Amae statement. */
+    Soul *local[16];
+    Soul **alive = w->nsouls <= 16 ? local : scratch(sizeof(Soul *) * w->nsouls);
     /* the soul on entry runs alone until it ends; then the platform hears
      * of it once, before any other soul steps (kernel.md 6.7) */
     if (w->entry && w->entry->done) w->entry = NULL;
@@ -2644,13 +2648,16 @@ static int one_round(World *w) {
     else
     for (size_t i = 0; i < w->nsouls; i++) if (!w->order[i]->done && !w->order[i]->elsewhere) alive[nalive++] = w->order[i];
     if (!nalive) { finish_world(w, w->ending); return ROUND_ENDED; }
-    Soul **list = oom(pf_alloc(sizeof(Soul *) * nalive));
-    amae_memcpy(list, alive, sizeof(Soul *) * nalive);
+    Soul **list = local;
+    if (alive != local) {
+        list = oom(pf_alloc(sizeof(Soul *) * nalive));
+        amae_memcpy(list, alive, sizeof(Soul *) * nalive);
+    }
     step_over();
     w->round++;
     if (w->patience > 0 && w->round > w->patience) {
         amae_printf(2, "patience ran out after %lld steps\n", (long long)w->patience);
-        pf_free(list);
+        if (list != local) pf_free(list);
         finish_world(w, 4);
         return ROUND_ENDED;
     }
@@ -2679,7 +2686,7 @@ static int one_round(World *w) {
             continue;
         }
         int r = attempt(w, s);
-        if (r < 0) { pf_free(list); step_over(); finish_world(w, -1); return ROUND_ENDED; }
+        if (r < 0) { if (list != local) pf_free(list); step_over(); finish_world(w, -1); return ROUND_ENDED; }
         if (r) moved = 1;
         if (s->done && w->away) away_ended(w, s);
         if (s->pc != pc) s->arrived = w->round;
@@ -2691,13 +2698,13 @@ static int one_round(World *w) {
         }
         step_over();
     }
-    if (!moved && w->in_transit) { pf_free(list); return ROUND_ON; }
+    if (!moved && w->in_transit) { if (list != local) pf_free(list); return ROUND_ON; }
     if (!moved) {
         double wait = waiting_for_world(w, list, nalive);
         /* a soul that waits for another instance is not stuck either */
         if (wait > -2 || away_outward(w, list, nalive)) {
             if (wait >= 0) arm(w, pf_monotonic_ns() + seconds_ns(wait) + 1000000);
-            pf_free(list);
+            if (list != local) pf_free(list);
             return ROUND_WAITS;
         }
         int any = 0;
@@ -2705,9 +2712,9 @@ static int one_round(World *w) {
             const Ins *ins = current(w, list[k]);
             if (ins && ins->op == OP_SILENCE) { list[k]->pc++; list[k]->arrived = w->round; any = 1; }
         }
-        if (!any) { pf_free(list); lament(w); finish_world(w, 2); return ROUND_ENDED; }
+        if (!any) { if (list != local) pf_free(list); lament(w); finish_world(w, 2); return ROUND_ENDED; }
     }
-    pf_free(list);
+    if (list != local) pf_free(list);
     return ROUND_ON;
 }
 

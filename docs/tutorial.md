@@ -1602,6 +1602,12 @@ for `add`, and the numbers that go in and out are 64-bit patterns. The
 interpreter needs the kernel layer's floating point functions, which is why
 `fp.o` is linked.
 
+Loading validates and predecodes the code once. It may combine adjacent
+operations into one handler, but fuel and opcode counts still refer to the
+original wasm instructions. For protocol performance measurements, the
+standalone `tests/kernel/wasm_speed.py` reports load time and each event's
+fuel and duration; its kernel mode uses the OS's QEMU TCG machine.
+
 The last argument of `wasm_run` is fuel: one unit per instruction. `spin`
 counts down from 100 and needs about 500 instructions, so the first two
 runs end with status 5, out of fuel, and the third finishes. Between runs
