@@ -1,4 +1,4 @@
-# Leaving cannot be undone. What was said becomes scars on both sides.
+# Leaving cannot be undone. Each side keeps one scar with the last words it heard.
 
 written by "amae"
 soul alice
@@ -8,7 +8,7 @@ soul alice
     tell bob "good night"
     hear bob into b
     knowingly leave bob
-    say "alice keeps " + scars of bob + " scars: " + scar 1 of bob + ", " + scar 2 of bob
+    say "alice keeps " + scars of bob + " scar: " + scar 1 of bob
 end
 
 soul bob

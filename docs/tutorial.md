@@ -308,7 +308,7 @@ soul ana
     tell ben "stay"
     hear ben into answer
     say "ben's answer: " + answer
-    say "ana keeps " + scars of ben + " scars:"
+    say "ana keeps " + scars of ben + " scar, pain " + pain of ben + ":"
     let i = 1
     while i <= scars of ben
         say "  " + scar i of ben
@@ -327,16 +327,44 @@ end
 
 ```output
 ben's answer: I met someone at the port
-ben keeps 1 scar: stay
-ana keeps 2 scars:
-  I met someone at the port
-  ben left
+ben keeps 1 scar: left ana: stay
+ana keeps 1 scar, pain 12:
+  ben left: I met someone at the port
 ```
 
-`leave` is final for both. Everything each of them heard from the other
-becomes a scar, and the one who was left keeps one more: who left. Neither can
-reach the other again. Scars are numbered from one: `scars of ben` counts them,
-`scar i of ben` reads one.
+`leave` is final for both, and neither can reach the other again. The small
+scars the relationship collected while it lasted, such as wounds and
+apologies, are gone; instead each of them keeps one large scar from the other.
+The scar of the one who was left says who left and the last words it heard
+from them, and the scar of the one who left says whom it left and the last
+words it heard there. While a relationship lives, `scars of ben` counts its
+small scars and `scar i of ben` reads one of them, numbered from one. After
+the parting, `scars of ben` is 1 until the large scar heals, and `scar 1 of
+ben` reads it.
+
+`pain of ben` is how bright the scar is now. It starts as the bond the two
+had, multiplied by how much the parting hurt: leaving hurts once and being left
+hurts twice, a sudden parting adds one more, broken promises add one more, and
+a given heart doubles everything. Ana was left suddenly, so her pain is three
+times her bond with Ben. A scar fades with time, and the brighter it is, the
+slower it fades; every time the soul builds love with someone else, it fades a
+little more. When the pain has fallen to half of what it was, the scar loses
+the words and keeps only who left, and when it reaches zero, the scar heals and
+is gone.
+
+A few scars never heal. Whether a scar is one of them is decided when it is
+made, from a hash of the two names and the scar's text, so the same program
+gives the same answer on every run and in every kernel; the brighter the scar,
+the likelier it is. A soul carries at most three such scars, and they make it
+guarded toward souls like the one who left, that is, of the same kind or
+loving in the same ways. Its trust in such a soul grows only on every second
+`warm to` and stays under a cap, and love with it is built half as fast. The
+guard is lowered by new experience rather than by time. Every two stretches of
+closeness in which the other soul was warm and did not wound raise the cap on
+trust in that soul by one, and once the love built with such a soul reaches 5
+while that soul has never wounded this one, the scar stops guarding at all. A
+wound from that soul takes the relief back. `--feelings` shows the pain of
+every parting, each scar that never heals and whom it guards against.
 
 ## 8. Memory fades
 
@@ -827,7 +855,9 @@ one more scar beside the wound, because the wound stays.
 `thank` strengthens the one who thanks, `tell … tenderly` says a word that puts
 no pressure on the listener, and `send` writes a letter that arrives in its own
 time, to be read with `receive`. Letters from souls that are gone cannot be
-stopped, only read; whatever is left unread stays as scars.
+stopped, only read. Letters a soul never read from a soul that ended or left
+it do not become scars of their own: they fold into the one large scar from
+that soul.
 
 Remembering rewrites. Ana remembered 1999, and the last thing she heard before
 the year faded was 47: she now remembers 1997. Souls also drift apart while

@@ -5,7 +5,7 @@ soul ana
     tell ben "stay"
     hear ben into answer
     say "ben's answer: " + answer
-    say "ana keeps " + scars of ben + " scars:"
+    say "ana keeps " + scars of ben + " scar, pain " + pain of ben + ":"
     let i = 1
     while i <= scars of ben
         say "  " + scar i of ben

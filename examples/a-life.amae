@@ -54,7 +54,7 @@ soul ana
     hear ben into news
     wait
     wait
-    say "ana keeps " + scars of ben + " scars; the last one says: " + scar (scars of ben) of ben
+    say "ana keeps " + scars of ben + " scar, pain " + pain of ben + "; it says: " + scar 1 of ben
     tell ben "stay"
 end
 
@@ -90,5 +90,5 @@ soul ben
 
     tell ana "I met someone at the port"
     knowingly leave ana
-    say "ben left and keeps " + scars of ana + " scars"
+    say "ben left and keeps " + scars of ana + " scar, pain " + pain of ana
 end
