@@ -91,13 +91,13 @@ def exercise(base, fixture, workspace):
         tc = root / 'bin/tc'
         original = tc.read_text()
         # Generate a valid program containing the recording on either platform.
-        original = original.replace('"$core" < "$source" > "$work/program.c"',
+        original = original.replace('"$core" --patience=0 < "$source" > "$work/program.c"',
             '''python3 - "$home/tests/golden/examples-hello/out0" > "$work/recorded.amae" <<'PY_RECORD'
 import json, sys
 text = open(sys.argv[1]).read().removesuffix('\\n')
 print('written by "fixture"\\nsoul s\\n say ' + json.dumps(text) + '\\nend')
 PY_RECORD
-"$core" < "$work/recorded.amae" > "$work/program.c"''')
+"$core" --patience=0 < "$work/recorded.amae" > "$work/program.c"''')
         assert original != tc.read_text()
         tc.write_text(original)
         # Prove the cheat compiles and embeds bytes while recordings exist;
