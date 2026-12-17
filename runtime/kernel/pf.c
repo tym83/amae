@@ -132,7 +132,8 @@ int pf_letter_send(int to, const void *msg, size_t n) {
 /* The machine (6.5): lineage, record, stop and start belong to the duty
  * souls of the relations kernel (rollout step 5), which relieve a silent
  * neighbour from processor 1 through kl_ho_stop_cpus and
- * kl_ho_start_partition; until then every request is answered ENOSYS. */
+ * kl_ho_start_partition through their byte-buffer C adapters. JSON machine
+ * requests remain ENOSYS; the adapters carry no machine or relief policy. */
 int pf_machine(uint32_t request_id, const char *json, size_t n) {
     (void)request_id; (void)json; (void)n;
     return -38;

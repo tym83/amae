@@ -74,3 +74,5 @@ pf_step
 pf_timer_set
 pf_wall_seconds
 pf_write
+amae_c_kl_ho_stop_cpus
+amae_c_kl_ho_start_partition

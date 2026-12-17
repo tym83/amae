@@ -1044,6 +1044,31 @@ an error with the line that `endure` can catch: `the C function add takes a
 whole number as value 2, not 2.5`. A decimal is not turned into a whole
 number, nor the other way round.
 
+
+On the kernel platform the following declarations reach the handoff:
+
+```amae
+use c function kl_ho_stop_cpus bytes gives whole
+use c function kl_ho_start_partition bytes gives whole
+```
+
+Pass a `SIZEOF_SO_HANDOFF_REQ` byte buffer laid out with the
+`SO_HANDOFF_REQ_*` offsets from `lib/kernel/layout.amae`. The C ABI is
+`int64_t amae_c_kl_ho_NAME(uint8_t *request, size_t length)`; a wrong length
+returns -22 without entering the handoff. The buffer is borrowed only for
+the call. All fields are little endian. Fill target base, size, CPU count
+and APIC IDs from the partition table (widen each u8 ID to a u32
+request entry); use the caller's scratch area,
+the table's BSP APIC and PM timer device, and the spec's trampoline and
+park pages. For start, supply the selected image address and size (or an
+entry and `HANDOFF_F_NO_COPY`), generation, reason, starter and table address.
+The handoff validates the request and returns its signed status unchanged:
+stop returns 0 on success; start returns the number of processors started,
+or a negative error. Run relief on processor 1 because start may block for
+10 seconds. Authorization, silence detection and restart policy remain in
+Amae; these calls do not update the partition table or choose an image.
+`pf_machine` remains unsupported on this platform.
+
 The object is linked with `--link`, on hosted and bare:
 
 ```

@@ -278,9 +278,15 @@ The platform functions of `runtime/platform.h` (`pf_alloc`, `pf_write`,
 over these functions and the per-processor context; they are part of the
 counted layer. The compiler maps a `use c function NAME` to the symbol
 `amae_c_NAME`; the kernel layer defines `amae_c_` aliases only for the
-functions in this table that Amae calls directly (the `kl_fp_*` list and none
-of the others), so Amae cannot reach a handoff wrapper or a port without the
-runtime's checks.
+functions in this table that Amae calls directly: the `kl_fp_*` list and
+`kl_ho_stop_cpus`, `kl_ho_start_partition`. The latter accept `bytes` and
+return `whole`: the adapters check the request size before calling the typed
+handoff wrapper. Amae builds the spec's `so_handoff_req` from the partition
+table, chooses the target and image, and decides whether relief is allowed.
+No port or other APIC wrapper is exposed.
+`python3 tests/kernel/handoff.py` runs a standby relief test in QEMU: the
+time kernel halts, and the Amae standby stops and restarts its processors. See the C functions section of the
+reference for the calling convention.
 
 It does not contain ring logic, CRC, the heartbeat letter, silence detection,
 relief, page-table policy, the interpreter, or any decision.

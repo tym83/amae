@@ -103,10 +103,12 @@ uint32_t kl_ho_lapic_timer_count(void) { return (uint32_t)ho(HANDOFF_FN_LAPIC_TI
         0); }
 int32_t kl_ho_send_ipi(uint32_t apic, uint32_t v) { return (int32_t)ho(HANDOFF_FN_SEND_IPI, apic,
         v, 0); }
-int32_t kl_ho_stop_cpus(const void *q) { return (int32_t)ho(HANDOFF_FN_STOP_CPUS, (uint64_t)q, 0,
-        0); }
-int32_t kl_ho_start_partition(const void *q) { return (int32_t)ho(HANDOFF_FN_START_PARTITION,
-        (uint64_t)q, 0, 0); }
+__attribute__((noinline)) int32_t kl_ho_stop_cpus(const void *q) {
+    return (int32_t)ho(HANDOFF_FN_STOP_CPUS, (uint64_t)q, 0, 0);
+}
+__attribute__((noinline)) int32_t kl_ho_start_partition(const void *q) {
+    return (int32_t)ho(HANDOFF_FN_START_PARTITION, (uint64_t)q, 0, 0);
+}
 
 uint32_t kl_port_in8(uint16_t p) { uint8_t v; __asm__ volatile("inb %1, %0" : "=a"(v)
         : "Nd"(p)); return v; }
@@ -542,4 +544,12 @@ void kernel_main(const unsigned char *boot, uint64_t slot, uint64_t apic) {
                                   (unsigned)apic, per_second));
     __asm__ volatile("sti");
     run(me());
+}
+
+/* C-call ABI: bytes is (pointer, length), whole is signed 64 bits. */
+int64_t amae_c_kl_ho_stop_cpus(uint8_t *q, size_t n) {
+    return n == SIZEOF_SO_HANDOFF_REQ ? kl_ho_stop_cpus(q) : -22;
+}
+int64_t amae_c_kl_ho_start_partition(uint8_t *q, size_t n) {
+    return n == SIZEOF_SO_HANDOFF_REQ ? kl_ho_start_partition(q) : -22;
 }

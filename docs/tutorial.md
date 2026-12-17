@@ -1674,3 +1674,8 @@ LETTERS from=time to=relations data=1000 bad=0
   changes the story.
 - `amaenetes.amae` and `kube/parting.amae`: a scheduler and an
   operator written in Amae, and the README on running them in a cluster.
+
+Kernel programs can declare `kl_ho_stop_cpus` and `kl_ho_start_partition`
+as C functions taking `bytes` and giving `whole`. Build the handoff request
+from the partition table and run relief on processor 1; see the reference's
+C functions section for the buffer layout and return values.
