@@ -499,6 +499,7 @@ ritual pg_reconcile object
     st["conditions"] = [{"type": "Ready", "status": "True", "reason": "PrimaryReady", "message": st["currentPrimary"], "lastTransitionTime": stamp}]
     perform pg_save with st
     perform annotation with object, "postgres.amae.io/switchover-to" into requested
+    perform field with object["spec"], "primary", requested into requested
     if requested != "" and requested != st["currentPrimary"]
         perform pg_begin with items, requested
     end

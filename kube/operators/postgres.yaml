@@ -39,6 +39,11 @@ spec:
                 maximum: 3
                 minimum: 2
                 type: integer
+              primary:
+                description: Desired primary instance; switchover waits for its WAL
+                  replay barrier.
+                pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?-[1-3]$
+                type: string
               storage:
                 default: emptyDir
                 enum:

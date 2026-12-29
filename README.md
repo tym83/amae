@@ -747,6 +747,9 @@ A planned switchover uses the same journal. It rejects new client connections,
 terminates existing client sessions, checkpoints the primary, saves a flush
 LSN barrier and stops the primary before promotion. The requested replica must
 replay that barrier; an unavailable source or lagging target blocks progress.
+Set `spec.primary` to the desired instance name (for example `demo-2`).
+It takes precedence over the one-shot annotation below and remains in the spec
+after completion. An unavailable target blocks switchover.
 The annotation is cleared when rebuilding completes:
 
 ```sh

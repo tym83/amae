@@ -181,6 +181,25 @@ class Postgres(unittest.TestCase):
         self.assertTrue(s['pg']['demo-1']['stopped']); s['lagging']=False; self.write(s)
         s=self.finish(); self.assertEqual(s['promotions'],['demo-2'])
 
+    def test_spec_primary_uses_barrier_and_does_not_repeat(self):
+        s=initial(); s['cluster']['spec']['primary']='demo-2'
+        s['lagging']=True; self.write(s)
+        for _ in range(4): self.once()
+        s=self.read()
+        self.assertEqual(s['cluster']['status']['phase'],'Failover: promoting')
+        self.assertFalse(s.get('promotions'))
+        s['lagging']=False; self.write(s)
+        s=self.finish()
+        self.assertEqual(s['promotions'],['demo-2'])
+        self.once(); self.once()
+        self.assertEqual(self.read()['promotions'],['demo-2'])
+
+    def test_invalid_primary_does_not_fence(self):
+        s=initial(); s['cluster']['spec']['primary']='another-2'; self.write(s)
+        self.once()
+        self.assertFalse(self.read().get('promotions'))
+        self.assertNotIn('stop', self.read().get('actions', []))
+
     def test_foreign_lease_blocks_all_mutations(self):
         s=self.down(); s['foreign']=True; s['lease']={'apiVersion':'coordination.k8s.io/v1','kind':'Lease','metadata':{'name':'postgres'},'spec':{'holderIdentity':'other','renewTime':'2099-01-01T00:00:00.000000Z','leaseDurationSeconds':120}}
         self.write(s); self.once(); s=self.read(); self.assertFalse(s.get('actions'))
