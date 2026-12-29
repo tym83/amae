@@ -150,6 +150,8 @@ bytes durable interrupt
 
 ## Значения
 
+<!-- TODO ru: Values, the rule by which numbers are said -->
+
 | Значение | Запись | Пояснения |
 |---|---|---|
 | целое число | `42`, `-7` | 64 бита, от −2⁶³ до 2⁶³ − 1; результат, который в эти пределы не умещается, — ошибка |
@@ -182,6 +184,8 @@ bytes durable interrupt
 программа не замечает разницы с настоящей копией.
 
 ## Выражения
+
+<!-- TODO ru: Expressions, the operator a div b (level 6, contextual) -->
 
 От самых слабо связывающих операторов к самым сильным:
 

@@ -112,7 +112,8 @@ The words of [bytes and machine words](#bytes-and-machine-words) are
 contextual as well: `byte`, `u16`, `u32`, `u64`, `s16`, `s32`, `acquire`,
 `release`, `low`, `signed`, `clz`, `ctz`, `popcount`, `bits`, `decimal`,
 `copy`, `fill`, `at`, `bnot` and the operator words `band`, `bor`, `bxor`,
-`shl`, `shr`, `sar`, `rotl`, `rotr`, `udiv`, `urem`, `ult` and `ule`. Each of
+`shl`, `shr`, `sar`, `rotl`, `rotr`, `udiv`, `urem`, `ult` and `ule`, and the
+operator `div` of [expressions](#expressions). Each of
 them is read as a construct only where the construct fits, for example `byte`
 followed by an offset or `low` followed by a number of bits, and stays an
 ordinary name everywhere else, so `let low = 3` and `put u32 into list` mean
@@ -148,6 +149,19 @@ word `in`, which no name can be.
 | bytes | `bytes 16` | a buffer of a fixed number of bytes, all zero at first; `say` shows them as hex ([Bytes](#bytes-and-machine-words)) |
 | a region | `region "status page"` | bytes that view memory granted to the program, never a copy ([Regions](#regions)) |
 
+A number is said, in `say`, when joined to a string and in JSON, by one rule,
+so that two unequal numbers never look alike. A whole number is its plain
+digits, `42` or `-7`. A decimal is said with the fewest significant digits
+that read back to exactly the same decimal, and always with a point or an
+exponent: `2.0`, `0.30000000000000004`, `2.0000333333333336`. It is written
+with an exponent, as C's `%g` would write it with those digits, when its
+exponent is at least the number of digits: `4500.0` is `4.5e+03`, `1e+20`
+stays `1e+20`. Two different decimals therefore never print alike, and a
+decimal never prints like a whole number, even when its value is whole: `2`
+and `2.0` are equal under `==`, but they print differently. The one
+exception is `nan`, which is not equal even to itself; `inf` and `-inf` are
+written as such, and `-0.0` keeps its sign.
+
 There are no booleans: a comparison gives `1` or `0`, and a condition is false
 when it is `0`, `0.0`, the empty string, an empty list, an empty map or bytes
 of length 0. A key
@@ -178,7 +192,7 @@ From the loosest binding to the tightest:
 | 3 | `not a` | `1` if `a` is false, else `0` |
 | 4 | `== != < <= > >= ult ule` | one comparison per level; `a < b < c` is an error |
 | 5 | `+ - +% -%` | left to right |
-| 6 | `* / % *% band bor bxor shl shr sar rotl rotr udiv urem` | left to right |
+| 6 | `* / % div *% band bor bxor shl shr sar rotl rotr udiv urem` | left to right |
 | 7 | `-a`, `bnot a` | numbers only |
 | 8 | everything below, a name, a literal, `( … )` | |
 
@@ -186,7 +200,11 @@ From the loosest binding to the tightest:
 lists into one, and adds numbers otherwise: `"pod " + 3` is `"pod 3"`,
 `[1] + [2]` is `[1, 2]`. A whole number and a decimal together make a decimal;
 `/` between two whole numbers still rounds down, `/` with a decimal divides
-exactly. `==` and `!=` compare any two values
+exactly. `a div b` divides and keeps the whole part, rounded down, whatever
+sort of numbers `a` and `b` are: it is `whole of (a / b)`, so `7 div 2` and
+`7.5 div 2` are both `3`, `-7.5 div 2` is `-4`, and `(t - t0) div 30000`
+counts whole periods even when `t` is a decimal. It fails as `/` does, on
+something that is not a number and on a division by zero. `==` and `!=` compare any two values
 and a number never equals a string. `< <= > >=` need two values of the same
 sort; strings compare by character code. `- * / %` need numbers; `/` and `%`
 round towards minus infinity, and dividing by zero is an error.

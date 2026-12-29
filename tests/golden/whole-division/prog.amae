@@ -1,0 +1,41 @@
+written by "amae"
+
+# `div` divides and keeps the whole part, rounded down, for any two numbers;
+# `/` between two whole numbers does the same, and with a decimal it divides
+# exactly. A decimal is said with the fewest digits that read back to it, and
+# always with a point or an exponent, so it never looks like a whole number.
+soul counter
+    say 7 div 2
+    say -7 div 2
+    say 7 / 2
+    say 7.0 / 2
+    say 7.5 div 2
+    say -7.5 div 2
+    let t0 = 1000
+    let t = 61001.0
+    say (t - t0) / 30000
+    say (t - t0) div 30000
+    say "period " + (t - t0) div 30000
+    say 2
+    say 2.0
+    say 2 == 2.0
+    say 4500.0
+    say 0.1 + 0.2
+    say -0.0
+    say 100000000000000000000.0
+    say 1234567.0
+    say 1 / 3.0
+    say [7 div 2, 7 / 2.0, 7]
+    let div = 9
+    say div div 2
+    endure
+        say 7 div 0
+    when it hurts as pain
+        say "pain: " + pain
+    end
+    endure
+        say "seven" div 2
+    when it hurts as pain
+        say "pain: " + pain
+    end
+end

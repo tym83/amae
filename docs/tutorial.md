@@ -642,7 +642,11 @@ end of a list, `remove` takes an item out of a list or a key out of a map, and
 
 A decimal comes from a number with a point, or from any calculation with one:
 `/ 2.0` divides as decimals do, while `/ 2` between whole numbers still rounds
-down. `whole of` takes the whole part back. `json of` writes any value as JSON
+down. `whole of` takes the whole part back, and `a div b` divides and keeps the
+whole part of any two numbers: `7.5 div 2` is `3`. A decimal is always said
+with a point or an exponent and with just enough digits to be told apart from
+every other decimal, so `2.0` never looks like the whole number `2`, and
+`0.1 + 0.2` says `0.30000000000000004`. `json of` writes any value as JSON
 and `meaning of` reads JSON into lists, maps, numbers and words.
 
 What a soul keeps is its own: storing a list into another variable, telling

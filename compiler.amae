@@ -1280,6 +1280,11 @@ end
 
 # Checked arithmetic is t_bin; operations on machine words are t_mach.
 ritual binary op, a, b
+    if op == "WHOLE_DIV"
+        perform tmp with "t_bin(w, B_DIV, " + a + ", " + b + ")" into q
+        perform tmp with "t_whole(w, " + q + ")" into t
+        give back t
+    end
     if part 1 3 of op == "MW_"
         perform tmp with "t_mach(w, " + op + ", " + a + ", " + b + ")" into t
         give back t
@@ -1292,7 +1297,7 @@ ritual e_mul
     perform e_unary into a
     let going = 1
     while going
-        perform infix with "* / % *% band bor bxor shl shr sar rotl rotr udiv urem", "B_MUL B_DIV B_MOD MW_MUL MW_AND MW_OR MW_XOR MW_SHL MW_SHR MW_SAR MW_ROTL MW_ROTR MW_UDIV MW_UREM" into op
+        perform infix with "* / % *% band bor bxor shl shr sar rotl rotr udiv urem div", "B_MUL B_DIV B_MOD MW_MUL MW_AND MW_OR MW_XOR MW_SHL MW_SHR MW_SAR MW_ROTL MW_ROTR MW_UDIV MW_UREM WHOLE_DIV" into op
         going = op != ""
         if going
             perform e_unary into b
@@ -3243,7 +3248,7 @@ soul compiler
     note "platform" = world "AMAE_PLATFORM"
     note "platform errors" = 0
     note "keywords" = "soul end let say meet tell confide hear into anyone warm cool to promise give heart wound forgive leave wait mark return if else while first time goodbye and or not trust intimacy passion commitment bond with scars scar of runs afraid world recall length part me note word words place in number named kind bring from silence for as ritual perform back cry ask telling listen read write append file seconds endure when hurts learn keys json meaning whole fate now put remove lines send receive letters thank hope hoping resentment toward apologize tenderly take distance jealous ashamed before longing admit consent withdraw together apart guard crossings is anxious avoidant secure eros ludus storge pragma mania agape knowingly deterministic chemistry love phase core lineage hash source written by bytes durable interrupt"
-    note "joins" = "into of to and or with seconds tenderly telling in from for as named at else end by is band bor bxor shl shr sar rotl rotr udiv urem ult ule"
+    note "joins" = "into of to and or with seconds tenderly telling in from for as named at else end by is band bor bxor shl shr sar rotl rotr udiv urem div ult ule"
     note "none" = ", .var=-1, .var2=-1, .unit=-1"
     note "hn" = 0
     note "bn" = 0
