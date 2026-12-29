@@ -150,6 +150,13 @@ exec sleep 86400
         def rrsets(label):
             data=json.loads(api('GET','/example.test.'))
             (out/(label+'.json')).write_text(json.dumps(data,indent=2))
+            # The terminal shows the zone the recording illustrates; JSON keeps all of it.
+            print('== PowerDNS zone example.test. after '+label,flush=True)
+            for r in sorted(data['rrsets'],key=lambda r:(r['name'],r['type'])):
+                if r['type'] in ('SOA','NS'):
+                    continue
+                for item in r['records']:
+                    print('  %-34s %-5s %5s  %s'%(r['name'],r['type'],r['ttl'],item['content'][:60]),flush=True)
             return data['rrsets']
 
         api('POST',body={'name':'example.test.','kind':'Native','nameservers':['ns.example.test.']})
@@ -160,6 +167,7 @@ exec sleep 86400
                'spec':{'hostnames':['gateway.example.test'],'parentRefs':[{'name':'manual'}],'rules':[]}})
         apply({'apiVersion':'externaldns.k8s.io/v1alpha1','kind':'DNSEndpoint','metadata':{'name':'record','namespace':ns},
                'spec':{'endpoints':[{'dnsName':'crd.example.test','recordType':'A','recordTTL':90,'targets':['192.0.2.30']}]}})
+        print('Gateway manual status.addresses=192.0.2.20; HTTPRoute gateway.example.test; DNSEndpoint crd.example.test',flush=True)
         reconcile()
         rr=rrsets('gateway-crd')
         record('HTTPRoute with manually patched Gateway status',any(r['name']=='gateway.example.test.' and r['type']=='A' for r in rr))
@@ -167,13 +175,16 @@ exec sleep 86400
         txt=next(r for r in rr if r['name']=='a-crd.example.test.' and r['type']=='TXT')
         api('PATCH','/example.test.',{'rrsets':[{'name':txt['name'],'type':'TXT','changetype':'DELETE'},
                                               {**txt,'name':'crd.example.test.','changetype':'REPLACE'}]})
+        print('replaced the TXT a-crd.example.test. with a legacy TXT on crd.example.test.; reconciling',flush=True)
         reconcile('upsert-only')
         rr=rrsets('legacy-migrated')
         record('Legacy TXT migration',any(r['name']=='a-crd.example.test.' for r in rr))
         kube('delete','httproute','route','-n',ns)
         kube('delete','dnsendpoint','record','-n',ns)
+        print('deleted the HTTPRoute and the DNSEndpoint; reconciling with policy upsert-only',flush=True)
         reconcile('upsert-only')
         record('upsert-only retains removed sources',rrsets('upsert-retained')==rr)
+        print('reconciling with policy sync',flush=True)
         reconcile()
         record('sync deletes owned records',not any(r['name']=='crd.example.test.' for r in rrsets('sync-deleted')))
         # Separate BIND process supplies AXFR and RFC2136 updates inside the same pod.
@@ -191,6 +202,7 @@ named -c /tmp/bind/named.conf -u root
                'spec':{'endpoints':[{'dnsName':'rfc.example.test','recordType':'A','targets':['192.0.2.40']}]}})
         reconcile(provider='rfc2136')
         answer=inside('dig','@127.0.0.1','-p','5353','rfc.example.test','A','+short').stdout
+        print('dig @127.0.0.1 -p 5353 rfc.example.test A +short -> '+answer.strip(),flush=True)
         record('RFC2136 BIND update',answer.strip()=='192.0.2.40')
     finally:
         (out/'namespace.yaml').write_text(kube('get','all,events','-n',ns,'-o','yaml',check=False).stdout)
