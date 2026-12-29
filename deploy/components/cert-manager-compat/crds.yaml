@@ -1,0 +1,513 @@
+# cert-manager.io/v1 Certificate, Issuer and ClusterIssuer served for the
+# Amae ACME controller. Never install next to a real cert-manager.
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: issuers.cert-manager.io
+  labels:
+    acme.amae.io/served-by: amae
+    app.kubernetes.io/part-of: amaenetes
+spec:
+  group: cert-manager.io
+  scope: Namespaced
+  names:
+    plural: issuers
+    singular: issuer
+    kind: Issuer
+  versions:
+  - name: v1
+    served: true
+    storage: true
+    subresources:
+      status: {}
+    additionalPrinterColumns:
+    - name: State
+      type: string
+      jsonPath: .status.state
+    - name: Ready
+      type: string
+      jsonPath: .status.conditions[?(@.type=="Ready")].status
+    - name: Age
+      type: date
+      jsonPath: .metadata.creationTimestamp
+    schema:
+      openAPIV3Schema:
+        type: object
+        required:
+        - spec
+        properties:
+          spec:
+            type: object
+            required:
+            - acme
+            properties:
+              acme:
+                type: object
+                required:
+                - server
+                - privateKeySecretRef
+                - solvers
+                properties:
+                  server:
+                    type: string
+                    pattern: ^https?://
+                  email:
+                    type: string
+                    minLength: 3
+                  privateKeySecretRef:
+                    type: object
+                    required:
+                    - name
+                    properties:
+                      name: &id002
+                        type: string
+                        maxLength: 63
+                        pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                  skipTLSVerify:
+                    type: boolean
+                    default: false
+                  enableDurationFeature:
+                    type: boolean
+                  solvers:
+                    type: array
+                    minItems: 1
+                    maxItems: 32
+                    items:
+                      type: object
+                      x-kubernetes-validations:
+                      - rule: has(self.http01) != has(self.dns01)
+                        message: a solver has exactly one of http01 and dns01
+                      properties:
+                        selector:
+                          type: object
+                          properties:
+                            dnsNames:
+                              type: array
+                              items:
+                                type: string
+                                maxLength: 253
+                                pattern: ^(\*\.)?[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$
+                            dnsZones:
+                              type: array
+                              items:
+                                type: string
+                            matchLabels: &id001
+                              type: object
+                              additionalProperties:
+                                type: string
+                        http01:
+                          type: object
+                          x-kubernetes-validations:
+                          - rule: '((has(self.standalone) && self.standalone) ? 1 : 0) + (has(self.ingress) ? 1 : 0) + (has(self.gatewayHTTPRoute) ? 1 : 0) <= 1'
+                            message: http01 uses at most one of standalone, ingress and gatewayHTTPRoute; none means standalone
+                          properties:
+                            standalone:
+                              type: boolean
+                            ingress:
+                              type: object
+                              properties:
+                                ingressClassName:
+                                  type: string
+                                class:
+                                  type: string
+                                serviceType:
+                                  type: string
+                                  enum:
+                                  - ClusterIP
+                                  - NodePort
+                            gatewayHTTPRoute:
+                              type: object
+                              properties:
+                                parentRefs:
+                                  type: array
+                                  minItems: 1
+                                  maxItems: 16
+                                  items:
+                                    type: object
+                                    x-kubernetes-preserve-unknown-fields: true
+                                labels: *id001
+                                serviceType:
+                                  type: string
+                                  enum:
+                                  - ClusterIP
+                                  - NodePort
+                        dns01:
+                          type: object
+                          x-kubernetes-validations:
+                          - rule: '(has(self.rfc2136) ? 1 : 0) + (has(self.cloudflare) ? 1 : 0) + (has(self.route53) ? 1 : 0) == 1'
+                            message: dns01 names exactly one provider
+                          properties:
+                            rfc2136:
+                              type: object
+                              required:
+                              - nameserver
+                              properties:
+                                nameserver:
+                                  type: string
+                                tsigKeyName:
+                                  type: string
+                                tsigAlgorithm:
+                                  type: string
+                                  enum:
+                                  - HMACMD5
+                                  - HMACSHA1
+                                  - HMACSHA224
+                                  - HMACSHA256
+                                  - HMACSHA384
+                                  - HMACSHA512
+                                tsigSecretSecretRef: &id003
+                                  type: object
+                                  required:
+                                  - name
+                                  properties:
+                                    name: *id002
+                                    key:
+                                      type: string
+                            cloudflare:
+                              type: object
+                              x-kubernetes-validations:
+                              - rule: has(self.apiTokenSecretRef) || (has(self.apiKeySecretRef) && has(self.email))
+                                message: cloudflare needs apiTokenSecretRef, or apiKeySecretRef and email
+                              properties:
+                                email:
+                                  type: string
+                                apiTokenSecretRef: *id003
+                                apiKeySecretRef: *id003
+                            route53:
+                              type: object
+                              required:
+                              - secretAccessKeySecretRef
+                              x-kubernetes-validations:
+                              - rule: has(self.accessKeyID) || has(self.accessKeyIDSecretRef)
+                                message: route53 needs accessKeyID or accessKeyIDSecretRef
+                              properties:
+                                region:
+                                  type: string
+                                hostedZoneID:
+                                  type: string
+                                accessKeyID:
+                                  type: string
+                                accessKeyIDSecretRef: *id003
+                                secretAccessKeySecretRef: *id003
+            x-kubernetes-preserve-unknown-fields: true
+          status:
+            type: object
+            x-kubernetes-preserve-unknown-fields: true
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: clusterissuers.cert-manager.io
+  labels:
+    acme.amae.io/served-by: amae
+    app.kubernetes.io/part-of: amaenetes
+spec:
+  group: cert-manager.io
+  scope: Cluster
+  names:
+    plural: clusterissuers
+    singular: clusterissuer
+    kind: ClusterIssuer
+  versions:
+  - name: v1
+    served: true
+    storage: true
+    subresources:
+      status: {}
+    additionalPrinterColumns:
+    - name: State
+      type: string
+      jsonPath: .status.state
+    - name: Ready
+      type: string
+      jsonPath: .status.conditions[?(@.type=="Ready")].status
+    - name: Age
+      type: date
+      jsonPath: .metadata.creationTimestamp
+    schema:
+      openAPIV3Schema:
+        type: object
+        required:
+        - spec
+        properties:
+          spec:
+            type: object
+            required:
+            - acme
+            properties:
+              acme:
+                type: object
+                required:
+                - server
+                - privateKeySecretRef
+                - solvers
+                properties:
+                  server:
+                    type: string
+                    pattern: ^https?://
+                  email:
+                    type: string
+                    minLength: 3
+                  privateKeySecretRef:
+                    type: object
+                    required:
+                    - name
+                    properties:
+                      name: &id002
+                        type: string
+                        maxLength: 63
+                        pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                  skipTLSVerify:
+                    type: boolean
+                    default: false
+                  enableDurationFeature:
+                    type: boolean
+                  solvers:
+                    type: array
+                    minItems: 1
+                    maxItems: 32
+                    items:
+                      type: object
+                      x-kubernetes-validations:
+                      - rule: has(self.http01) != has(self.dns01)
+                        message: a solver has exactly one of http01 and dns01
+                      properties:
+                        selector:
+                          type: object
+                          properties:
+                            dnsNames:
+                              type: array
+                              items:
+                                type: string
+                                maxLength: 253
+                                pattern: ^(\*\.)?[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$
+                            dnsZones:
+                              type: array
+                              items:
+                                type: string
+                            matchLabels: &id001
+                              type: object
+                              additionalProperties:
+                                type: string
+                        http01:
+                          type: object
+                          x-kubernetes-validations:
+                          - rule: '((has(self.standalone) && self.standalone) ? 1 : 0) + (has(self.ingress) ? 1 : 0) + (has(self.gatewayHTTPRoute) ? 1 : 0) <= 1'
+                            message: http01 uses at most one of standalone, ingress and gatewayHTTPRoute; none means standalone
+                          properties:
+                            standalone:
+                              type: boolean
+                            ingress:
+                              type: object
+                              properties:
+                                ingressClassName:
+                                  type: string
+                                class:
+                                  type: string
+                                serviceType:
+                                  type: string
+                                  enum:
+                                  - ClusterIP
+                                  - NodePort
+                            gatewayHTTPRoute:
+                              type: object
+                              properties:
+                                parentRefs:
+                                  type: array
+                                  minItems: 1
+                                  maxItems: 16
+                                  items:
+                                    type: object
+                                    x-kubernetes-preserve-unknown-fields: true
+                                labels: *id001
+                                serviceType:
+                                  type: string
+                                  enum:
+                                  - ClusterIP
+                                  - NodePort
+                        dns01:
+                          type: object
+                          x-kubernetes-validations:
+                          - rule: '(has(self.rfc2136) ? 1 : 0) + (has(self.cloudflare) ? 1 : 0) + (has(self.route53) ? 1 : 0) == 1'
+                            message: dns01 names exactly one provider
+                          properties:
+                            rfc2136:
+                              type: object
+                              required:
+                              - nameserver
+                              properties:
+                                nameserver:
+                                  type: string
+                                tsigKeyName:
+                                  type: string
+                                tsigAlgorithm:
+                                  type: string
+                                  enum:
+                                  - HMACMD5
+                                  - HMACSHA1
+                                  - HMACSHA224
+                                  - HMACSHA256
+                                  - HMACSHA384
+                                  - HMACSHA512
+                                tsigSecretSecretRef: &id003
+                                  type: object
+                                  required:
+                                  - name
+                                  properties:
+                                    name: *id002
+                                    key:
+                                      type: string
+                            cloudflare:
+                              type: object
+                              x-kubernetes-validations:
+                              - rule: has(self.apiTokenSecretRef) || (has(self.apiKeySecretRef) && has(self.email))
+                                message: cloudflare needs apiTokenSecretRef, or apiKeySecretRef and email
+                              properties:
+                                email:
+                                  type: string
+                                apiTokenSecretRef: *id003
+                                apiKeySecretRef: *id003
+                            route53:
+                              type: object
+                              required:
+                              - secretAccessKeySecretRef
+                              x-kubernetes-validations:
+                              - rule: has(self.accessKeyID) || has(self.accessKeyIDSecretRef)
+                                message: route53 needs accessKeyID or accessKeyIDSecretRef
+                              properties:
+                                region:
+                                  type: string
+                                hostedZoneID:
+                                  type: string
+                                accessKeyID:
+                                  type: string
+                                accessKeyIDSecretRef: *id003
+                                secretAccessKeySecretRef: *id003
+            x-kubernetes-preserve-unknown-fields: true
+          status:
+            type: object
+            x-kubernetes-preserve-unknown-fields: true
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: certificates.cert-manager.io
+  labels:
+    acme.amae.io/served-by: amae
+    app.kubernetes.io/part-of: amaenetes
+spec:
+  group: cert-manager.io
+  scope: Namespaced
+  names:
+    plural: certificates
+    singular: certificate
+    kind: Certificate
+    shortNames:
+    - cert
+    - certs
+  versions:
+  - name: v1
+    served: true
+    storage: true
+    subresources:
+      status: {}
+    additionalPrinterColumns:
+    - name: State
+      type: string
+      jsonPath: .status.state
+    - name: Age
+      type: date
+      jsonPath: .metadata.creationTimestamp
+    - name: Ready
+      type: string
+      jsonPath: .status.conditions[?(@.type=="Ready")].status
+    - name: Secret
+      type: string
+      jsonPath: .spec.secretName
+    - name: Expires
+      type: string
+      jsonPath: .status.notAfter
+    - name: Renewal
+      type: string
+      jsonPath: .status.renewalTime
+    schema:
+      openAPIV3Schema:
+        type: object
+        required:
+        - spec
+        properties:
+          spec:
+            type: object
+            required:
+            - secretName
+            - dnsNames
+            - issuerRef
+            properties:
+              secretName: &id001
+                type: string
+                maxLength: 63
+                pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+              commonName:
+                type: string
+                maxLength: 64
+                pattern: ^[A-Za-z0-9*.-]+$
+              dnsNames:
+                type: array
+                minItems: 1
+                maxItems: 100
+                items:
+                  type: string
+                  maxLength: 253
+                  pattern: ^(\*\.)?[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$
+              issuerRef:
+                type: object
+                required:
+                - name
+                properties:
+                  name: *id001
+                  kind:
+                    type: string
+                    enum:
+                    - Issuer
+                    - ClusterIssuer
+                    default: Issuer
+                  group:
+                    type: string
+                    default: cert-manager.io
+                    enum:
+                    - acme.amae.io
+                    - cert-manager.io
+              duration:
+                type: string
+                pattern: ^([0-9]+(h|m|s|d))+$
+              renewBefore:
+                type: string
+                pattern: ^([0-9]+(h|m|s|d))+$
+              privateKey:
+                type: object
+                properties:
+                  algorithm:
+                    type: string
+                    default: RSA
+                    enum:
+                    - RSA
+                    - ECDSA
+                    - Ed25519
+                  size:
+                    type: integer
+                    enum:
+                    - 256
+                    - 384
+                    - 521
+                    - 2048
+                    - 3072
+                    - 4096
+                  rotationPolicy:
+                    type: string
+                    enum:
+                    - Never
+                    - Always
+            x-kubernetes-preserve-unknown-fields: true
+          status:
+            type: object
+            x-kubernetes-preserve-unknown-fields: true

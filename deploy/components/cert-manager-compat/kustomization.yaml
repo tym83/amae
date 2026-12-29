@@ -1,0 +1,9 @@
+# Serves cert-manager.io/v1 Certificate, Issuer and ClusterIssuer to the Amae
+# ACME controller. Add it to an overlay only where no cert-manager runs:
+#   components:
+#   - ../../components/cert-manager-compat
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+- crds.yaml
+- rbac.yaml
