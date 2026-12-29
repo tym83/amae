@@ -387,6 +387,26 @@ static int restarts_of(int k) {
     return v && *v ? (int)amae_strtoll(v, NULL, 10) : 0;
 }
 
+static int world_open;     /* the world is source 0 and has not fallen silent (pf_start) */
+
+/* Hand the world what the board has received: 1 if anything was handed
+ * over, 0 if nothing, -1 if the world refused it. */
+static int hear_world(World *w) {
+    int fed = 0;
+    while (world_open) {
+        char buf[512];
+        long n = bare_world_read(buf, sizeof buf);
+        if (n == 0) break;
+        AmaeEvent e = {0};
+        e.time_ns = pf_monotonic_ns();
+        if (n < 0) { e.kind = AMAE_EVENT_WORLD_END; world_open = 0; }
+        else { e.kind = AMAE_EVENT_WORLD; e.bytes = buf; e.n = (size_t)n; }
+        if (amae_world_event(w, &e) != AMAE_MORE) return -1;
+        fed = 1;
+    }
+    return fed;
+}
+
 static _Noreturn void run(int k) {
     for (;;) {
         me = k;
@@ -403,10 +423,14 @@ static _Noreturn void run(int k) {
                 int got = machine_events(w);
                 if (got >= 0) { r = got; continue; }
             }
+            int heard = hear_world(w);
+            if (heard < 0) { finished = 70; break; }
             AmaeEvent e = {0};
             e.kind = AMAE_EVENT_CONTINUE;
-            if (r == AMAE_WAIT) {
+            if (r == AMAE_WAIT && !heard) {
                 uint64_t deadline = bare_next_timer(), wake = deadline;
+                int listening = world_open && w->hearing;
+                if (listening && pf_monotonic_ns() + 1000000 < wake) wake = pf_monotonic_ns() + 1000000;
                 if (bare_instances > 1 || slots) {
                     /* the heartbeat: wake ten times per absence period, look and count */
                     uint64_t beat = pf_monotonic_ns() + absence() / 10;
@@ -418,7 +442,7 @@ static _Noreturn void run(int k) {
                     e.kind = AMAE_EVENT_TIMER;
                     e.number = deadline;
                     bare_timer_fired(deadline);
-                } else if (bare_instances > 1 || slots) {
+                } else if (bare_instances > 1 || slots || listening) {
                     continue;
                 }
             }
@@ -878,7 +902,17 @@ _Noreturn void pf_out_of_memory(void) {
     if (bare_instances <= 1) bare_exit(1);
     instance_exit(1);
 }
-void pf_start(World *w, int argc, char **argv) { (void)w; (void)argc; (void)argv; }
+/* The world `hear world` hears: source 0, fed through bare_world_read (io.h)
+ * in an image of one instance; with several instances or slots there is
+ * none, and the world is silent from the start. */
+void pf_start(World *w, int argc, char **argv) {
+    (void)argc; (void)argv;
+    if (bare_instances > 1 || slots) return;
+    w->src = oom(pf_alloc(sizeof(Source)));
+    amae_memset(w->src, 0, sizeof(Source));
+    w->nsrc = w->capsrc = 1;
+    world_open = 1;
+}
 void pf_end_world(World *w) { (void)w; }
 
 /* The kernel platform's processors and interrupts (docs/design/kernel.md

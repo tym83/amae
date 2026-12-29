@@ -595,6 +595,12 @@ that is
 `hear world` reads a line of standard input. At the end of the input it gives
 the number `0`. The `input` above is what this program was given.
 
+The same program runs as a WebAssembly module or on the bare test kernel, and
+there someone else says the world. A wasm host feeds it with world events, as
+the reference hosts do with `--world=input`; the bare kernel reads it from the
+serial line COM1 until the byte `0x04`. Either way the program says exactly
+what it says here ([The world](reference.md#the-world)).
+
 ## 13. Lists and maps
 
 ```amae

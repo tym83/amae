@@ -575,6 +575,8 @@ gossip5 heard: the miller is rich!!!!
 
 ## 12. Мир
 
+<!-- TODO ru: 12. The world, the same program on wasm and bare -->
+
 ```amae
 written by "amae"
 

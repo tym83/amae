@@ -111,11 +111,14 @@ qemu-system-x86_64 -accel tcg -m 256M -kernel prog.mb -append "--feelings" \
 The raw QEMU process status belongs to the debug-exit device; read the actual
 program status (0–255) from `exit.txt` or use the runner.
 
-Bare rejects `hear world`, `ask world`, `listen to world`, `read file`,
+Bare hears the world on COM1, up to the byte `0x04`: with
+`-chardev file,id=world,path=out.txt,input-path=in.txt -serial chardev:world`
+in place of `-serial stdio`, `hear world` reads `in.txt`, which ends with that
+byte. Bare rejects `ask world`, `listen to world`, `read file`,
 `write … to file`, and `append … to file`. It reports each occurrence:
 
 ```
-amae: line 5: hear world needs an operating system, and the bare platform has none;
+amae: line 5: ask world needs an operating system, and the bare platform has none;
 build it without --platform=bare, or pass values on the kernel command line and read them with world "NAME"
 ```
 

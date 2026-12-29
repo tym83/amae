@@ -888,6 +888,8 @@ Amae помнит, сколько раз запускалась каждая п�
 
 ## Мир
 
+<!-- TODO ru: The world, who says the world on wasm and bare (world events 64 and 65, bare_world_read) -->
+
 `hear world into x` читает в `x` одну строку, без её перевода строки, из того,
 что говорит мир: из стандартного ввода и из каждой команды, которую слушает
 программа. Когда все они умолкнут, приходит число `0`, так что цикл
@@ -1379,6 +1381,8 @@ end
 объяснением: `amae: line 4: expected 'of'`.
 
 ## Платформа bare
+
+<!-- TODO ru: Bare platform, hear world reads COM1 up to 0x04; five constructs are rejected -->
 
 Команда `bin/tc --platform=bare program.amae -o program.o` выдаёт
 объектный файл x86-64 для среды без операционной системы. В нём определена

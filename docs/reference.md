@@ -869,6 +869,28 @@ world says: standard input, and every command the program listens to. At the
 end of all of them it gives the number `0`, so a loop `while line != 0` reads
 to the end. The world is not a soul: it cannot be met, told or wounded.
 
+Off hosted, someone else says the world. On wasm the host does, with two
+world events of its own (`runtime/wasm/events.h`): kind 64,
+`{u32 source, u32 n, n bytes, zero padding to four}`, carries bytes the world
+said, and kind 65, `{u32 source}`, ends the world; the source is always 0.
+Both are only taken in, `amae_step` answers 1 (more), and a continue event
+runs the rounds that hear them. The world is open from the start, so a host
+that has no world sends kind 65 right after the start event; until it does, a
+soul that hears the world waits. The reference hosts are the world with
+`--world=FILE` (`-` is standard input): they hand the file over in pieces of
+at most 4096 bytes and then end the world, and a journal records and replays
+those events like any other. On bare the kernel asks the board through
+`long bare_world_read(char *buf, size_t cap)` (`runtime/bare/io.h`) before
+every event it hands the core and, while a soul waits to hear, once a
+millisecond; it gives the bytes received, 0 when nothing more has come yet,
+or -1 once the world has fallen silent. The default reads COM1's receive
+line and takes the byte `0x04` (end of transmission) as the end of the
+world; a board that links its own `bare_world_read` replaces it. Only an
+image of one instance has a world: with several instances or with slots the
+world is silent, and `hear world` gives `0` at once. The kernel platform has
+no world, and the compiler refuses `hear world` there. `ask world` and
+`listen to world` stay hosted only.
+
 `listen to world c` starts the command `c` with `/bin/sh`; each line it prints
 is one more thing the world says. A soul waiting for the world is not stuck:
 if nobody else can move, the whole world waits for the next line instead of
@@ -1355,11 +1377,15 @@ program's [C functions](#c-functions). The test kernel grants no
 [region or port](#regions-ports-and-c-functions), so `region "NAME"` and
 `port "NAME"` are errors at run time there.
 
-These six constructs require an operating system and are rejected on bare:
+`hear world into x` reads the world on COM1, which ends with the byte `0x04`
+([The world](#the-world)). With QEMU, `-chardev file,id=world,path=out.txt,input-path=in.txt -serial chardev:world`
+in place of the first `-serial` gives the program `in.txt` as its world, and
+`in.txt` should end with that byte.
+
+These five constructs require an operating system and are rejected on bare:
 
 | Construct | Diagnostic name |
 |---|---|
-| `hear world into x` | `hear world` |
 | `ask world command into x` | `ask world` |
 | `listen to world command` | `listen to world` |
 | `read file path into x` | `read file` |
@@ -1369,7 +1395,7 @@ These six constructs require an operating system and are rejected on bare:
 Every occurrence is reported with its line and this next step:
 
 ```
-amae: line 5: hear world needs an operating system, and the bare platform has none;
+amae: line 5: ask world needs an operating system, and the bare platform has none;
 build it without --platform=bare, or pass values on the kernel command line and read them with world "NAME"
 ```
 

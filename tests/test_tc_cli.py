@@ -66,9 +66,13 @@ end
 ''')
         result = self.call(source, '--platform=bare', '-c')
         self.assertEqual(result.returncode, 1, result.stderr)
-        constructs = ['hear world', 'ask world', 'listen to world', 'read file',
-                      'write ... to file', 'append ... to file', 'hear world']
+        # hear world is allowed on bare: the board's serial line is the world
+        constructs = [None, 'ask world', 'listen to world', 'read file',
+                      'write ... to file', 'append ... to file', None]
+        self.assertNotIn('hear world needs', result.stderr)
         for line, construct in enumerate(constructs, 3):
+            if construct is None:
+                continue
             self.assertIn(f'amae: line {line}: {construct} needs an operating system, '
                           'and the bare platform has none;\n'
                           'build it without --platform=bare, or pass values on the kernel '

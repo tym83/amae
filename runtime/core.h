@@ -31,9 +31,11 @@ enum {
      * shared/spec.md, section 6. */
     AMAE_EVENT_START = 1, AMAE_EVENT_LETTER = 2, AMAE_EVENT_SPACE = 3, AMAE_EVENT_TIMER = 4,
     AMAE_EVENT_ANSWER = 5, AMAE_EVENT_PRESENCE = 6, AMAE_EVENT_CONTINUE = 7,
-    /* Hosted only. World bytes and its end are only taken in (AMAE_MORE), so
-     * a platform can hand over everything the world has said before the
-     * rounds that hear it run. */
+    /* Hosted, and on wasm and bare when the host or the board feeds a
+     * world (runtime/wasm/events.h, runtime/bare/io.h). World bytes and its
+     * end are only taken in (AMAE_MORE), so a platform can hand over
+     * everything the world has said before the rounds that hear it run.
+     * TERM is hosted only. */
     AMAE_EVENT_WORLD = 64,      /* bytes source `number` said: a line, several, or part of one */
     AMAE_EVENT_WORLD_END = 65,  /* source `number` fell silent for good */
     AMAE_EVENT_TERM = 66        /* asked to go (SIGTERM, SIGINT): ends with code `number` */

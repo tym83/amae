@@ -118,6 +118,15 @@ ritual needs_host construct
     end
 end
 
+# `hear world` needs someone to say the world: the operating system on
+# hosted, the host's world events on wasm and the board's serial line on
+# bare. The kernel platform has none.
+ritual needs_world construct
+    if note "platform" == "kernel"
+        perform needs_host with construct
+    end
+end
+
 # Regions, ports and C functions reach the machine, which a WebAssembly
 # module reaches only through its seven amae imports (kernel.md 6.3, 6.4).
 ritual needs_machine construct, needs
@@ -1864,7 +1873,7 @@ ritual statement_of head, j
         else
             perform is_word with "world" into outside
             if outside
-                perform needs_host with "hear world"
+                perform needs_world with "hear world"
                 mode = "TO_WORLD"
             else
                 perform target_fn into t

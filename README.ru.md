@@ -125,6 +125,8 @@ qemu-system-x86_64 -accel tcg -m 256M -kernel prog.mb -append "--feelings" \
 не программа, поэтому настоящий код программы (от 0 до 255) нужно читать из
 `exit.txt` или брать у `bin/run-bare`.
 
+<!-- TODO ru: bare hears the world on COM1 up to 0x04; hear world is no longer rejected -->
+
 На платформе bare компилятор отвергает `hear world`, `ask world`,
 `listen to world`, `read file`, `write … to file` и `append … to file`, потому
 что всем им нужна операционная система. О каждом таком месте он сообщает

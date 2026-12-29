@@ -52,7 +52,16 @@ const char *pf_env(const char *name) {
 }
 int64_t pf_runs(const char key[65]) { (void)key; return start.run_count; }
 int pf_args(char ***argv) { *argv = start.argv; return start.argc; }
-void pf_start(World *w, int argc, char **argv) { (void)w; (void)argc; (void)argv; }
+/* The world `hear world` hears is source 0, open from the start. A host
+ * feeds it with world events and ends it with a world end event
+ * (events.h); a host that has no world sends the end right after the start,
+ * and until it does, a soul that hears the world waits for it. */
+void pf_start(World *w, int argc, char **argv) {
+    (void)argc; (void)argv;
+    w->src = oom(pf_alloc(sizeof(Source)));
+    amae_memset(w->src, 0, sizeof(Source));
+    w->nsrc = w->capsrc = 1;
+}
 void pf_end_world(World *w) { (void)w; }
 uint64_t pf_entropy(void) { return start.seed; }
 int pf_timer_set(uint64_t deadline_ns) { return amae_import_timer_set((int64_t)deadline_ns); }

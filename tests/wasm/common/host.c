@@ -17,6 +17,12 @@
  * oldest first (answers and letters in arrival order, presence by instance
  * ID, timers by the earliest deadline).
  *
+ * With --world=FILE (- for standard input) the host is the world the
+ * program hears with `hear world`: it hands the file's bytes over as world
+ * events (runtime/wasm/events.h) and then ends the world, after presence and
+ * before due timers. Without it the host sends no world event, and a soul
+ * that hears the world waits for it.
+ *
  * With --machine=SOCKET --instance=N the instance joins others through a
  * broker on a Unix socket (tests/wasm/broker.py), which carries letters,
  * space and presence between host processes (design 6.4). A letter counts
@@ -314,6 +320,7 @@ static struct {
     uint32_t hears;             /* the peers this host hears now; presence_mask holds what the module was told */
     const char *journal_out, *journal_in, *snapshot_out, *snapshot_in, *letters_out, *steps_out, *engine_id;
     const char *module_path;
+    const char *world;          /* --world: the file the world says */
     int slot;                   /* --slot: a slot of the broker's machine */
     int last_code;              /* the code the slot's last program ended with */
 } config = {.limit_pages = TRANSPORT_PAGES, .budget = (uint32_t)SO_AMAE_DEFAULT_BUDGET,
@@ -765,6 +772,45 @@ static void drain_letters(void)
     debt.out_count = 0;
 }
 
+/* ---- The world: what `hear world` hears (--world) ---- */
+
+#define SO_EVENT_WORLD 64
+#define SO_EVENT_WORLD_END 65
+#define WORLD_PIECE 4096
+static uint8_t *world_bytes;
+static size_t world_length, world_sent;
+static int world_open;
+
+static void world_load(void)
+{
+    if (!config.world) return;
+    world_bytes = read_file(strcmp(config.world, "-") ? config.world : "/dev/stdin", &world_length);
+    world_open = 1;
+}
+
+/* The next piece of the world, or its end once everything is said. */
+static int world_event(struct event *e, uint64_t now)
+{
+    if (!world_open) return 0;
+    uint32_t source = 0;
+    if (world_sent == world_length) {
+        header(e, SO_EVENT_WORLD_END, now);
+        put(e, &source, 4);
+        world_open = 0;
+        return 1;
+    }
+    size_t left = world_length - world_sent;
+    uint32_t n = left < WORLD_PIECE ? (uint32_t)left : WORLD_PIECE;
+    static const uint8_t zero[4];
+    header(e, SO_EVENT_WORLD, now);
+    put(e, &source, 4);
+    put(e, &n, 4);
+    put(e, world_bytes + world_sent, n);
+    put(e, zero, (4 - n % 4) % 4);
+    world_sent += n;
+    return 1;
+}
+
 /* The next event from the host's own queues, or 0 when none can come, in
  * the normative order of spec.md section 6: answers, letters, space,
  * presence, due timers, continue. Due timers come after the other kinds, so
@@ -826,6 +872,7 @@ static int next_event(struct event *e)
         put(e, &presence, sizeof presence);
         return 1;
     }
+    if (world_event(e, now)) return 1;
     unsigned earliest = QUEUE;
     for (unsigned i = 0; i < s->timer_count; i++)
         if (earliest == QUEUE || s->timers[i] < s->timers[earliest]) earliest = i;
@@ -1054,7 +1101,7 @@ static void usage(void)
          "          [--absence-ns=N] [--seed=N] [--wall-ns=N] [--env NAME=VALUE]... [--interface-version=N]\n"
          "          [--letter-full=N] [--letter=PEER:HEX]... [--letters-out=FILE] [--presence=PEER:0|1]...\n"
          "          [--jitter] [--journal-out=FILE | --journal-in=FILE] [--snapshot-out=FILE] [--snapshot-in=FILE]\n"
-         "          [--steps-out=FILE] [--machine=SOCKET --instance=N [--no-drain=N]]\n"
+         "          [--steps-out=FILE] [--world=FILE|-] [--machine=SOCKET --instance=N [--no-drain=N]]\n"
          "          MODULE.wasm [ARG...]\n"
          "       %s --machine=SOCKET --instance=N --slot [options] [ARG...]\n"
          "       %s --version | --stack-size N --func EXPORT MODULE.wasm [INT...] | --script MODULE.wasm",
@@ -1144,11 +1191,12 @@ static int program(int argc, char **argv)
         else if (IS("--journal-in")) config.journal_in = value;
         else if (IS("--snapshot-out")) config.snapshot_out = value;
         else if (IS("--snapshot-in")) config.snapshot_in = value;
+        else if (IS("--world")) config.world = value;
         else usage();
 #undef IS
     }
     if (config.slot) {
-        if (!config.machine || config.journal_in || config.journal_out || config.snapshot_in || config.snapshot_out)
+        if (!config.machine || config.journal_in || config.journal_out || config.snapshot_in || config.snapshot_out || config.world)
             usage();
         program_mode = 1;
         return slot_mode(argc - i, argv + i, envc, envv);
@@ -1156,6 +1204,10 @@ static int program(int argc, char **argv)
     if (i >= argc) usage();
     if (config.journal_in && (config.journal_out || config.snapshot_in || config.snapshot_out || config.jitter))
         fail(EXIT_USAGE, "amae-host: --journal-in replays alone");
+    /* the world's bytes live in the host, which a snapshot does not carry */
+    if (config.world && (config.journal_in || config.snapshot_in || config.snapshot_out))
+        fail(EXIT_USAGE, "amae-host: --world feeds one run from its start; a journal replays the world it recorded");
+    world_load();
     config.module_path = argv[i++];
     int pargc = argc - i;
     char **pargv = argv + i;
