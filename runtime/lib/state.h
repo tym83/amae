@@ -63,6 +63,9 @@ struct Soul {
     size_t nfears, capfears;
     int sleeping;
     double wake;
+    int nap;            /* rounds a sleeper sits out before it looks at the clock again */
+    int64_t nap_round;  /* the round and the time it last looked */
+    double nap_time;
     Value last_heard;   /* what the soul heard last, which rewrites what it forgets */
     int heard_any;
     struct Letter *letters;

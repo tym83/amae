@@ -2119,8 +2119,20 @@ ritual statement_of head, j
     if head == "mark"
         perform happen with "unknown"
         perform a_name into moment
+        perform peek_kind into numbered
+        if numbered != ""
+            perform numbered_mark with moment
+            give back 0
+        end
         perform line_done
         let u = note "u"
+        if place of moment in note ("families " + u) > 0
+            if note ("merr " + u) == ""
+                perform where with note "cj" into at
+                note ("merr " + u) = at + ": " + note "uname" + " already has numbered moments called " + moment
+            end
+            give back 0
+        end
         if place of moment in note ("marks " + u) > 0
             if note ("merr " + u) == ""
                 perform where with note "cj" into at
@@ -2135,6 +2147,11 @@ ritual statement_of head, j
     if head == "return"
         perform expect_word with "to"
         perform a_name into moment
+        perform peek_kind into numbered
+        if numbered != ""
+            perform numbered_return with moment
+            give back 0
+        end
         perform line_done
         let u = note "u"
         note ("rn " + u) = note ("rn " + u) + 1
@@ -2164,6 +2181,103 @@ ritual statement_of head, j
         give back 0
     end
     perform statement_of_world with head, j
+end
+
+# `mark m 3`: one of the numbered moments `m`, which `return to m e`
+# chooses among by the number e. The number is a whole number written in
+# the program, from 0 to 65535; each is marked once.
+ritual numbered_mark family
+    perform take_token into k
+    perform kind_of with k into kd
+    perform value_of with k into v
+    if kd != "num"
+        perform fail with "a numbered moment needs a whole number from 0 to 65535, got '" + v + "'"
+    end
+    perform line_done
+    let num = number of v
+    if num > 65535
+        perform fail with "a numbered moment needs a whole number from 0 to 65535, got '" + v + "'"
+    end
+    let u = note "u"
+    perform where with note "cj" into at
+    if place of family in note ("marks " + u) > 0
+        if note ("merr " + u) == ""
+            note ("merr " + u) = at + ": " + note "uname" + " already has a moment called " + family
+        end
+        give back 0
+    end
+    let key = "fam " + u + " " + family + " " + num
+    if place of family in note ("families " + u) == 0
+        note ("families " + u) = note ("families " + u) + " " + family
+        note ("fam top " + u + " " + family) = 0
+        note ("fam set " + u + " " + family) = ""
+    end
+    if place of ("" + num) in note ("fam set " + u + " " + family) > 0
+        if note ("merr " + u) == ""
+            note ("merr " + u) = at + ": " + note "uname" + " already has a moment called " + family + " " + num
+        end
+        give back 0
+    end
+    note ("fam set " + u + " " + family) = note ("fam set " + u + " " + family) + " " + num
+    note key = note "pc"
+    if num + 1 > note ("fam top " + u + " " + family)
+        note ("fam top " + u + " " + family) = num + 1
+    end
+end
+
+# `return to m e`: goes back to the numbered moment `m` whose number is e.
+ritual numbered_return family
+    perform expr_fn into e
+    perform line_done
+    let u = note "u"
+    note ("frn " + u) = note ("frn " + u) + 1
+    note ("frname " + u + " " + note ("frn " + u)) = family
+    perform where with note "cj" into at
+    note ("frline " + u + " " + note ("frn " + u)) = at
+    perform cquote with family into quoted
+    perform add_ins with "OP_RETURN_TO", ", .a=" + e + note "none", "return t_return_to(w, s, " + e + "(w, s), R" + u + "_" + family + "_N, R" + u + "_" + family + ", \"" + quoted + "\");"
+end
+
+# The tables of numbered moments: for every number up to the largest, the
+# instruction it marks, or -1 where nothing is marked.
+ritual numbered_tables
+    let u = note "u"
+    let i = 1
+    while i <= note ("frn " + u)
+        let family = note ("frname " + u + " " + i)
+        if place of family in note ("families " + u) == 0
+            if note ("merr " + u) == ""
+                note ("merr " + u) = note ("frline " + u + " " + i) + ": " + note "uname" + " has no numbered moments called " + family + " to return to"
+            end
+            note ("families " + u) = note ("families " + u) + " " + family
+            note ("fam top " + u + " " + family) = 0
+            note ("fam set " + u + " " + family) = ""
+        end
+        i = i + 1
+        recall u
+    end
+    let list = note ("families " + u)
+    i = 1
+    while i <= words of list
+        let family = word i of list
+        let top = note ("fam top " + u + " " + family)
+        let pcs = ""
+        let k = 0
+        while k < top
+            let key = "fam " + u + " " + family + " " + k
+            if place of ("" + k) in note ("fam set " + u + " " + family) > 0
+                pcs = pcs + note key + ", "
+            else
+                pcs = pcs + "-1, "
+            end
+            k = k + 1
+            recall u family top list i
+        end
+        perform out_body with "#define R" + u + "_" + family + "_N " + top
+        perform out_body with "static const int R" + u + "_" + family + "[] = {" + pcs + "-1};"
+        i = i + 1
+        recall u list
+    end
 end
 
 # `ask machine c into x`: a command to the kernel the program runs in, on
@@ -2517,6 +2631,7 @@ ritual finish_unit
         end
         i = i + 1
     end
+    perform numbered_tables
     let names = ""
     let list = note ("sl " + note "u")
     i = 1
@@ -2685,6 +2800,8 @@ ritual declaration
     note ("marks " + u) = ""
     note ("merr " + u) = ""
     note ("rn " + u) = 0
+    note ("frn " + u) = 0
+    note ("families " + u) = ""
     note ("script " + u) = []
     note ("hearts " + u) = []
     note ("heart lines " + u) = []
@@ -2695,6 +2812,7 @@ ritual declaration
     note "depth" = 0
     note "params" = ""
     note "nparams" = 0
+    recall j decl name u
     if decl == "ritual"
         perform peek_kind into pk
         while pk != ""

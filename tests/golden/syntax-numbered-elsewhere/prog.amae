@@ -1,0 +1,8 @@
+written by "tests"
+ritual r
+ return to step 0
+end
+soul s
+ mark step 0
+ perform r
+end

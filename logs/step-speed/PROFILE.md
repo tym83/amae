@@ -109,3 +109,43 @@ round, while the work of wasm_run alone takes about 130 per round (about
 nothing, the largest step would stay about 4.6 times over the budget. The rest of
 the gap cannot be closed by speeding up the runtime alone; it needs fewer
 statements per wasm instruction (see QUESTIONS.md).
+
+## After the computed return (feat/computed-return)
+
+Two changes on top of perf/relations-step, measured the same way in
+amae-build-2 (load average 11 to 12):
+
+1. Numbered moments (`mark handler N`, `return to handler e`): every
+   handler of `wasm_run` is a numbered moment and ends with a jump to the
+   handler of the next record, so a typical wasm instruction costs three
+   statements (its work, the new `ps`, the jump) instead of about 6.7.
+2. A sleeper looks at the clock only every few rounds (at most 256 rounds
+   or half a millisecond, see docs/reference.md on `AMAE_CLOCK`): the echo
+   soul's `wait 1 seconds` cost about 236 guest instructions of the 598 of
+   a round (its step in the round, S9, t_sleep, clock_now,
+   kl_monotonic_ns).
+
+| | perf/relations-step | numbered moments | and the sleeper |
+|---|---|---|---|
+| hosted, callgrind, five events | 65.73 G | | 28.28 G |
+| hosted, later timer step | 0.106 to 0.112 s | 0.045 to 0.046 s | 0.045 to 0.046 s |
+| hosted, start event | 5.42 s | 2.04 s | 2.04 s |
+| TCG, load of the module | 14 s | 14 s | 8 s |
+| TCG, start event (15.75 M fuel) | 84 s | 33.8 s | 18.9 s |
+| TCG, timer step (about 323,000 fuel) | 1.53 to 1.63 s | 0.67 to 0.69 s | 0.36 to 0.39 s |
+| TCG, step of 1.6 M fuel | 8.6 s | 3.43 s | 1.95 s |
+
+The hosted benchmark has no sleeping soul, so the second change does not
+show there. In the TCG profile of processor 1 the guest instructions per
+fuel went from 1,357 (numbered moments) to 894 (and the sleeper), both
+under the plugin.
+
+The m0b speed check with both changes (`tests/m0b.py`, 40 minutes, the OS
+copy /work/selfos-speed3 with its Amae pin pointed at a copy of this tree)
+passes 10 of 11 checks. "speed 2" fails: 160 later steps, median 664,762
+fuel in 771 ms, the largest 4,783,765 fuel in 5,484 ms, 848,515 wasm
+instructions a second through the host (199,562 before). The steps now end
+before the next event comes, so there are fewer of them than the 1225 of
+the run before, when every step waited behind the last. The largest step
+needs about 3.83 M fuel a second, 4.5 times this branch; what is left and
+what would close it is in logs/computed-return/QUESTIONS.md.

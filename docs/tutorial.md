@@ -1650,6 +1650,25 @@ original wasm instructions. For protocol performance measurements, the
 standalone `tests/kernel/wasm_speed.py` reports load time and each event's
 fuel and duration; its kernel mode uses the OS's QEMU TCG machine.
 
+Inside, the interpreter is a loop over those handlers, and each handler is
+a numbered moment. `mark handler 0` begins the code for the most frequent
+instruction, `local.get`, and every handler ends by going straight to the
+handler of the next instruction, whose number is the first byte of its
+record:
+
+```
+mark handler 0
+# LGET
+put u64 (u64 (fp + (u32 ((ps shr 20) + 4) of code)) of stk) at (ps band 1048575) in stk
+ps = ps + 16777224
+return to handler byte (ps shr 20) of code
+```
+
+`return to handler e` chooses among all the moments called `handler` by the
+number `e` in a single step, so a soul pays for one statement where a chain
+of `if` tests would cost several. A number no handler has is an error, like
+any other the interpreter endures.
+
 The last argument of `wasm_run` is fuel: one unit per instruction. `spin`
 counts down from 100 and needs about 500 instructions, so the first two
 runs end with status 5, out of fuel, and the third finishes. Between runs

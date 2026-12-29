@@ -414,6 +414,8 @@ is the SHA-256 of the bytes themselves, so `hash of bytes 0` equals
 | `goodbye with e` | ends this soul's life; the program ends with the exit code `e` ([How a program ends](#how-a-program-ends)) | — |
 | `mark m` | names this moment of the soul's life `m` | no |
 | `return to m` | goes back to the moment `m` | no |
+| `mark m 3` | names this moment `m 3`, one of the numbered moments `m` | no |
+| `return to m e` | goes back to the numbered moment `m` whose number is `e` | no |
 
 All the statements that name `S` need a soul that exists and is not this soul
 itself. All of them except `meet` need a soul this one has met and has not
@@ -436,6 +438,41 @@ on their lines. A `while` has no `else`.
 `mark` and `return to` move inside the code they are written in: a soul's
 body, a kind's body or a ritual's. A moment can be marked once, and `return to`
 needs a moment that is marked somewhere in the same code, before or after.
+
+### Numbered moments
+
+```
+mark step 0
+…
+mark step 1
+…
+return to step (i % 2)
+```
+
+A moment can carry a number: `mark step 0` and `mark step 1` are two moments
+of the same name, and `return to step e` goes back to the one whose number is
+the value of `e`, worked out when the soul gets there. A soul chooses among
+any number of ways on in one step this way, as an interpreter chooses the
+code for the instruction it has just read; the interpreter in
+[lib/wasm.amae](#libwasmamae) runs every WebAssembly instruction so.
+
+The number of a moment is a whole number from 0 to 65535 written in the
+program. The numbers need not come in order or without gaps, but each is
+marked once. A name is either a single moment or a set of numbered moments,
+never both, so `mark step` next to `mark step 0` does not compile, and
+neither does `return to step` without a number when the moments called
+`step` are numbered. Numbered moments belong to the code they are marked in,
+as other moments do: `return to step e` needs at least one moment of `step`
+marked in the same soul, kind or ritual.
+
+When no moment has the number, the soul cannot go on, and that is an error
+that it can [endure](#enduring). The same holds for a negative number and
+for a value that is not a whole number at all, a decimal such as `1.0`, a
+word or a list:
+
+```text
+amae: line 12, s: s has no moment step 4 to return to
+```
 
 ## Rituals
 
@@ -825,10 +862,13 @@ amae: line 9 of prog.amae: warning: count was last touched at line 4, before the
 A loop inside a block that may be passed by, such as an `if` that ends with
 `give back`, does not count after that block. Durable variables are never
 warned about, and neither are variables the compiler sees holding bytes: one
-made by `bytes n`, or the buffer of a load, a store, a copy or a fill. The
+made by `bytes n`, or the buffer of a load, a store, a copy or a fill. A `return
+to`, with a number or without, is one step like any other instruction, and
+every moment, numbered or not, counts as a place where everything was just
+touched, because the soul can come back to it from anywhere. The
 compiler does not see how long a soul waits, the doubts of an anxious soul or
-a loop built with `mark` and `return to`, so it can miss a fade it cannot
-count. The warnings come once the program has compiled; `tc` tells the
+a loop built with `mark` and `return to`, numbered moments included, so it can
+miss a fade it cannot count. The warnings come once the program has compiled; `tc` tells the
 compiler the name of the program's file, so that the warnings name it, and
 `AMAE_FADE_WARNINGS=0` silences them.
 
@@ -1363,6 +1403,16 @@ time-stamp counter since boot on bare. Differences of `now` and every `wait`
 then follow that clock, so a program measures intervals correctly even when
 the wall clock is moved, and on wasm a journal of events replays them exactly.
 
+A sleeping soul does not look at the clock in every round while the others
+live. After a look that tells it to sleep on, it sits out as many rounds as
+the last rounds took to spend a quarter of the time it has left, but never
+more than 256 rounds or about half a millisecond, and its steps go on counting
+as before. It therefore wakes at most that much after its time, within the
+millisecond every wait allows. When nobody else can move, it looks again in
+the next round, before the world waits for time; a clock that has not moved
+since the last look, such as a fixed `AMAE_CLOCK`, makes it look in every
+round as before.
+
 ## Bare platform
 
 `bin/tc --platform=bare program.amae -o program.o` produces an x86-64
@@ -1832,6 +1882,11 @@ Fusion stays within straight segments and preserves validation, stack limits,
 opcode counts and fuel for the original wasm instructions. Single-byte LEB128
 immediates are read in place; longer encodings pass only a bounded five- or
 ten-byte window to the decoder, avoiding copies of the entire owned module.
+
+Each handler is a [numbered moment](#numbered-moments) of `wasm_run`,
+`mark handler N`, and ends with `return to handler` and the handler number of
+the next record, so a wasm instruction costs the statements of its own work
+and one more to reach the next.
 
 Execution is metered by fuel. Every instruction costs one unit,
 `memory.copy`, `memory.fill` and `memory.init` also cost the bytes they

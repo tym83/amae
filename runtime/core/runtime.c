@@ -1801,6 +1801,18 @@ int t_jz(World *w, Soul *s, Value cond, int to) {
 
 int t_jmp(World *w, Soul *s, int to) { if (POISONED(w)) return 0; s->pc = to; return 1; }
 
+/* return to m n: the numbered moment n of m, from the table the compiler
+ * made (-1 where no moment has that number). */
+int t_return_to(World *w, Soul *s, Value n, int count, const int *to, const char *family) {
+    if (POISONED(w)) return 0;
+    if (n.tag != T_INT || n.i < 0 || n.i >= count || to[n.i] < 0) {
+        t_fail(w, "%s has no moment %s %s to return to", s->name, family, cs(n));
+        return 0;
+    }
+    s->pc = to[n.i];
+    return 1;
+}
+
 int t_first(World *w, Soul *s, int to) {
     if (POISONED(w)) return 0;
     if (w->runs) s->pc = to; else advance(s);
@@ -1963,12 +1975,38 @@ int t_meet(World *w, Soul *s, const Ins *ins) {
 
 /* ---------------------------------------------------------------- world */
 
+/* A sleeper that has looked at the clock and must sleep on sits out a few
+ * rounds before it looks again: as many as the rounds since it last looked
+ * say take a quarter of the time it has left, at most half a millisecond
+ * and at most 256 rounds. A clock that has not moved since it last looked
+ * gives no measure, and the sleeper looks again in the next round. */
+static void nap_plan(World *w, Soul *s, double now) {
+    int64_t rounds = w ? w->round - s->nap_round : 0;
+    double spent = now - s->nap_time;
+    s->nap = 0;
+    s->nap_round = w ? w->round : 0;
+    s->nap_time = now;
+    if (rounds <= 0 || !(spent > 0)) return;
+    double allow = (s->wake - now) / 4;
+    if (allow > 0.0005) allow = 0.0005;
+    double k = allow * (double)rounds / spent;
+    s->nap = k >= 256 ? 256 : k >= 1 ? (int)k : 0;
+}
+
 int t_sleep(World *w, Soul *s, Value seconds) {
     if (POISONED(w)) return 0;
     if (!numeric(seconds)) { t_fail(w, "a soul can wait a number of seconds, not %s", cs(seconds)); return 0; }
-    if (!s->sleeping) { s->sleeping = 1; s->wake = clock_now() + as_double(seconds); }
-    if (clock_now() < s->wake) return 0;
+    if (!s->sleeping) {
+        s->sleeping = 1;
+        s->wake = clock_now() + as_double(seconds);
+        s->nap = 0;
+        s->nap_round = w ? w->round : 0;
+        s->nap_time = clock_now();
+    }
+    double now = clock_now();
+    if (now < s->wake) { nap_plan(w, s, now); return 0; }
     s->sleeping = 0;
+    s->nap = 0;
     advance(s);
     return 1;
 }
@@ -3037,7 +3075,7 @@ static int one_round(World *w) {
         finish_world(w, 4);
         return ROUND_ENDED;
     }
-    int moved = 0;
+    int moved = 0, napped = 0;
     w->in_transit = 0;
     for (size_t k = 0; k < nalive; k++) {
         Soul *s = list[k];
@@ -3063,7 +3101,15 @@ static int one_round(World *w) {
             step_over();
             continue;
         }
-        int r = attempt(w, s);
+        int r;
+        if (s->nap > 0 && s->sleeping && s->partner < 0) {
+            /* a sleeper sitting out this round: its step does not move it */
+            s->nap--;
+            napped = 1;
+            r = 0;
+        } else {
+            r = attempt(w, s);
+        }
         if (r < 0) { if (list != local) pf_free(list); step_over(); finish_world(w, -1); return ROUND_ENDED; }
         if (r) moved = 1;
         if (s->done && w->away) away_ended(w, s);
@@ -3077,6 +3123,13 @@ static int one_round(World *w) {
         step_over();
     }
     if (!moved && w->in_transit) { if (list != local) pf_free(list); return ROUND_ON; }
+    if (!moved && napped) {
+        /* nobody else can move: the sleepers look at the clock in the next
+         * round, before the world waits for time */
+        for (size_t k = 0; k < nalive; k++) list[k]->nap = 0;
+        if (list != local) pf_free(list);
+        return ROUND_ON;
+    }
     if (!moved) {
         double wait = waiting_for_world(w, list, nalive);
         /* a soul that waits for another instance is not stuck either */
