@@ -1636,6 +1636,13 @@ int t_jz(World *w, Soul *s, Value cond, int to) {
 
 int t_jmp(World *w, Soul *s, int to) { (void)w; s->pc = to; return 1; }
 
+int t_return_to(World *w, Soul *s, Value n, int count, const int *to, const char *family) {
+    if (n.tag != T_INT || n.i < 0 || n.i >= count || to[n.i] < 0)
+        t_fail(w, "%s has no moment %s %s to return to", s->name, family, cs(n));
+    s->pc = to[n.i];
+    return 1;
+}
+
 int t_first(World *w, Soul *s, int to) {
     if (w->runs) s->pc = to; else advance(s);
     return 1;

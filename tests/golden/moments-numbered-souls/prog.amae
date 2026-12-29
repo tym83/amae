@@ -1,0 +1,25 @@
+written by "tests"
+
+# Numbered moments belong to the code they are marked in: a kind's souls
+# and a soul with moments of the same name do not share them.
+kind counter
+    let n = 3
+    mark go 1
+    say me + " " + n
+    n = n - 1
+    return to go (n > 0)
+    mark go 0
+    say me + " done"
+end
+
+soul s
+    bring counter named "c1"
+    let k = 2
+    return to go k
+    mark go 2
+    say "s two"
+    k = 0
+    return to go k
+    mark go 0
+    say "s nought"
+end

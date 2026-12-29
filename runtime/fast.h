@@ -240,6 +240,18 @@ static AMAE_HOT int f_jmp(World *w, Soul *s, int to) {
     return 1;
 }
 
+AMAE_COLD int f_return_to_slow(World *w, Soul *s, const Value *n, int count, const int *to, const char *family) {
+    return t_return_to(w, s, *n, count, to, family);
+}
+
+static AMAE_HOT int f_return_to(World *w, Soul *s, Value n, int count, const int *to, const char *family) {
+    if (AMAE_LIKELY(!f_poisoned(w) && n.tag == T_INT && (uint64_t)n.i < (uint64_t)count && to[n.i] >= 0)) {
+        s->pc = to[n.i];
+        return 1;
+    }
+    return f_return_to_slow(w, s, &n, count, to, family);
+}
+
 /* t_let of a number into a variable that holds a number or nothing: no
  * value to keep or to drop. */
 static AMAE_HOT int f_let(World *w, Soul *s, int slot, Value v) {
@@ -303,6 +315,7 @@ static AMAE_HOT int f_store(World *w, Soul *s, int width, int release, int slot,
 #define t_pc(s) f_pc(s)
 #define t_jz(w, s, cond, to) f_jz(w, s, cond, to)
 #define t_jmp(w, s, to) f_jmp(w, s, to)
+#define t_return_to(w, s, n, count, to, family) f_return_to(w, s, n, count, to, family)
 #define t_let(w, s, slot, v) f_let(w, s, slot, v)
 #define t_store(w, s, width, release, slot, n, path, x, at) f_store(w, s, width, release, slot, n, path, x, at)
 #endif

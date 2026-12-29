@@ -1,0 +1,17 @@
+written by "tests"
+
+# A loop built with numbered moments ages what it does not touch: kept
+# fades after 50 steps, sure is durable, and i is touched every turn. The
+# compiler cannot count such a loop, so it does not warn.
+soul s
+    let kept = 1999
+    durable sure = 1999
+    let i = 0
+    mark turn 1
+    i = i + 1
+    return to turn (i < 40)
+    mark turn 0
+    say i
+    say kept
+    say sure
+end

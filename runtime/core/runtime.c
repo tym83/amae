@@ -1801,6 +1801,18 @@ int t_jz(World *w, Soul *s, Value cond, int to) {
 
 int t_jmp(World *w, Soul *s, int to) { if (POISONED(w)) return 0; s->pc = to; return 1; }
 
+/* return to m n: the numbered moment n of m, from the table the compiler
+ * made (-1 where no moment has that number). */
+int t_return_to(World *w, Soul *s, Value n, int count, const int *to, const char *family) {
+    if (POISONED(w)) return 0;
+    if (n.tag != T_INT || n.i < 0 || n.i >= count || to[n.i] < 0) {
+        t_fail(w, "%s has no moment %s %s to return to", s->name, family, cs(n));
+        return 0;
+    }
+    s->pc = to[n.i];
+    return 1;
+}
+
 int t_first(World *w, Soul *s, int to) {
     if (POISONED(w)) return 0;
     if (w->runs) s->pc = to; else advance(s);

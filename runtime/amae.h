@@ -45,7 +45,8 @@ enum {
     OP_MACHINE,
     OP_STORE, OP_COPY, OP_FILL,
     OP_CALL, OP_OUT,
-    OP_INTERRUPT
+    OP_INTERRUPT,
+    OP_RETURN_TO
 };
 
 enum { TO_NAMED = 0, TO_ANYONE = 1, TO_WORLD = 2 };
@@ -163,6 +164,7 @@ int t_goodbye_with(World *w, Soul *s, Value code);
 int t_note(World *w, Soul *s, Value key, Value v);
 int t_jz(World *w, Soul *s, Value cond, int to);
 int t_jmp(World *w, Soul *s, int to);
+int t_return_to(World *w, Soul *s, Value n, int count, const int *to, const char *family);
 int t_first(World *w, Soul *s, int to);
 int t_wait(World *w, Soul *s);
 int t_goodbye(World *w, Soul *s);

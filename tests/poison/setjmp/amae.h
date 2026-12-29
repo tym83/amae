@@ -40,7 +40,8 @@ enum {
     OP_SLEEP, OP_ENDURE, OP_ENDURED,
     OP_SEND, OP_RECEIVE, OP_THANK, OP_HOPE, OP_ADMIT, OP_APOLOGIZE, OP_TAKE_BACK,
     OP_CONSENT, OP_WITHDRAW, OP_TOGETHER, OP_TOGETHER_END, OP_GUARD,
-    OP_STORE, OP_COPY, OP_FILL
+    OP_STORE, OP_COPY, OP_FILL,
+    OP_RETURN_TO
 };
 
 enum { TO_NAMED = 0, TO_ANYONE = 1, TO_WORLD = 2 };
@@ -154,6 +155,7 @@ int t_goodbye_with(World *w, Soul *s, Value code);
 int t_note(World *w, Soul *s, Value key, Value v);
 int t_jz(World *w, Soul *s, Value cond, int to);
 int t_jmp(World *w, Soul *s, int to);
+int t_return_to(World *w, Soul *s, Value n, int count, const int *to, const char *family);
 int t_first(World *w, Soul *s, int to);
 int t_wait(World *w, Soul *s);
 int t_goodbye(World *w, Soul *s);
