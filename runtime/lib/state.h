@@ -3,6 +3,8 @@
 #include "../amae.h"
 #include "local.h"
 #include <stddef.h>
+struct AmaeEvent;
+
 typedef struct Block { struct Block *next; size_t used, size; char data[]; } Block;
 
 typedef struct { char *key; int64_t klen; int val; } Entry;
@@ -28,6 +30,9 @@ struct Obj {
 };
 
 typedef struct { char *p; size_t n, cap; } Text;
+
+/* A variable fades by one period every AMAE_FADE steps (runtime.c, fast.h). */
+#define AMAE_FADE 50
 
 typedef struct { Value v; int64_t touched; int set; } Slot;
 

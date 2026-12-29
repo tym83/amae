@@ -727,7 +727,41 @@ ritual tmp code
     note "tn" = note "tn" + 1
     let t = "t" + note "tn"
     perform out_fn with "    Value " + t + " = " + code + ";"
+    perform fast_line with code, t
     give back t
+end
+
+# The expression again for the fast path of runtime/fast.h: the same calls
+# as g_ functions that give up (the function returns 0) instead of doing
+# anything but whole numbers and bytes of a soul's own. One call it does not
+# know, and the expression has no fast path.
+ritual fast_line code, t
+    if note "fok" == 0
+        give back 0
+    end
+    if part 1 6 of code == "t_int("
+        perform out_ff with "    Value " + t + " = " + code + ";"
+        give back 0
+    end
+    let known = "t_var( t_bin( t_mach( t_mach1( t_low( t_load( t_neg( t_not("
+    let k = 1
+    let found = 0
+    while k <= words of known and not found
+        let head = word k of known
+        found = part 1 (length of head) of code == head
+        k = k + 1
+        recall code known t
+    end
+    if not found
+        note "fok" = 0
+        give back 0
+    end
+    perform out_ff with "    Value " + t + "; if (!g" + part 2 (length of code - 1) of code + ", &" + t + ")) return 0;"
+end
+
+ritual out_ff text
+    note "ffn" = note "ffn" + 1
+    note ("ff " + note "ffn") = text
 end
 
 ritual e_target
@@ -1360,6 +1394,7 @@ ritual e_and
     while going
         perform is_word with "and" into going
         if going
+            note "fok" = 0
             perform tmp with "t_int(0)" into both
             perform out_fn with "    if (t_truthy(" + a + ")) {"
             perform e_not into b
@@ -1377,6 +1412,7 @@ ritual e_or
     while going
         perform is_word with "or" into going
         if going
+            note "fok" = 0
             perform tmp with "t_int(1)" into either
             perform out_fn with "    if (!t_truthy(" + a + ")) {"
             perform e_and into b
@@ -1393,13 +1429,32 @@ end
 ritual begin_fn
     note "fn" = 0
     note "tn" = 0
+    note "ffn" = 0
+    note "fok" = 1
 end
 
 ritual end_fn result
     note "en" = note "en" + 1
     let name = "E" + note "en"
+    let fast = note "fok" == 1 and note "ffn" > 0
+    if fast
+        perform out_body with "static AMAE_HOT int F" + note "en" + "(World *w, Soul *s, Value *r) {"
+        perform out_body with "    (void)w; (void)s;"
+        let k = 1
+        while k <= note "ffn"
+            perform out_body with note ("ff " + k)
+            k = k + 1
+            recall name result fast
+        end
+        perform out_body with "    *r = " + result + ";"
+        perform out_body with "    return 1;"
+        perform out_body with "}"
+    end
     perform out_body with "static Value " + name + "(World *w, Soul *s) {"
     perform out_body with "    (void)w; (void)s;"
+    if fast
+        perform out_body with "    { Value r; if (F" + note "en" + "(w, s, &r)) return r; }"
+    end
     let i = 1
     while i <= note "fn"
         perform out_body with note ("f " + i)
@@ -3335,7 +3390,7 @@ soul compiler
     perform meet_the_author
 
     perform out_head with "/* Compiled from Amae by compiler.amae. */"
-    perform out_head with "#include \"amae.h\""
+    perform out_head with "#include \"fast.h\""
     perform define_uses with "kinds used", "K", "kind"
     perform define_uses with "rituals used", "RT", "ritual"
     let made = note "c code"
