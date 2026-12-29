@@ -705,6 +705,7 @@ KUBE_CONTEXT=<ctx> EXTERNAL_DNS_DOMAIN_FILTER=example.com build/external-dns --p
 ```
 
 ### ACME certificates
+<!-- TODO ru: ACME certificate private key algorithms -->
 
 `operators/acme.amae` реализует выпуск ACME-сертификатов через ресурсы
 `Issuer`, `Certificate`, `Order` и `Challenge` группы `acme.amae.io/v1`,

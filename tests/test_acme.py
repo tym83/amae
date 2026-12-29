@@ -329,6 +329,24 @@ class LiveACME(unittest.TestCase):
         renewal = expiry - datetime.timedelta(days=30)
         self.assertEqual(st['renewalTime'], renewal.isoformat().replace('+00:00','Z'))
         return st
+    def test_certificate_key_algorithms(self):
+        for algorithm in ('ECDSA', 'Ed25519'):
+            with self.subTest(algorithm=algorithm):
+                s = self.read()
+                cert = s['objects']['demo/certificate/leaf']
+                cert['spec']['privateKey'] = {'algorithm': algorithm}
+                cert['metadata']['generation'] += 1
+                s['objects'].pop('demo/secret/leaf-tls', None)
+                self.write(s)
+                s = self.run_controller()
+                self.issued(s)
+                pem = base64.b64decode(s['objects']['demo/secret/leaf-tls']['data']['tls.key'])
+                result = subprocess.run(['openssl', 'pkey', '-text', '-noout'],
+                                        input=pem, capture_output=True, check=True)
+                self.assertIn(b'ASN1 OID: prime256v1' if algorithm == 'ECDSA'
+                              else b'ED25519 Private-Key', result.stdout)
+        self.assertEqual(len(self.peer.accounts), 1)
+
     def test_issue_and_steady_state(self):
         s=self.run_controller(); self.issued(s)
         self.assertEqual(len(self.peer.orders),1)

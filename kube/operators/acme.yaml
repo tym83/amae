@@ -60,6 +60,16 @@ spec:
                 required:
                 - name
                 type: object
+              privateKey:
+                properties:
+                  algorithm:
+                    default: RSA
+                    enum:
+                    - RSA
+                    - ECDSA
+                    - Ed25519
+                    type: string
+                type: object
               renewBefore:
                 default: 720h
                 pattern: ^[0-9]+[smhd]$

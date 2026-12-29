@@ -157,6 +157,13 @@ spec:
                     enum:
                     - acme.amae.io
                     default: acme.amae.io
+              privateKey:
+                type: object
+                properties:
+                  algorithm:
+                    type: string
+                    default: RSA
+                    enum: [RSA, ECDSA, Ed25519]
               renewBefore:
                 type: string
                 pattern: ^[0-9]+[smhd]$

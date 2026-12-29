@@ -160,6 +160,25 @@ ritual acme_key
     give back pem
 end
 
+# Account signing remains RSA; certificate keys are independently configurable.
+ritual acme_certificate_key cert
+    perform field with cert["spec"], "privateKey", {} into config
+    perform field with config, "algorithm", "RSA" into algorithm
+    if algorithm == "RSA"
+        perform acme_key into pem
+        give back pem
+    end
+    if algorithm == "ECDSA"
+        ask world "openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 2>/dev/null" into pem
+        give back pem
+    end
+    if algorithm == "Ed25519"
+        ask world "openssl genpkey -algorithm ED25519 2>/dev/null" into pem
+        give back pem
+    end
+    ask world "echo UnsupportedPrivateKeyAlgorithm >&2; exit 1" into ignored
+end
+
 ritual acme_b64 text
     ask world "openssl base64 -A" telling text into encoded
     give back encoded
@@ -556,7 +575,7 @@ ritual acme_advance cert, order
     if state_ == "New"
         perform acme_get with "secrets", cert["spec"]["secretName"], ns into secret
         if length of secret == 0
-            perform acme_key into pem
+            perform acme_certificate_key with cert into pem
             perform acme_b64 with pem into encoded
             perform acme_secret with cert, cert["spec"]["secretName"], {"tls.key": encoded, "tls.crt": ""}, "kubernetes.io/tls"
         end

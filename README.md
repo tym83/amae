@@ -680,7 +680,8 @@ file, avoiding stale ConfigMap projections during renewal.
 Protocol decisions and reconciliation are Amae rituals; OpenSSL, curl and jq
 handle binary encodings, RSA signatures, HTTP and typed JSON through POSIX sh.
 Account keys use RS256 (RSA/65537); JWK thumbprints use RFC 7638 canonical JSON.
-There is no ECDSA DER conversion because this implementation uses RSA.
+Certificate `spec.privateKey.algorithm` accepts RSA (default, 2048 bits),
+ECDSA (P-256), or Ed25519. Account signatures remain RS256.
 The account Secret persists the key, directory and account URL; `newAccount`
 also recovers an existing account by key. Signed requests use `jwk` initially,
 then `kid`, single-use nonces, bounded `badNonce` retries and empty payloads
