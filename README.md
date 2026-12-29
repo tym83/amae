@@ -609,15 +609,14 @@ fakes and real curl against local Cloudflare/Route 53 HTTP servers. The latter
 independently verifies SigV4. Run `python3 -m unittest discover -s tests -p
 'test_external_dns*.py'` from the repository root.
 
-`python3 tests/external_dns_stand.py` is an explicit, opt-in stand runner.
-It refuses all cluster calls until the conformance DONE marker exists, builds
-this checkout inside an isolated `e2e-external-dns-*` pod, and checks PowerDNS,
+`python3 tests/external_dns_stand.py` is an explicit stand runner. It builds
+this checkout inside an isolated `xdns-e2e-*` pod and checks PowerDNS,
 HTTPRoute, DNSEndpoint, legacy migration, upsert-only retention and RFC2136/BIND.
 It installs missing CRDs only, patches Gateway status manually (no Gateway
 implementation is assumed), records commands/results under `logs/external-dns`
-in the parent project, and removes its namespace and RBAC on exit. Added shared
-CRDs remain installed with the `amae-e2e=external-dns` label. Having the runner
-in the repository does not imply that its live scenarios have passed.
+in the parent project, and on exit removes its namespace, its RBAC and the CRDs
+it installed; CRDs that already existed stay. All six scenarios passed on a
+Kubernetes v1.35 stand on 29.12.2026.
 
 The [manifest](kube/operators/external-dns.yaml) supplies a ServiceAccount,
 read-only source RBAC, Event creation, namespaced lease RBAC, and the
