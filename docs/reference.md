@@ -1768,6 +1768,22 @@ default for missing or empty-string fields; the time helpers convert UTC
 ISO timestamps and epoch seconds. No Kubernetes objects are required by
 any library ritual.
 
+## lib/cron.amae
+
+`learn "cron.amae"` parses five-field cron expressions in UTC, with the
+semantics of the kubebuilder book's CronJob: lists, ranges, steps, month and
+weekday names, the `@hourly` … `@yearly` macros, and a day of the month or of
+the week matching either field when both are restricted. It learns
+`kube.amae` for `lowered` and the clock helpers of `bonds.amae`. The Postgres
+operator uses it for scheduled backups.
+
+| Ritual | Arguments and result |
+|---|---|
+| `cron_parse expression` | Returns a list of five fields, each `{"values": {...}, "star": 0 or 1}`, or `[]` when the expression is invalid. |
+| `cron_next parsed, after_` | The first whole minute after the epoch second `after_` that matches, searching at most eight years ahead; `0` if none does. |
+| `cron_field text, low, high, names` | One field between `low` and `high`, with an optional map of names; `{}` when it is invalid. |
+| `split_token text, separator` | The pieces of `text` between single-character separators. |
+
 ## lib/wasm.amae
 
 `learn "wasm.amae"` provides a WebAssembly interpreter written in Amae. The

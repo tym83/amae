@@ -88,7 +88,7 @@ $(BUILD)/external-dns: operators/external-dns.amae lib/external-dns-providers.am
 $(BUILD)/acme: operators/acme.amae lib/kube.amae lib/bonds.amae $(BUILD)/tc-core
 	AMAE_MEMORY=$(abspath $(BUILD))/compiler-memory.json AMAE_HISTORY=$(HISTORY) bin/tc $< -o $@
 
-$(BUILD)/postgres: operators/postgres.amae lib/kube.amae lib/bonds.amae $(BUILD)/tc-core
+$(BUILD)/postgres: operators/postgres.amae lib/kube.amae lib/bonds.amae lib/cron.amae $(BUILD)/tc-core
 	AMAE_MEMORY=$(abspath $(BUILD))/compiler-memory.json AMAE_HISTORY=$(HISTORY) bin/tc $< -o $@
 
 $(BUILD)/helm-controller: operators/helm.amae lib/kube.amae lib/bonds.amae $(BUILD)/tc-core

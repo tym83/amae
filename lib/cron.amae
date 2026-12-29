@@ -1,0 +1,164 @@
+# A UTC cron parser shared by operators: five fields, names and @macros.
+# The kubebuilder book CronJob semantics; operators/cronjob.amae carries the same
+# rituals inline until it learns this file.
+learn "kube.amae"
+
+# Only short cron tokens are assembled character by character.
+ritual split_token text, separator
+    let pieces = []
+    let piece = ""
+    let i = 1
+    while i <= length of text
+        if text[i] == separator
+            put piece into pieces
+            piece = ""
+        else
+            piece = piece + text[i]
+        end
+        recall text separator pieces piece
+        i = i + 1
+    end
+    put piece into pieces
+    give back pieces
+end
+
+ritual cron_number text, names
+    if place of text in names > 0
+        give back names[text]
+    end
+    if length of text == 0
+        give back -1
+    end
+    let i = 1
+    while i <= length of text
+        if text[i] < "0" or text[i] > "9"
+            give back -1
+        end
+        recall text names
+        i = i + 1
+    end
+    if length of text > 9
+        give back -1
+    end
+    give back number of text
+end
+
+ritual cron_field text, low, high, names
+    perform split_token with text, "," into pieces
+    let selected = {}
+    let star = 0
+    let i = 1
+    while i <= length of pieces
+        perform split_token with pieces[i], "/" into stepped
+        if length of stepped > 2
+            give back {}
+        end
+        let stride = 1
+        if length of stepped == 2
+            perform cron_number with stepped[2], {} into stride
+        end
+        if stride <= 0
+            give back {}
+        end
+        let a = low
+        let b = high
+        if stepped[1] == "*"
+            star = 1
+        else
+            perform split_token with stepped[1], "-" into bounds
+            if length of bounds > 2
+                give back {}
+            end
+            perform cron_number with bounds[1], names into a
+            b = a
+            if length of bounds == 2
+                perform cron_number with bounds[2], names into b
+            else
+                if length of stepped == 2
+                    b = high
+                end
+            end
+        end
+        if a < low or b > high or b < a
+            give back {}
+        end
+        recall text low high names pieces selected star i
+        let n = a
+        while n <= b
+            selected["" + n] = 1
+            recall text low high names pieces selected star i b stride
+            n = n + stride
+        end
+        recall text low high names pieces selected star
+        i = i + 1
+    end
+    give back {"values": selected, "star": star}
+end
+
+ritual cron_parse expression
+    perform lowered with expression into expression
+    let macros = {"@hourly": "0 * * * *", "@daily": "0 0 * * *", "@midnight": "0 0 * * *", "@weekly": "0 0 * * 0", "@monthly": "0 0 1 * *", "@yearly": "0 0 1 1 *", "@annually": "0 0 1 1 *"}
+    if place of expression in macros > 0
+        expression = macros[expression]
+    end
+    if words of expression != 5
+        give back []
+    end
+    let limits = [[0, 59], [0, 23], [1, 31], [1, 12], [0, 6]]
+    let months = {"jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6, "jul": 7, "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12}
+    let weekdays = {"sun": 0, "mon": 1, "tue": 2, "wed": 3, "thu": 4, "fri": 5, "sat": 6}
+    let parsed = []
+    let i = 1
+    while i <= 5
+        let names = {}
+        if i == 4
+            names = months
+        end
+        if i == 5
+            names = weekdays
+        end
+        perform cron_field with word i of expression, limits[i][1], limits[i][2], names into item
+        if length of item == 0
+            give back []
+        end
+        put item into parsed
+        recall expression limits months weekdays parsed
+        i = i + 1
+    end
+    give back parsed
+end
+
+# Advance by days/hours/minutes, never scan every minute of a distant year.
+# Eight years includes the leap day gap across a non-leap century.
+ritual cron_next parsed, after_
+    let candidate = (after_ / 60 + 1) * 60
+    let limit = candidate + 366 * 86400 * 8
+    while candidate <= limit
+        perform stamp_of with candidate into stamp
+        let month_ = number of part 6 7 of stamp
+        let day_ = number of part 9 10 of stamp
+        let weekday = (candidate / 86400 + 4) % 7
+        let dom = place of ("" + day_) in parsed[3]["values"] > 0
+        let dow = place of ("" + weekday) in parsed[5]["values"] > 0
+        let matches = dom or dow
+        if parsed[3]["star"] or parsed[5]["star"]
+            matches = dom and dow
+        end
+        if place of ("" + month_) in parsed[4]["values"] == 0 or not matches
+            candidate = (candidate / 86400 + 1) * 86400
+        else
+            let hour_ = candidate % 86400 / 3600
+            let minute_ = candidate % 3600 / 60
+            if place of ("" + hour_) in parsed[2]["values"] == 0
+                candidate = (candidate / 3600 + 1) * 3600
+            else
+                if place of ("" + minute_) in parsed[1]["values"] > 0
+                    give back candidate
+                end
+                candidate = candidate + 60
+            end
+        end
+        recall parsed candidate limit
+    end
+    give back 0
+end
