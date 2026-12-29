@@ -25,7 +25,17 @@
 #include "amae.h"
 #include "lib/state.h"
 
+/* Inlined only when the C compiler optimizes: at -O0 every inlined fast
+ * path would stay in the statement's function as written, and the unit of
+ * a large ritual would outgrow what a WebAssembly engine compiles (wasm3
+ * refuses a function whose stack height overruns its limit). Unoptimized
+ * builds therefore keep the runtime's calls in statements and the F
+ * functions as ordinary calls. */
+#ifdef __OPTIMIZE__
 #define AMAE_HOT inline __attribute__((always_inline, unused))
+#else
+#define AMAE_HOT inline __attribute__((unused))
+#endif
 /* An expression worked out by the runtime after its fast path gave up. */
 #define AMAE_GIVEN_UP __attribute__((noinline, cold))
 #define AMAE_LIKELY(x) __builtin_expect(!!(x), 1)
@@ -257,6 +267,7 @@ static AMAE_HOT int f_store(World *w, Soul *s, int width, int release, int slot,
     return f_store_slow(w, s, width, release, slot, n, path, &x, &at);
 }
 
+#ifdef __OPTIMIZE__
 #define t_int(i) f_int(i)
 #define t_truthy(v) f_truthy(v)
 #define t_pc(s) f_pc(s)
@@ -264,4 +275,5 @@ static AMAE_HOT int f_store(World *w, Soul *s, int width, int release, int slot,
 #define t_jmp(w, s, to) f_jmp(w, s, to)
 #define t_let(w, s, slot, v) f_let(w, s, slot, v)
 #define t_store(w, s, width, release, slot, n, path, x, at) f_store(w, s, width, release, slot, n, path, x, at)
+#endif
 #endif
