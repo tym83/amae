@@ -311,7 +311,7 @@ ritual pg_fence
         # unreachable server: removing an API object is not proof it stopped.
         let script = "printf %s \"$POD_UID\" > /data/fenced; if pg_ctl -D $PGDATA status >/dev/null 2>&1; then "
         if st["requestedPrimary"] != ""
-            script = script + "if [ ! -s /data/barrier ]; then printf \"local all all trust\\nhost replication all all scram-sha-256\\nhost all all all reject\\n\" > $PGDATA/pg_hba.conf; pg_ctl -D $PGDATA reload >/dev/null; sleep 1; psql -XAt -v ON_ERROR_STOP=1 -U postgres -c \"SELECT pg_terminate_backend(pid, 5000) FROM pg_stat_activity WHERE backend_type = 'client backend' AND pid <> pg_backend_pid()\" >/dev/null; test \"$(psql -XAt -v ON_ERROR_STOP=1 -U postgres -c \"SELECT count(*) FROM pg_stat_activity WHERE backend_type = 'client backend' AND pid <> pg_backend_pid()\")\" = 0; psql -XAt -v ON_ERROR_STOP=1 -U postgres -c CHECKPOINT >/dev/null; psql -XAt -v ON_ERROR_STOP=1 -U postgres -c 'SELECT pg_current_wal_flush_lsn()' > /data/barrier.tmp; mv /data/barrier.tmp /data/barrier; fi; "
+            script = script + "if [ ! -s /data/barrier ]; then if [ ! -e /data/pg_hba.unfenced ]; then cp $PGDATA/pg_hba.conf /data/pg_hba.unfenced; fi; printf \"local all all trust\\nhost replication all all scram-sha-256\\nhost all all all reject\\n\" > $PGDATA/pg_hba.conf; pg_ctl -D $PGDATA reload >/dev/null; sleep 1; psql -XAt -v ON_ERROR_STOP=1 -U postgres -c \"SELECT pg_terminate_backend(pid, 5000) FROM pg_stat_activity WHERE backend_type = 'client backend' AND pid <> pg_backend_pid()\" >/dev/null; test \"$(psql -XAt -v ON_ERROR_STOP=1 -U postgres -c \"SELECT count(*) FROM pg_stat_activity WHERE backend_type = 'client backend' AND pid <> pg_backend_pid()\")\" = 0; psql -XAt -v ON_ERROR_STOP=1 -U postgres -c CHECKPOINT >/dev/null; psql -XAt -v ON_ERROR_STOP=1 -U postgres -c 'SELECT pg_current_wal_flush_lsn()' > /data/barrier.tmp; mv /data/barrier.tmp /data/barrier; fi; "
         end
         script = script + "pg_ctl -D $PGDATA -m fast -t 8 -w stop >/dev/null; fi; if pg_ctl -D $PGDATA status >/dev/null 2>&1; then exit 1; fi; if [ -s /data/barrier ]; then cat /data/barrier; fi"
         perform pg_act with old, script into barrier
@@ -526,7 +526,10 @@ ritual pg_pvc name
     perform pg_create with {"apiVersion": "v1", "kind": "PersistentVolumeClaim", "metadata": meta, "spec": spec}
 end
 
-# Runs as postgres inside every instance. The volume decides what happens:
+# Runs as postgres inside every instance. A planned switchover leaves the
+# client-rejecting pg_hba.conf of its old primary on the volume; the saved
+# original comes back before anything else, because pg_rewind copies nothing
+# when no rewind is required. The volume decides what happens next:
 # an empty one is initialized, restored or cloned; a former primary that comes
 # back as a replica is rewound, or cloned again when pg_rewind cannot help.
 ritual pg_boot_script
@@ -537,6 +540,8 @@ ritual pg_boot_script
     script = script + "rm -f /data/fenced\n"
     script = script + "fi\n"
     script = script + "rm -f /data/barrier /data/barrier.tmp\n"
+    script = script + "if [ -e /data/pg_hba.unfenced ] && [ -s \"$PGDATA/PG_VERSION\" ]; then mv /data/pg_hba.unfenced \"$PGDATA/pg_hba.conf\"; fi\n"
+    script = script + "rm -f /data/pg_hba.unfenced\n"
     script = script + "if [ -e /data/preparing ]; then rm -rf \"$PGDATA\"; mkdir -m 700 \"$PGDATA\"; rm -f /data/preparing; fi\n"
     script = script + "wait_rw() { until pg_isready -q -t 2 -h \"$CLUSTER-rw\" -U postgres; do sleep 2; done; }\n"
     script = script + "clone() { wait_rw; rm -rf /data/backup; pg_basebackup -h \"$CLUSTER-rw\" -U postgres -D /data/backup -R -X stream --checkpoint=fast; rm -rf \"$PGDATA\"; mv /data/backup \"$PGDATA\"; chmod 700 \"$PGDATA\"; }\n"
@@ -668,7 +673,8 @@ ritual pg_backup_job backup
     env = env + [{"name": "S3_DEST", "value": url}, {"name": "CLUSTER", "value": note "name"}, {"name": "BACKUP", "value": name}, {"name": "PGPASSWORD", "valueFrom": {"secretKeyRef": {"name": note "name" + "-auth", "key": "password"}}}]
     perform pg_backup_script into script
     perform pg_tools_container into tools
-    let labels = {"postgres.amae.io/cluster": note "name", "postgres.amae.io/backup": name}
+    # Not the instance label: backup Pods must not count as instances in selectors.
+    let labels = {"postgres.amae.io/backup-of": note "name", "postgres.amae.io/backup": name}
     let meta = {"name": name + "-backup", "namespace": note "ns", "labels": labels, "ownerReferences": [{"apiVersion": "postgres.amae.io/v1", "kind": "Backup", "name": name, "uid": backup["metadata"]["uid"]}]}
     let container = {"name": "backup", "image": object["spec"]["image"], "command": ["sh", "-ec", script], "env": env, "volumeMounts": [{"name": "tools", "mountPath": "/tools"}, {"name": "work", "mountPath": "/work"}], "resources": {"requests": {"cpu": "50m", "memory": "64Mi"}, "limits": {"memory": "256Mi"}}}
     perform pg_create with {"apiVersion": "batch/v1", "kind": "Job", "metadata": meta, "spec": {"backoffLimit": 1, "activeDeadlineSeconds": 3600, "template": {"metadata": {"labels": labels}, "spec": {"restartPolicy": "Never", "initContainers": [tools], "containers": [container], "volumes": [{"name": "tools", "emptyDir": {}}, {"name": "work", "emptyDir": {}}]}}}}

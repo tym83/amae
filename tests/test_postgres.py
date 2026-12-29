@@ -108,6 +108,7 @@ elif verb=='exec':
         assert s['cluster']['status']['phase']=='Failover: fencing'
         if '/data/barrier; fi;' in script:
             assert 'host all all all reject' in script
+            assert script.index('cp $PGDATA/pg_hba.conf /data/pg_hba.unfenced')<script.index('host all all all reject')
             s.setdefault('labels_at_stop',[]).append(s['pods'][name]['metadata']['labels']['role'])
         else:
             assert s['pods'][name]['metadata']['labels']['role']=='fenced'
@@ -190,6 +191,7 @@ class DurableCases:
         self.assertIn('password',s['actions'])
         self.assertEqual(s['cluster']['status']['phase'],'Healthy')
         script=env_of(body)['PG_BOOT']
+        self.assertLess(script.index('mv /data/pg_hba.unfenced'),script.index('pg_rewind'))
         for needle in ('pg_rewind','standby.signal','--data-checksums','include_if_exists'):
             self.assertIn(needle,script)
         # Kubernetes expands $(NAME) and $$ in env values and commands.
