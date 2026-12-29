@@ -66,6 +66,13 @@ nothing measurable (timer step 4.70 s) and was dropped.
 | TCG, step of 1,056,000 fuel | 14.9 s | 5.5 s |
 | TCG, step of 1,608,000 fuel | not reached | 8.6 s |
 
+The m0b speed check on the final head (`tests/m0b.py`, 40 minutes, the OS
+tree at b31423e with its Amae pin pointed at this branch, pod load average
+about 12) gave 1225 later steps, median 323,307 fuel in 1.670 s, the
+largest 4,781,444 fuel in 24.27 s, 199,562 wasm instructions a second
+through the host (cd68d33: about 72,000), and still failed: every later
+step took more than 1.25 s, the smallest (321,289 fuel) 1.62 s.
+
 1. Fast paths in compiled code (runtime/fast.h, compiler.amae): an
    expression made only of variables, numbers, checked arithmetic,
    comparisons, machine words and loads from own bytes gets an inline F
@@ -92,12 +99,13 @@ either soul), about 555 guest instructions:
 | the echo soul's `wait 1 seconds` (S9, t_sleep, clock_now, kl_monotonic_ns, pf_wall_seconds) | about 100 |
 | scars_now, pf_step, amae_memcpy and the rest | about 60 |
 
-The largest later step in 40 minutes of m0b is at least 1.6 M fuel, so the
-budget asks for about 1.3 M fuel a second, about 566 guest instructions per
-wasm instruction at TCG's 725 M a second. With 6.7 statements per wasm
-instruction that is about 85 instructions per round, while the work of
-wasm_run alone already takes about 130 (about 870 per wasm instruction).
-Even if the round and the echo soul cost nothing, the step would stay 1.5
-times over the budget; with the echo soul as it is, 2.7 times. The rest of
+Even the smallest later step (about 320,000 fuel) needs about 256,000 fuel
+a second to fit 1.25 s, and the largest step of the 40 minutes (4.78 M
+fuel) about 3.8 M a second, 19 times the rate of this branch. At TCG's
+725 M guest instructions a second that is about 190 guest instructions per
+wasm instruction, and with 6.7 statements per wasm instruction about 28 per
+round, while the work of wasm_run alone takes about 130 per round (about
+870 per wasm instruction). Even if the round and the echo soul cost
+nothing, the largest step would stay about 4.6 times over the budget. The rest of
 the gap cannot be closed by speeding up the runtime alone; it needs fewer
 statements per wasm instruction (see QUESTIONS.md).

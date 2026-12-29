@@ -1,13 +1,13 @@
 # Questions
 
-## The budget is 7x away, not 3.5x
+## The budget is 19x away, not 3.5x
 
 The brief puts today's step at about 4.4 s, 3.5 times the 1.25 s budget.
 That is the timer step (about 324,000 fuel). `tests/m0b.py` judges the
-largest later step of 40 minutes, and the later steps reach 1,056,000 and
-1,608,000 fuel (14.9 s at cd68d33). The budget therefore needs about
-1.3 M fuel a second under TCG, about 12 times cd68d33 and about 7 times
-this branch.
+largest later step of 40 minutes, and on this branch the later steps
+reach 4,781,444 fuel (24.27 s; median 323,307 fuel in 1.67 s). The budget
+therefore needs about 3.8 M fuel a second under TCG, about 19 times this
+branch (199,562 a second) and about 50 times cd68d33.
 
 - [chosen] Speed up the toolchain as far as the runtime and the compiler
   allow without changing what a program can see, report the remaining gap
