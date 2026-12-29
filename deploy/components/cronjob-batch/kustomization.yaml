@@ -1,0 +1,26 @@
+# Lets the Amae CronJob controller run batch/v1 CronJobs as well, in the
+# namespaces the label selector CRONJOB_BATCH_NAMESPACES chooses ("" or "*"
+# for every namespace). kube-controller-manager's own CronJob controller
+# reconciles the same objects unless it runs with
+# --controllers=*,-cronjob-controller; add this component to an overlay:
+#   components:
+#   - ../../components/cronjob-batch
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+- rbac.yaml
+patches:
+- target:
+    kind: Deployment
+    name: amaenetes-cronjob
+  patch: |-
+    - op: add
+      path: /spec/template/spec/containers/0/env/-
+      value:
+        name: CRONJOB_BATCH
+        value: '1'
+    - op: add
+      path: /spec/template/spec/containers/0/env/-
+      value:
+        name: CRONJOB_BATCH_NAMESPACES
+        value: amae.io/cronjob=amae

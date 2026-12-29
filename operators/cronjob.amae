@@ -1,4 +1,5 @@
-# The kubebuilder book's CronJob reconciler, with spec.timeZone.
+# The kubebuilder book's CronJob reconciler, with spec.timeZone, and the
+# batch/v1 CronJob controller of kube-controller-manager.
 written by "amae"
 deterministic
 learn "kube.amae"
@@ -795,12 +796,656 @@ ritual reconcile_cronjob object, jobs
     perform create_job with object, missed
 end
 
+# ---------------------------------------------------------------- batch/v1
+#
+# The CronJob controller of kube-controller-manager (pkg/controller/cronjob,
+# ControllerV2 of Kubernetes 1.35), for batch/v1 CronJobs in the namespaces
+# CRONJOB_BATCH_NAMESPACES selects. Its status, events, Job names and
+# annotations are the built-in controller's, so it can take that
+# controller's place where kube-controller-manager runs without it.
+
+ritual batch_event object, kind_, reason, message
+    endure
+        perform tell_event with object, kind_, reason, message, "cronjob-controller"
+    when it hurts as pain
+        cry "cronjob event: " + pain
+    end
+end
+
+# The text of an API error as client-go gives it, without kubectl's prefix.
+ritual batch_error pain
+    let marker = "Error from server ("
+    let i = 1
+    while i + length of marker - 1 <= length of pain
+        if part i (i + length of marker - 1) of pain == marker
+            let j = i + length of marker
+            while j < length of pain and pain[j] != ")"
+                recall pain j
+                j = j + 1
+            end
+            if j + 3 <= length of pain
+                give back part (j + 3) (length of pain) of pain
+            end
+            give back pain
+        end
+        recall pain marker i
+        i = i + 1
+    end
+    give back pain
+end
+
+# The position of the reference with this uid in active, or 0.
+ritual batch_index active, uid
+    let i = 1
+    while i <= length of active
+        if active[i]["uid"] == uid
+            give back i
+        end
+        recall active uid i
+        i = i + 1
+    end
+    give back 0
+end
+
+ritual batch_without active, uid
+    let kept = []
+    let i = 1
+    while i <= length of active
+        if active[i]["uid"] != uid
+            put active[i] into kept
+        end
+        recall active uid kept i
+        i = i + 1
+    end
+    give back kept
+end
+
+# getFinishedStatus: the first Complete or Failed condition that is True.
+ritual batch_finished job
+    perform field with job, "status", {} into st
+    perform field with st, "conditions", [] into conditions
+    let i = 1
+    while i <= length of conditions
+        let c = conditions[i]
+        if (c["type"] == "Complete" or c["type"] == "Failed") and c["status"] == "True"
+            give back c["type"]
+        end
+        recall conditions i
+        i = i + 1
+    end
+    give back ""
+end
+
+ritual batch_controller job
+    perform field with job["metadata"], "ownerReferences", [] into owners
+    let i = 1
+    while i <= length of owners
+        perform field with owners[i], "controller", 0 into controller
+        if controller
+            give back owners[i]
+        end
+        recall owners i
+        i = i + 1
+    end
+    give back {}
+end
+
+ritual batch_seconds stamp
+    if stamp == ""
+        give back 0 - 62135596800
+    end
+    perform scheduled_seconds with stamp into at
+    give back at
+end
+
+ritual batch_two n
+    if n < 10
+        give back "0" + n
+    end
+    give back "" + n
+end
+
+# time.RFC1123Z of a time in UTC, as the MissSchedule event writes it.
+ritual batch_rfc1123z at
+    perform zone_utc into utc
+    perform zone_civil with utc, at into c
+    let days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+    let months_ = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    perform batch_two with c[3] into dd
+    perform batch_two with c[4] into hh
+    perform batch_two with c[5] into mm
+    perform batch_two with c[6] into ss
+    give back days[c[7] + 1] + ", " + dd + " " + months_[c[2]] + " " + c[1] + " " + hh + ":" + mm + ":" + ss + " +0000"
+end
+
+# time.RFC3339 of a time in its zone, as the scheduled-timestamp annotation
+# carries it: Z when the offset is zero, otherwise the offset in hours and
+# minutes.
+ritual batch_rfc3339 zone, at
+    perform zone_civil with zone, at into c
+    perform zone_lookup with zone, at into found
+    perform batch_two with c[2] into mo
+    perform batch_two with c[3] into dd
+    perform batch_two with c[4] into hh
+    perform batch_two with c[5] into mm
+    perform batch_two with c[6] into ss
+    let year_ = "" + c[1]
+    while length of year_ < 4
+        year_ = "0" + year_
+        recall year_ found mo dd hh mm ss
+    end
+    let offset = found[1]
+    let suffix = "Z"
+    if offset != 0
+        let sign = "+"
+        if offset < 0
+            sign = "-"
+            offset = 0 - offset
+        end
+        perform batch_two with offset / 3600 into oh
+        perform batch_two with offset % 3600 / 60 into om
+        suffix = sign + oh + ":" + om
+    end
+    give back year_ + "-" + mo + "-" + dd + "T" + hh + ":" + mm + ":" + ss + suffix
+end
+
+# mostRecentScheduleTime: the earliest time considered, the most recent
+# scheduled time not after at (or none), how many were missed (0 none, 1 one,
+# 2 a few, 3 more than a hundred), or an error.
+ritual batch_most_recent cj, last_schedule, sched, at, with_deadline
+    perform scheduled_seconds with cj["metadata"]["creationTimestamp"] into earliest
+    if last_schedule != ""
+        perform scheduled_seconds with last_schedule into earliest
+    end
+    perform field with cj["spec"], "startingDeadlineSeconds", -1 into deadline
+    if with_deadline and deadline >= 0 and at - deadline > earliest
+        earliest = at - deadline
+    end
+    perform cron_next with sched, earliest into t1
+    perform cron_next with sched, t1 into t2
+    if at < t1
+        give back {"earliest": earliest, "missed": 0}
+    end
+    if at < t2
+        give back {"earliest": earliest, "recent": t1, "missed": 1}
+    end
+    let between = t2 - t1
+    if between < 1
+        give back {"earliest": earliest, "missed": 0, "error": "time difference between two schedules is less than 1 second"}
+    end
+    let count_ = (at - t1) / between + 1
+    let potential = t1 + (count_ - 2) * between
+    let missed = 0
+    if count_ > 100
+        missed = 3
+    else
+        if count_ > 1
+            missed = 2
+        end
+    end
+    let made = {"earliest": earliest, "missed": missed}
+    perform cron_next with sched, potential into t
+    while t <= at
+        made["recent"] = t
+        perform cron_next with sched, t into t
+        recall sched at made t
+    end
+    give back made
+end
+
+# nextScheduleTimeDuration: wakes the controller in time for the next run.
+ritual batch_requeue cj, state, sched, at
+    perform batch_most_recent with cj, state["lastScheduleTime"], sched, at, 0 into found
+    let base = at
+    if place of "error" in found == 0
+        if place of "recent" in found > 0
+            base = found["recent"]
+        else
+            if found["missed"] == 0
+                base = found["earliest"]
+            end
+        end
+    end
+    perform cron_next with sched, base into upcoming
+    let wait_ = upcoming - at + 1
+    if wait_ > 0 and wait_ < note "sleep"
+        note "sleep" = wait_
+    end
+end
+
+ritual batch_delete cj, job, state
+    endure
+        perform kubectl with "delete jobs.batch " + job["metadata"]["name"] + " -n " + job["metadata"]["namespace"] + " --cascade=background --wait=false" into said
+    when it hurts as pain
+        perform batch_error with pain into why
+        perform batch_event with cj, "Warning", "FailedDelete", "Deleted job: " + why
+        state["failed"] = 1
+        give back state
+    end
+    perform batch_without with state["active"], job["metadata"]["uid"] into kept
+    state["active"] = kept
+    perform batch_event with cj, "Normal", "SuccessfulDelete", "Deleted job " + job["metadata"]["name"]
+    state["changed"] = 1
+    give back state
+end
+
+ritual batch_get_job ns, name
+    perform kubectl with "get jobs.batch " + name + " -n " + ns + " -o json --ignore-not-found" into raw
+    if raw == ""
+        give back {}
+    end
+    give back meaning of raw
+end
+
+ritual batch_ref job
+    perform field with job["metadata"], "resourceVersion", "" into version
+    give back {"kind": "Job", "namespace": job["metadata"]["namespace"], "name": job["metadata"]["name"], "uid": job["metadata"]["uid"], "apiVersion": "batch/v1", "resourceVersion": version}
+end
+
+# getJobFromTemplate2 and the creation that follows it.
+ritual batch_create cj, sched, scheduled, state
+    let meta = cj["metadata"]
+    let name = meta["name"] + "-" + scheduled / 60
+    perform batch_rfc3339 with sched["zone"], scheduled into stamp
+    let input_ = {"template": cj["spec"]["jobTemplate"], "parent": meta, "name": name, "stamp": stamp}
+    let filter_ = ". as $x | ($x.template | fromjson) as $t | "
+    filter_ = filter_ + "{apiVersion: \"batch/v1\", kind: \"Job\", metadata: {"
+    filter_ = filter_ + "name: $x.name, namespace: $x.parent.namespace, labels: ($t.metadata.labels // {}), "
+    filter_ = filter_ + "annotations: (($t.metadata.annotations // {}) + {\"batch.kubernetes.io/cronjob-scheduled-timestamp\": $x.stamp}), "
+    filter_ = filter_ + "ownerReferences: [{apiVersion: \"batch/v1\", kind: \"CronJob\", "
+    filter_ = filter_ + "name: $x.parent.name, uid: $x.parent.uid, controller: true, blockOwnerDeletion: true}]}, spec: $t.spec}"
+    ask world "jq -c '" + filter_ + "'" telling json of input_ into body
+    let created = {}
+    let exists = 0
+    endure
+        perform kubectl_telling with "create --raw /apis/batch/v1/namespaces/" + meta["namespace"] + "/jobs -f -", body into raw
+        created = meaning of raw
+    when it hurts as pain
+        perform batch_error with pain into why
+        perform cron_contains with pain, "(AlreadyExists)" into exists
+        perform cron_contains with pain, "because it is being terminated" into terminating
+        if terminating
+            state["failed"] = 1
+            give back state
+        end
+        if not exists
+            perform batch_event with cj, "Warning", "FailedCreate", "Error creating job: " + why
+            state["failed"] = 1
+            give back state
+        end
+    end
+    if exists
+        perform batch_get_job with meta["namespace"], name into created
+        if length of created == 0
+            state["failed"] = 1
+            give back state
+        end
+        perform batch_controller with created into owner
+        perform field with owner, "uid", "" into owner_uid
+        if owner_uid != meta["uid"]
+            state["done"] = 1
+            give back state
+        end
+        perform batch_index with state["active"], created["metadata"]["uid"] into found
+        if found > 0
+            state["done"] = 1
+            give back state
+        end
+    else
+        perform batch_event with cj, "Normal", "SuccessfulCreate", "Created job " + name
+    end
+    perform batch_ref with created into ref
+    let active = state["active"]
+    put ref into active
+    state["active"] = active
+    perform stamp_of with scheduled into last_
+    state["lastScheduleTime"] = last_
+    state["changed"] = 1
+    give back state
+end
+
+# syncCronJob after the Jobs are accounted for: whether and what to start.
+ritual batch_schedule cj, state, at
+    perform field with cj["spec"], "timeZone", "" into zone_name
+    perform zone_utc into zone
+    if zone_name != ""
+        perform cron_zone with zone_name into zone
+        if place of "error" in zone > 0
+            perform batch_event with cj, "Warning", "UnknownTimeZone", "invalid timeZone: " + json of zone_name + ": " + zone["error"]
+            give back state
+        end
+    end
+    perform field with cj["spec"], "suspend", 0 into suspended
+    if suspended
+        give back state
+    end
+    let schedule = cj["spec"]["schedule"]
+    perform cron_contains with schedule, "TZ" into prefixed
+    if prefixed
+        perform batch_event with cj, "Warning", "UnsupportedSchedule", "CRON_TZ or TZ used in schedule " + json of schedule + " is not officially supported, see https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/ for more details"
+        perform zone_utc into zone
+    end
+    perform cron_schedule with schedule, zone into sched
+    if place of "error" in sched > 0
+        perform batch_event with cj, "Warning", "UnparseableSchedule", "unparseable schedule: " + json of schedule + " : " + sched["error"]
+        give back state
+    end
+    perform batch_most_recent with cj, state["lastScheduleTime"], sched, at, 1 into found
+    if place of "error" in found > 0
+        perform batch_event with cj, "Warning", "InvalidSchedule", "invalid schedule: " + schedule + " : " + found["error"]
+        give back state
+    end
+    if place of "recent" in found == 0 or found["recent"] > at
+        perform batch_requeue with cj, state, sched, at
+        give back state
+    end
+    if found["missed"] == 3
+        perform batch_event with cj, "Warning", "TooManyMissedTimes", "too many missed start times. Set or decrease .spec.startingDeadlineSeconds or check clock skew"
+    end
+    let scheduled = found["recent"]
+    perform field with cj["spec"], "startingDeadlineSeconds", -1 into deadline
+    if deadline >= 0 and scheduled + deadline < at
+        perform batch_rfc1123z with scheduled into when_
+        perform batch_event with cj, "Warning", "MissSchedule", "Missed scheduled time to start a job: " + when_
+        perform batch_requeue with cj, state, sched, at
+        give back state
+    end
+    let name = cj["metadata"]["name"] + "-" + scheduled / 60
+    let active = state["active"]
+    let taken = 0
+    let i = 1
+    while i <= length of active
+        if active[i]["name"] == name and active[i]["namespace"] == cj["metadata"]["namespace"]
+            taken = 1
+        end
+        recall active name taken i cj state scheduled sched at
+        i = i + 1
+    end
+    perform batch_seconds with state["lastScheduleTime"] into last_
+    if taken or last_ == scheduled
+        perform batch_requeue with cj, state, sched, at
+        give back state
+    end
+    perform field with cj["spec"], "concurrencyPolicy", "Allow" into policy
+    if policy == "Forbid" and length of active > 0
+        perform batch_event with cj, "Normal", "JobAlreadyActive", "Not starting job because prior execution is running and concurrency policy is Forbid"
+        perform batch_requeue with cj, state, sched, at
+        give back state
+    end
+    if policy == "Replace"
+        i = 1
+        while i <= length of active
+            let job = {}
+            endure
+                perform kubectl with "get jobs.batch " + active[i]["name"] + " -n " + active[i]["namespace"] + " -o json" into raw
+                job = meaning of raw
+            when it hurts as pain
+                perform batch_error with pain into why
+                perform batch_event with cj, "Warning", "FailedGet", "Get job: " + why
+                state["failed"] = 1
+                give back state
+            end
+            perform batch_delete with cj, job, state into state
+            if state["failed"]
+                give back state
+            end
+            recall active cj state i sched scheduled at
+            i = i + 1
+        end
+    end
+    perform batch_create with cj, sched, scheduled, state into state
+    if state["failed"]
+        give back state
+    end
+    state["done"] = 0
+    perform batch_requeue with cj, state, sched, at
+    give back state
+end
+
+# removeOldestJobs: the oldest by status.startTime, those without one last,
+# equal times by name.
+ritual batch_trim cj, jobs, limit, state
+    let order = []
+    let i = 1
+    while i <= length of jobs
+        perform field with jobs[i], "status", {} into st
+        perform field with st, "startTime", "" into started
+        let key_ = [1, 0, jobs[i]["metadata"]["name"]]
+        if started != ""
+            perform scheduled_seconds with started into at
+            key_ = [0, at, jobs[i]["metadata"]["name"]]
+        end
+        put key_ into order
+        recall jobs limit order state i cj
+        i = i + 1
+    end
+    perform sorted with jobs, order into jobs
+    i = 1
+    while i <= length of jobs - limit
+        perform batch_delete with cj, jobs[i], state into state
+        state["failed"] = 0
+        recall cj jobs limit state i
+        i = i + 1
+    end
+    give back state
+end
+
+ritual batch_cleanup cj, jobs, state
+    let spec = cj["spec"]
+    if place of "successfulJobsHistoryLimit" in spec == 0 and place of "failedJobsHistoryLimit" in spec == 0
+        give back state
+    end
+    let successful = []
+    let failed = []
+    let i = 1
+    while i <= length of jobs
+        perform batch_finished with jobs[i] into finished
+        if finished == "Complete"
+            put jobs[i] into successful
+        end
+        if finished == "Failed"
+            put jobs[i] into failed
+        end
+        recall jobs successful failed i spec cj state
+        i = i + 1
+    end
+    if place of "successfulJobsHistoryLimit" in spec > 0
+        perform batch_trim with cj, successful, spec["successfulJobsHistoryLimit"], state into state
+    end
+    if place of "failedJobsHistoryLimit" in spec > 0
+        perform batch_trim with cj, failed, spec["failedJobsHistoryLimit"], state into state
+    end
+    give back state
+end
+
+ritual batch_publish cj, state
+    let body = {"active": state["active"], "lastScheduleTime": state["lastScheduleTime"], "lastSuccessfulTime": state["lastSuccessfulTime"]}
+    ask world "jq -c '{status: (. | with_entries(if .value == \"\" or .value == [] then .value = null else . end))}'" telling json of body into raw
+    perform kubectl_telling with "patch cronjobs.batch " + cj["metadata"]["name"] + " -n " + cj["metadata"]["namespace"] + " --subresource=status --type=merge --patch-file=/dev/stdin", raw
+end
+
+# syncCronJob and sync for one CronJob and the Jobs it controls.
+ritual batch_reconcile cj, jobs
+    perform cron_clock into at
+    perform field with cj, "status", {} into st
+    perform field with st, "active", [] into active
+    perform field with st, "lastScheduleTime", "" into last_schedule
+    perform field with st, "lastSuccessfulTime", "" into last_success
+    let state = {"active": active, "lastScheduleTime": last_schedule, "lastSuccessfulTime": last_success, "changed": 0, "failed": 0, "done": 0}
+    let uids = []
+    let i = 1
+    while i <= length of jobs
+        let job = jobs[i]
+        let uid = job["metadata"]["uid"]
+        put uid into uids
+        perform batch_index with state["active"], uid into found
+        perform batch_finished with job into finished
+        if found == 0 and finished == ""
+            # The list may be older than our last status write: read again.
+            let fresh = {}
+            endure
+                perform kubectl with "get cronjobs.batch " + cj["metadata"]["name"] + " -n " + cj["metadata"]["namespace"] + " -o json" into raw
+                fresh = meaning of raw
+            when it hurts as pain
+                cry "cronjob batch: " + pain
+                give back 0
+            end
+            perform field with fresh, "status", {} into fresh_st
+            perform field with fresh_st, "active", [] into fresh_active
+            perform batch_index with fresh_active, uid into again
+            if again > 0
+                state["active"] = fresh_active
+                perform field with fresh_st, "lastScheduleTime", "" into fresh_last
+                state["lastScheduleTime"] = fresh_last
+                perform field with fresh_st, "lastSuccessfulTime", "" into fresh_success
+                state["lastSuccessfulTime"] = fresh_success
+            else
+                perform batch_event with cj, "Warning", "UnexpectedJob", "Saw a job that the controller did not create or forgot: " + job["metadata"]["name"]
+            end
+        else
+            if found > 0 and finished != ""
+                perform batch_without with state["active"], uid into kept
+                state["active"] = kept
+                perform batch_event with cj, "Normal", "SawCompletedJob", "Saw completed job: " + job["metadata"]["name"] + ", condition: " + finished
+                state["changed"] = 1
+            else
+                if finished == "Complete"
+                    perform field with job["status"], "completionTime", "" into completion
+                    if state["lastSuccessfulTime"] == ""
+                        state["lastSuccessfulTime"] = completion
+                        state["changed"] = 1
+                    end
+                    if completion != ""
+                        perform batch_seconds with completion into done_at
+                        perform batch_seconds with state["lastSuccessfulTime"] into last_at
+                        if done_at > last_at
+                            state["lastSuccessfulTime"] = completion
+                            state["changed"] = 1
+                        end
+                    end
+                end
+            end
+        end
+        recall cj jobs state uids i at
+        i = i + 1
+    end
+    let active = state["active"]
+    i = 1
+    while i <= length of active
+        let ref = active[i]
+        if place of ref["uid"] in uids == 0
+            let job = {}
+            endure
+                perform batch_get_job with ref["namespace"], ref["name"] into job
+            when it hurts as pain
+                cry "cronjob batch: " + pain
+                if state["changed"]
+                    perform batch_publish with cj, state
+                end
+                give back 0
+            end
+            if length of job == 0
+                perform batch_event with cj, "Normal", "MissingJob", "Active job went missing: " + ref["name"]
+                perform batch_without with state["active"], ref["uid"] into kept
+                state["active"] = kept
+                state["changed"] = 1
+            end
+        end
+        recall cj jobs state uids active i at
+        i = i + 1
+    end
+    perform field with cj["metadata"], "deletionTimestamp", "" into deleting
+    if deleting == ""
+        perform batch_schedule with cj, state, at into state
+    end
+    if state["failed"]
+        if state["changed"]
+            perform batch_publish with cj, state
+        end
+        give back 0
+    end
+    perform batch_cleanup with cj, jobs, state into state
+    if state["changed"]
+        perform batch_publish with cj, state
+    end
+end
+
+# The namespaces whose batch/v1 CronJobs this controller owns: every one,
+# or those CRONJOB_BATCH_NAMESPACES selects by label.
+ritual batch_namespaces
+    let selector = world "CRONJOB_BATCH_NAMESPACES"
+    if selector == "" or selector == "*"
+        give back {"all": 1}
+    end
+    perform cron_contains with selector, "'" into quoted
+    if quoted
+        cry "cronjob batch: CRONJOB_BATCH_NAMESPACES cannot contain a single quote"
+        give back {}
+    end
+    perform get_all with "namespaces -l '" + selector + "'" into items
+    let names = {}
+    let i = 1
+    while i <= length of items
+        names[items[i]["metadata"]["name"]] = 1
+        recall items names i
+        i = i + 1
+    end
+    give back names
+end
+
+ritual batch_once jobs
+    perform batch_namespaces into allowed
+    if length of allowed == 0
+        give back 0
+    end
+    perform kubectl with "get cronjobs.batch -A -o json" into raw
+    ask world "jq -c '.items |= map(.spec.jobTemplate |= tojson)'" telling raw into protected
+    let objects = (meaning of protected)["items"]
+    # getJobsToBeReconciled: Jobs whose controller reference names the CronJob.
+    let grouped = {}
+    let i = 1
+    while i <= length of jobs
+        perform batch_controller with jobs[i] into owner
+        if length of owner > 0
+            let key_ = jobs[i]["metadata"]["namespace"] + "/" + owner["name"]
+            perform field with grouped, key_, [] into children
+            put jobs[i] into children
+            grouped[key_] = children
+        end
+        recall jobs grouped i objects allowed
+        i = i + 1
+    end
+    i = 1
+    while i <= length of objects
+        let cj = objects[i]
+        let ns = cj["metadata"]["namespace"]
+        if place of "all" in allowed > 0 or place of ns in allowed > 0
+            perform field with grouped, ns + "/" + cj["metadata"]["name"], [] into children
+            endure
+                perform batch_reconcile with cj, children
+            when it hurts as pain
+                cry "cronjob batch: " + pain
+            end
+        end
+        recall objects grouped allowed i
+        i = i + 1
+    end
+end
+
 ritual cronjob_once
     note "zones" = {}
+    if world "CRONJOB_TUTORIAL" == "0"
+        if world "CRONJOB_BATCH" == "1"
+            perform get_all with "jobs.batch -A" into jobs
+            perform batch_once with jobs
+        end
+        give back 0
+    end
     perform kubectl with "get cronjobs.batch.tutorial.kubebuilder.io -A -o json" into raw
     ask world "jq -c '.items |= map(.spec.jobTemplate |= tojson)'" telling raw into protected
     note "cronjobs" = (meaning of protected)["items"]
     perform get_all with "jobs.batch -A" into jobs
+    note "jobs" = jobs
     note "grouped" = {}
     let i = 1
     while i <= length of jobs
@@ -837,6 +1482,9 @@ ritual cronjob_once
         end
         recall objects
         i = i + 1
+    end
+    if world "CRONJOB_BATCH" == "1"
+        perform batch_once with note "jobs"
     end
 end
 
