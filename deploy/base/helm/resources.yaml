@@ -30,7 +30,7 @@ metadata:
 spec:
   replicas: 1
   strategy:
-    type: Recreate
+    type: RollingUpdate
   selector:
     matchLabels:
       app: amaenetes-helm
@@ -45,6 +45,8 @@ spec:
         image: ghcr.io/tym83/amae:latest
         imagePullPolicy: Always
         command:
+        - python3
+        - /opt/amae/bin/helm_leader.py
         - /opt/amae/bin/helm-controller
         - --patience=0
         env:
@@ -96,6 +98,35 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
   name: amaenetes-helm-reader
+subjects:
+- kind: ServiceAccount
+  name: helm
+  namespace: amaenetes
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: helm-leader
+  namespace: amaenetes
+rules:
+- apiGroups:
+  - coordination.k8s.io
+  resources:
+  - leases
+  verbs:
+  - get
+  - create
+  - update
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: helm-leader
+  namespace: amaenetes
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: helm-leader
 subjects:
 - kind: ServiceAccount
   name: helm

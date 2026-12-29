@@ -797,8 +797,16 @@ fake kubectl с сохраняемым состоянием и потерей о
 
 `operators/helm.amae` ведёт HelmRelease `helm.amae.io/v1` через настоящий Helm:
 `upgrade --install --wait`, `status -o json`, `get values`, `rollback`, `uninstall`.
-Chart задаётся как `{repository, name, version}`, `{oci, version?}` либо `{path}`
-для каталога, доступного контроллеру. `values` остаётся исходным JSON, включая
+Если статус не называет chart (так ведёт себя Helm 4), chart, версию, ревизию и
+состояние контроллер берёт из одного вызова `get metadata`. Chart задаётся как
+`{repository, name, version}`, `{oci, version?}`, `{path}` для каталога, доступного
+контроллеру, или как
+`{git: {url: https://github.com/org/repo, ref: {branch: main}, path: charts/app}}`.
+В `ref` указывается одна ветка, тег или коммит, по умолчанию берётся HEAD.
+`secretRef: {name: auth}` внутри `git` читает `username` и `password` для HTTPS из
+Secret в namespace релиза. Учётные данные никогда не попадают в аргументы команд,
+а временные копии репозитория удаляются после согласования. Коммит записывается в
+`status.lastAttemptedSourceRevision`, и новый коммит запускает обновление. `values` остаётся исходным JSON, включая
 boolean/null. `interval` и `timeout` — целые секунды, по умолчанию 30 и 300.
 Число remediation retries для install/upgrade — от 0 до 10: не более `1 + retries`
 попыток за согласование. После каждой ошибки установки, включая последнюю,
@@ -820,14 +828,64 @@ boolean/null. `interval` и `timeout` — целые секунды, по умо
 [Манифест](kube/operators/helm.yaml) устанавливает CRD и контроллер в
 `amaenetes`. Он читает HelmRelease во всех namespace и может создавать и
 обновлять Events. Права на ресурсы chart выдаёт компонент `helm-target`
-(см. [Установка](#установка)). Ресурсы chart уровня кластера не поддерживаются.
+(см. [Установка](#установка)). Если chart содержит CRD, ClusterRole,
+ClusterRoleBinding или webhooks, добавьте в `components` своего overlay компонент
+`deploy/components/helm-cluster`. Он даёт контроллеру право управлять chart во всём
+кластере, поэтому подключайте его только для charts, которым доверяете; по
+умолчанию права остаются в пределах namespace. Поля `spec.install.crds` и
+`spec.upgrade.crds` принимают `Skip`, `Create` или `CreateReplace`; по умолчанию
+установка использует `Create`, а обновление — `Skip`. Эти правила относятся к
+каталогу `crds/` в chart, а CRD из шаблонов живут по обычным правилам Helm. `Create`
+не трогает уже существующие CRD, `CreateReplace` применяет их через server-side
+apply и ждёт, пока API-сервер их примет. CRD из `crds/` при uninstall остаются.
+
 Контроллер больше не использует фильтр `HELM_NAMESPACE`: перед finalizer и
 вызовом Helm он проверяет права и пишет Event `AccessDenied`, если прав нет.
-На все разрешённые namespace работает один экземпляр контроллера. Стратегия
-`Recreate` исключает перекрытие при обновлении Deployment; распределённой
-блокировки долгих операций Helm нет.
-`make kube` собирает бинарник; Dockerfile проверяет наличие `helm`, `jq` и `curl`
-в runtime-образе `alpine/k8s`.
+Deployment запускает `tools/helm_leader.py`, который выбирает один активный
+контроллер через Lease `amaenetes/helm-controller`, поэтому реплик может быть
+несколько и Deployment можно обновлять по одной реплике. Lease действует 30 секунд
+и продлевается каждые 5 секунд независимо от долгих вызовов Helm. Отдельный
+сторож завершает всю группу процессов контроллера, если завершился процесс-
+надзиратель или 15 секунд не было сердцебиения. Преемник ждёт, пока истечёт Lease.
+Прерванная операция Helm может оставить ревизию в состоянии pending; тогда
+действующие правила remediation выполняют rollback или uninstall и расходуют
+заданное число попыток. Остановленный релиз, как и раньше, возобновляется после
+изменения spec или аннотации сверки. `HELM_LEASE_NAMESPACE` и `HELM_LEASE_NAME`
+задают общий Lease, и все реплики, которые ведут одни и те же релизы, должны
+использовать один Lease. `make kube` собирает бинарник; в образ входят Helm,
+kubectl, jq, Python 3, PyYAML и Git. Адаптер ввода-вывода на Python разбирает
+типизированный YAML, забирает исходники chart, читает и пишет CRD и сравнивает
+дрейф, а согласование, remediation и запись статуса выполняет код на Amae.
+
+`spec.dependsOn` перечисляет ссылки `{name, namespace?}`; если namespace не указан,
+берётся namespace релиза. Релиз ждёт, пока у каждой зависимости будет Ready=True
+для её текущего поколения, а до тех пор пишет Ready=False с причиной
+`DependencyNotReady`. Цикл зависимостей, в том числе через другой релиз, даёт
+причину `DependencyCycle`. Ожидание зависимостей не расходует попытки remediation.
+
+`spec.valuesFrom` читает ConfigMaps и Secrets из namespace релиза. Каждая запись
+содержит `kind`, `name`, необязательные `valuesKey` (по умолчанию `values.yaml`),
+`targetPath` и `optional`. Ссылки сливаются по порядку, затем поверх них ложатся
+`values` из самого релиза, а значения с `targetPath` переопределяют их. В путях
+поддерживаются экранированные точки и индексы списков. Пропускаются только
+отсутствующие объекты с `optional`, а отсутствующие ключи и ошибки доступа
+завершают согласование ошибкой. Порядок слияния тот же, что
+[у Flux](https://fluxcd.io/flux/components/helm/helmreleases/#values-references).
+Значения читаются один раз за согласование, чтобы снимок был согласованным, а
+изменения в ссылках контроллер замечает на следующем интервале.
+
+`spec.suspend: true` приостанавливает обычное согласование, но удаление релиза по-
+прежнему выполняет uninstall. `spec.test.enable: true` запускает `helm test` после
+установки и обновления; неудачный тест считается ошибкой операции и проходит через
+те же ограниченные попытки remediation. `spec.driftDetection.mode` принимает
+`disabled` (по умолчанию), `warn` или `enabled`. Для неизменного исправного релиза
+контроллер сравнивает `helm get manifest` с живыми объектами через server-side
+`kubectl diff`. В режиме `warn` он пишет Event и условие `DriftDetected`, в режиме
+`enabled` применяет сохранённый манифест и проверяет результат. Ошибки API и
+сравнения дают `DriftCheckFailed`, и дрейф в этом случае не предполагается.
+Контроллер применяет манифест от своего field manager с перехватом конфликтов,
+поэтому не включайте исправление для полей, которыми намеренно управляет другой
+контроллер.
 
 ```yaml
 apiVersion: helm.amae.io/v1
@@ -842,14 +900,20 @@ spec:
   upgrade: {remediation: {retries: 1}}
 ```
 
-Для локального запуска задайте `KUBECONFIG`, `KUBE_CONTEXT` и
-запустите `build/helm-controller --patience=0`. `HELM_LOOKS=1` ограничивает запуск
+Для локального запуска задайте `KUBECONFIG`, `KUBE_CONTEXT` и запустите
+`HELM_IO="$PWD/tools/helm_io.py" python3 tools/helm_leader.py build/helm-controller --patience=0`.
+Прямой запуск бинарника обходит выбор лидера и годится только для изолированных
+тестов. Зависимости адаптера и тестов ставятся командой
+`python3 -m pip install -r tests/requirements-helm.txt`. `HELM_LOOKS=1` ограничивает запуск
 одним обзором; `HELM_INTERVAL` задаёт период опроса, по умолчанию 10 секунд.
 `HELM` и `KUBECTL` заменяют CLI в детерминированных тестах. Для чтения HelmRelease
 во всех namespace нужны права на уровне кластера. Стендовый скрипт
 `tests/helm_stand.py --stand-root <checkout-with-.stand> --output <evidence-dir>`
-использует локальный [chart hello](tests/charts/hello), оставляет ресурсы для
-проверки, не разворачивает CI-образ и не выполняет очистку.
+— прежний сценарий регрессии с одним процессом контроллера. Сценарий
+`tests/helm_features_stand.py --output <evidence-dir>` собирает контроллер в
+собственных подах стенда, проверяет возможности и удаляет свои namespace и
+помеченные ресурсы уровня кластера. С флагом `--cluster-only` он проверяет только
+обновление CRD и ClusterRole и регрессию версий chart.
 
 Исходный [fluxcd/pkg#934](https://github.com/fluxcd/pkg/issues/934) касается
 **GitRepository**, а не Helm: resourceVersion 2292287 уже сообщает о новом
@@ -964,7 +1028,7 @@ kubectl apply -k deploy/overlays/default
 доменов external-dns, а также остальные входные данные операторов по разделу
 «Операторы»: установка контроллера не создаёт их автоматически.
 
-Helm работает в одном экземпляре в `amaenetes`, читает HelmRelease во всех
+Helm выбирает лидера в `amaenetes`, читает HelmRelease во всех
 namespace и управляет ресурсами только там, где ему выдали права. Чтобы выдать
 права в существующем namespace `shop`, создайте
 `deploy/overlays/shop/kustomization.yaml`:
