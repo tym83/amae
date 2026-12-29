@@ -1,8 +1,21 @@
 /* Byte operations shared by hosted and freestanding builds. */
 #include "mem.h"
 #include <stdint.h>
+/* Eight bytes at a time where both sides are aligned to eight: a list of
+ * values or the memory of a WebAssembly instance is copied in an eighth of
+ * the steps, which counts under emulation. The stores are volatile, as the
+ * byte stores are, so that the compiler does not turn the loop into a call
+ * of memcpy, which is this function. Forwards, as before: memmove relies on
+ * it when the target lies below the source. */
+typedef uint64_t __attribute__((may_alias)) amae_word;
 void *amae_memcpy(void *dst, const void *src, size_t n) {
     volatile unsigned char *d = dst; const unsigned char *s = src;
+    if (n >= 16 && !(((uintptr_t)dst | (uintptr_t)src) & 7)) {
+        volatile amae_word *dw = dst; const amae_word *sw = src;
+        size_t words = n / 8;
+        for (size_t i = 0; i < words; i++) dw[i] = sw[i];
+        d += words * 8; s += words * 8; n -= words * 8;
+    }
     for (size_t i = 0; i < n; i++) d[i] = s[i];
     return dst;
 }
@@ -14,6 +27,13 @@ void *amae_memmove(void *dst, const void *src, size_t n) {
 }
 void *amae_memset(void *dst, int c, size_t n) {
     volatile unsigned char *d = dst;
+    if (n >= 16 && !((uintptr_t)dst & 7)) {
+        volatile amae_word *dw = dst;
+        amae_word x = (unsigned char)c * (amae_word)0x0101010101010101ULL;
+        size_t words = n / 8;
+        for (size_t i = 0; i < words; i++) dw[i] = x;
+        d += words * 8; n -= words * 8;
+    }
     for (size_t i = 0; i < n; i++) d[i] = (unsigned char)c;
     return dst;
 }

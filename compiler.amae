@@ -727,7 +727,41 @@ ritual tmp code
     note "tn" = note "tn" + 1
     let t = "t" + note "tn"
     perform out_fn with "    Value " + t + " = " + code + ";"
+    perform fast_line with code, t
     give back t
+end
+
+# The expression again for the fast path of runtime/fast.h: the same calls
+# as g_ functions that give up (the function returns 0) instead of doing
+# anything but whole numbers and bytes of a soul's own. One call it does not
+# know, and the expression has no fast path.
+ritual fast_line code, t
+    if note "fok" == 0
+        give back 0
+    end
+    if part 1 6 of code == "t_int("
+        perform out_ff with "    Value " + t + " = " + code + ";"
+        give back 0
+    end
+    let known = "t_var( t_bin( t_mach( t_mach1( t_low( t_load( t_neg( t_not("
+    let k = 1
+    let found = 0
+    while k <= words of known and not found
+        let head = word k of known
+        found = part 1 (length of head) of code == head
+        k = k + 1
+        recall code known t
+    end
+    if not found
+        note "fok" = 0
+        give back 0
+    end
+    perform out_ff with "    Value " + t + "; if (!g" + part 2 (length of code - 1) of code + ", &" + t + ")) return 0;"
+end
+
+ritual out_ff text
+    note "ffn" = note "ffn" + 1
+    note ("ff " + note "ffn") = text
 end
 
 ritual e_target
@@ -1360,6 +1394,7 @@ ritual e_and
     while going
         perform is_word with "and" into going
         if going
+            note "fok" = 0
             perform tmp with "t_int(0)" into both
             perform out_fn with "    if (t_truthy(" + a + ")) {"
             perform e_not into b
@@ -1377,6 +1412,7 @@ ritual e_or
     while going
         perform is_word with "or" into going
         if going
+            note "fok" = 0
             perform tmp with "t_int(1)" into either
             perform out_fn with "    if (!t_truthy(" + a + ")) {"
             perform e_and into b
@@ -1393,12 +1429,43 @@ end
 ritual begin_fn
     note "fn" = 0
     note "tn" = 0
+    note "ffn" = 0
+    note "fok" = 1
 end
 
 ritual end_fn result
     note "en" = note "en" + 1
     let name = "E" + note "en"
-    perform out_body with "static Value " + name + "(World *w, Soul *s) {"
+    # a number alone or a variable alone gains nothing from a fast path, and
+    # every one costs the image room (a kernel image fits a disk slot)
+    let fast = note "fok" == 1 and note "ffn" > 1
+    if fast
+        perform out_body with "static AMAE_HOT int F" + note "en" + "(World *w, Soul *s, Value *r) {"
+        perform out_body with "    (void)w; (void)s;"
+        let k = 1
+        while k <= note "ffn"
+            perform out_body with note ("ff " + k)
+            k = k + 1
+            recall name result fast
+        end
+        perform out_body with "    *r = " + result + ";"
+        perform out_body with "    return 1;"
+        perform out_body with "}"
+    end
+    if fast
+        # the fast path first; the runtime's way, in G, only when it gives
+        # up, so G is compiled as cold code, for size (a kernel image fits
+        # a disk slot)
+        perform out_body with "static AMAE_GIVEN_UP Value G" + note "en" + "(World *w, Soul *s);"
+        perform out_body with "static Value " + name + "(World *w, Soul *s) {"
+        perform out_body with "    Value r;"
+        perform out_body with "    if (F" + note "en" + "(w, s, &r)) return r;"
+        perform out_body with "    return G" + note "en" + "(w, s);"
+        perform out_body with "}"
+        perform out_body with "static AMAE_GIVEN_UP Value G" + note "en" + "(World *w, Soul *s) {"
+    else
+        perform out_body with "static Value " + name + "(World *w, Soul *s) {"
+    end
     perform out_body with "    (void)w; (void)s;"
     let i = 1
     while i <= note "fn"
@@ -3335,7 +3402,32 @@ soul compiler
     perform meet_the_author
 
     perform out_head with "/* Compiled from Amae by compiler.amae. */"
+    # the fast paths come with the runtime (runtime/fast.h); a runtime tree
+    # without them (an older one kept for comparison) builds the program
+    # with every F function giving up at once
+    perform out_head with "#if defined(__has_include)"
+    perform out_head with "#if __has_include(\"fast.h\")"
+    perform out_head with "#define AMAE_HAVE_FAST 1"
+    perform out_head with "#endif"
+    perform out_head with "#else"
+    perform out_head with "#define AMAE_HAVE_FAST 1"
+    perform out_head with "#endif"
+    perform out_head with "#ifdef AMAE_HAVE_FAST"
+    perform out_head with "#include \"fast.h\""
+    perform out_head with "#else"
     perform out_head with "#include \"amae.h\""
+    perform out_head with "#define AMAE_HOT inline __attribute__((unused))"
+    perform out_head with "#define AMAE_GIVEN_UP"
+    perform out_head with "#define AMAE_NO_FAST(...) 0"
+    perform out_head with "#define g_var AMAE_NO_FAST"
+    perform out_head with "#define g_bin AMAE_NO_FAST"
+    perform out_head with "#define g_mach AMAE_NO_FAST"
+    perform out_head with "#define g_mach1 AMAE_NO_FAST"
+    perform out_head with "#define g_low AMAE_NO_FAST"
+    perform out_head with "#define g_load AMAE_NO_FAST"
+    perform out_head with "#define g_neg AMAE_NO_FAST"
+    perform out_head with "#define g_not AMAE_NO_FAST"
+    perform out_head with "#endif"
     perform define_uses with "kinds used", "K", "kind"
     perform define_uses with "rituals used", "RT", "ritual"
     let made = note "c code"

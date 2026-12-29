@@ -14,7 +14,7 @@ static void *amae_calloc(size_t count, size_t size) {
 }
 static int64_t amae_atoll(const char *s) { return amae_strtoll(s, NULL, 10); }
 
-#define FADE 50
+#define FADE AMAE_FADE
 #define PASSION_FADE 50
 #define PRESENT 3
 #define DEFAULT_PATIENCE 10000000LL
@@ -141,13 +141,20 @@ static void free_value(Value v) {
 /* Values made during a step live until the step is over; anything kept
  * longer is copied to the heap, and the heap copy it replaces is freed only
  * when the step is over, so a value still in hand never disappears. */
-static void step_over(void) {
+static void step_over_all(void) {
     while (arena && arena->next) { Block *b = arena->next; arena->next = b->next; pf_free(b); }
     if (arena) arena->used = 0;
     for (size_t i = 0; i < ndoomed; i++) free_value(doomed[i]);
     ndoomed = 0;
     for (size_t i = 0; i < ntemps; i++) free_obj(temps[i]);
     ntemps = 0;
+}
+
+/* The round calls this after every soul's step; most steps leave nothing
+ * behind, and then there is nothing to free. */
+static inline void step_over(void) {
+    if (!ndoomed && !ntemps && (!arena || (!arena->used && !arena->next))) return;
+    step_over_all();
 }
 
 void drop(Value v) {
@@ -2910,7 +2917,8 @@ static int endure_pain(World *w, Soul *s) {
 static int attempt(World *w, Soul *s) {
     const Ins *now = current(w, s);
     pf_step(s->name, now ? now->line : 0, now ? unit_of(w, s)->file : 0);
-    int r = step_soul(w, s);
+    /* step_soul, with the instruction already in hand */
+    int r = !now ? step_soul(w, s) : !still_together(w, s) ? 1 : unit_of(w, s)->step(w, s);
     if (POISONED(w)) {
         w->poisoned = 0;
         if (endure_pain(w, s)) return 1;
@@ -3034,7 +3042,8 @@ static int one_round(World *w) {
     for (size_t k = 0; k < nalive; k++) {
         Soul *s = list[k];
         s->step++;
-        scars_now(s);
+        /* scars_now, asked here first: most steps owe no echo and no scar */
+        if (s->step >= s->echo_due || (s->nwounds && s->step >= s->scar_due)) scars_now(s);
         int pc = s->pc;
         if (s->style & (S_ANXIOUS | S_MANIA) && s->step % 4 == 0) {
             /* it spends this step asking whether the other is still there */
