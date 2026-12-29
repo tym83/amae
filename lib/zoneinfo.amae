@@ -1,0 +1,604 @@
+# Time zones of the IANA database, read from the TZif files of
+# /usr/share/zoneinfo and computed the way Go's time package computes them,
+# so that a time in a zone is the one kube-controller-manager computes for a
+# CronJob's spec.timeZone, daylight saving time included.
+#
+# zone_load name -> a zone, or {"error": message} as time.LoadLocation fails
+# zone_lookup zone, at -> [offset, start, end], Location.lookup of Go
+# zone_civil zone, at -> [year, month, day, hour, minute, second, weekday]
+# zone_date zone, [year, month, day, hour, minute, second] -> Unix seconds, time.Date of Go
+#
+# Every time is a whole number of Unix seconds. CRONJOB_ZONEINFO names another
+# directory of TZif files for tests; /usr/share/zoneinfo is the default.
+
+ritual zone_alpha
+    give back 0 - 9223372036854775807 - 1
+end
+
+ritual zone_omega
+    give back 9223372036854775807
+end
+
+ritual zone_utc
+    give back {"name": "UTC", "tx": [], "ix": [], "off": [0], "dst": [0], "first": 0, "rule": {}}
+end
+
+ritual zone_be32 data, o
+    let v = (byte o of data) * 16777216 + (byte (o + 1) of data) * 65536 + (byte (o + 2) of data) * 256 + (byte (o + 3) of data)
+    if v >= 2147483648
+        v = v - 4294967296
+    end
+    give back v
+end
+
+ritual zone_be64 data, o
+    perform zone_be32 with data, o into high
+    perform zone_be32 with data, o + 4 into low_
+    if low_ < 0
+        low_ = low_ + 4294967296
+    end
+    give back high * 4294967296 + low_
+end
+
+ritual zone_magic data, o
+    if length of data < o + 44
+        give back 0
+    end
+    give back (byte o of data) == 84 and (byte (o + 1) of data) == 90 and (byte (o + 2) of data) == 105 and (byte (o + 3) of data) == 102
+end
+
+# The six counts of a header: isutcnt, isstdcnt, leapcnt, timecnt, typecnt, charcnt.
+ritual zone_counts data, o
+    let counts = []
+    let i = 0
+    while i < 6
+        perform zone_be32 with data, o + 20 + i * 4 into n
+        put n into counts
+        recall data o counts i
+        i = i + 1
+    end
+    give back counts
+end
+
+# The footer is ASCII; any other byte makes it unusable, as Go's tzset finds it.
+ritual zone_ascii data, from_, to_
+    let printable = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"
+    let s = ""
+    let i = from_
+    while i < to_
+        let c = byte i of data
+        if c < 32 or c > 126
+            give back ""
+        end
+        s = s + printable[c - 31]
+        recall data from_ to_ printable s i
+        i = i + 1
+    end
+    give back s
+end
+
+ritual zone_parse data, name
+    let bad = {"error": "malformed time zone information for " + name}
+    perform zone_magic with data, 0 into fine
+    if not fine
+        give back bad
+    end
+    let version = byte 4 of data
+    perform zone_counts with data, 0 into n
+    let o = 0
+    let width = 4
+    if version >= 50
+        o = 44 + n[4] * 4 + n[4] + n[5] * 6 + n[6] + n[3] * 8 + n[2] + n[1]
+        perform zone_magic with data, o into fine
+        if not fine
+            give back bad
+        end
+        perform zone_counts with data, o into n
+        width = 8
+    end
+    o = o + 44
+    let size = n[4] * width + n[4] + n[5] * 6 + n[6] + n[3] * (width + 4) + n[2] + n[1]
+    if n[5] == 0 or length of data < o + size
+        give back bad
+    end
+    let tx = []
+    let ix = []
+    let i = 0
+    while i < n[4]
+        if width == 8
+            perform zone_be64 with data, o + i * 8 into t
+        else
+            perform zone_be32 with data, o + i * 4 into t
+        end
+        put t into tx
+        let k = byte (o + n[4] * width + i) of data
+        if k >= n[5]
+            give back bad
+        end
+        put k into ix
+        recall data name bad n o width tx ix i size
+        i = i + 1
+    end
+    o = o + n[4] * width + n[4]
+    let off = []
+    let dst = []
+    i = 0
+    while i < n[5]
+        perform zone_be32 with data, o + i * 6 into offset
+        put offset into off
+        put (byte (o + i * 6 + 4) of data) != 0 into dst
+        recall data name n o tx ix off dst i size width
+        i = i + 1
+    end
+    o = o + size - n[4] * width - n[4]
+    let extend = ""
+    if length of data - o > 2 and (byte o of data) == 10 and (byte (length of data - 1) of data) == 10
+        perform zone_ascii with data, o + 1, length of data - 1 into extend
+    end
+    if length of tx == 0
+        perform zone_alpha into alpha
+        tx = [alpha]
+        ix = [0]
+    end
+    # lookupFirstZone: zone 0 unless a transition uses it, then the first
+    # standard zone before the first transition's zone, then any standard one.
+    let first_ = 0
+    if place of 0 in ix > 0
+        let found = -1
+        if dst[ix[1] + 1]
+            let z = ix[1] - 1
+            while z >= 0 and found < 0
+                if not dst[z + 1]
+                    found = z
+                end
+                recall dst z found
+                z = z - 1
+            end
+        end
+        let z = 0
+        while z < length of dst and found < 0
+            if not dst[z + 1]
+                found = z
+            end
+            recall dst z found
+            z = z + 1
+        end
+        if found >= 0
+            first_ = found
+        end
+    end
+    perform zone_rule with extend into rule
+    give back {"name": name, "tx": tx, "ix": ix, "off": off, "dst": dst, "first": first_, "rule": rule}
+end
+
+ritual zone_load name
+    if name == "" or name == "UTC" or name == "Local"
+        perform zone_utc into z
+        give back z
+    end
+    if name[1] == "/" or name[1] == "\\"
+        give back {"error": "time: invalid location name"}
+    end
+    perform zone_dotdot with name into dotted
+    if dotted
+        give back {"error": "time: invalid location name"}
+    end
+    let root = "/usr/share/zoneinfo"
+    if world "CRONJOB_ZONEINFO" != ""
+        root = world "CRONJOB_ZONEINFO"
+    end
+    let data = bytes 0
+    endure
+        read bytes file root + "/" + name into data
+    when it hurts as pain
+        give back {"error": "unknown time zone " + name}
+    end
+    perform zone_parse with data, name into z
+    give back z
+end
+
+# Go refuses a name with ".." anywhere in it.
+ritual zone_dotdot name
+    let i = 1
+    while i < length of name
+        if name[i] == "." and name[i + 1] == "."
+            give back 1
+        end
+        recall name i
+        i = i + 1
+    end
+    give back 0
+end
+
+# tzsetNum: a decimal from low to high, and the rest of s.
+ritual zone_num s, low, high
+    let n = 0
+    let i = 1
+    while i <= length of s
+        if s[i] < "0" or s[i] > "9"
+            if i == 1 or n < low
+                give back []
+            end
+            give back [n, part i (length of s) of s]
+        end
+        n = n * 10 + number of s[i]
+        if n > high
+            give back []
+        end
+        recall s low high n i
+        i = i + 1
+    end
+    if length of s == 0 or n < low
+        give back []
+    end
+    give back [n, ""]
+end
+
+# tzsetName: a name of at least three letters, or one in angle brackets.
+ritual zone_name s
+    if length of s == 0
+        give back []
+    end
+    if s[1] != "<"
+        let i = 1
+        while i <= length of s
+            if (s[i] >= "0" and s[i] <= "9") or s[i] == "," or s[i] == "-" or s[i] == "+"
+                if i < 4
+                    give back []
+                end
+                give back [part 1 (i - 1) of s, part i (length of s) of s]
+            end
+            recall s i
+            i = i + 1
+        end
+        if length of s < 3
+            give back []
+        end
+        give back [s, ""]
+    end
+    let i = 1
+    while i <= length of s
+        if s[i] == ">"
+            give back [part 2 (i - 1) of s, part (i + 1) (length of s) of s]
+        end
+        recall s i
+        i = i + 1
+    end
+    give back []
+end
+
+# tzsetOffset: [+|-]hh[:mm[:ss]] in seconds, and the rest.
+ritual zone_offset s
+    if length of s == 0
+        give back []
+    end
+    let negative = 0
+    if s[1] == "+" or s[1] == "-"
+        negative = s[1] == "-"
+        s = part 2 (length of s) of s
+    end
+    perform zone_num with s, 0, 168 into got
+    if length of got == 0
+        give back []
+    end
+    let total = got[1] * 3600
+    s = got[2]
+    let step = 60
+    while length of s > 0 and s[1] == ":" and step >= 1
+        perform zone_num with part 2 (length of s) of s, 0, 59 into got
+        if length of got == 0
+            give back []
+        end
+        total = total + got[1] * step
+        s = got[2]
+        recall total s step negative
+        step = step / 60
+    end
+    if negative
+        total = 0 - total
+    end
+    give back [total, s]
+end
+
+# tzsetRule: Jn, n or Mm.w.d, then an optional /time. A rule is [kind, day,
+# week, month, time] with kind 1 Julian, 2 day of year, 3 month-week-day.
+ritual zone_rule_part s
+    if length of s == 0
+        give back []
+    end
+    let rule = []
+    if s[1] == "J"
+        perform zone_num with part 2 (length of s) of s, 1, 365 into got
+        if length of got == 0
+            give back []
+        end
+        rule = [1, got[1], 0, 0]
+        s = got[2]
+    else
+        if s[1] == "M"
+            perform zone_num with part 2 (length of s) of s, 1, 12 into month_
+            if length of month_ == 0 or length of month_[2] == 0 or month_[2][1] != "."
+                give back []
+            end
+            perform zone_num with part 2 (length of month_[2]) of month_[2], 1, 5 into week
+            if length of week == 0 or length of week[2] == 0 or week[2][1] != "."
+                give back []
+            end
+            perform zone_num with part 2 (length of week[2]) of week[2], 0, 6 into day_
+            if length of day_ == 0
+                give back []
+            end
+            rule = [3, day_[1], week[1], month_[1]]
+            s = day_[2]
+        else
+            perform zone_num with s, 0, 365 into got
+            if length of got == 0
+                give back []
+            end
+            rule = [2, got[1], 0, 0]
+            s = got[2]
+        end
+    end
+    if length of s == 0 or s[1] != "/"
+        put 7200 into rule
+        give back [rule, s]
+    end
+    perform zone_offset with part 2 (length of s) of s into got
+    if length of got == 0
+        give back []
+    end
+    put got[1] into rule
+    give back [rule, got[2]]
+end
+
+# The TZ string of the footer, parsed once: {} when there is none or Go's
+# tzset would refuse it, so the last transition stays in force.
+ritual zone_rule s
+    perform zone_name with s into label_
+    if length of label_ == 0
+        give back {}
+    end
+    perform zone_offset with label_[2] into got
+    if length of got == 0
+        give back {}
+    end
+    let standard = 0 - got[1]
+    s = got[2]
+    if length of s == 0 or s[1] == ","
+        give back {"fixed": 1, "std": standard}
+    end
+    perform zone_name with s into label_
+    if length of label_ == 0
+        give back {}
+    end
+    s = label_[2]
+    let daylight = standard + 3600
+    if length of s > 0 and s[1] != ","
+        perform zone_offset with s into got
+        if length of got == 0
+            give back {}
+        end
+        daylight = 0 - got[1]
+        s = got[2]
+    end
+    if length of s == 0
+        s = ",M3.2.0,M11.1.0"
+    end
+    if s[1] != "," and s[1] != ";"
+        give back {}
+    end
+    perform zone_rule_part with part 2 (length of s) of s into opening
+    if length of opening == 0 or length of opening[2] == 0 or opening[2][1] != ","
+        give back {}
+    end
+    perform zone_rule_part with part 2 (length of opening[2]) of opening[2] into closing
+    if length of closing == 0 or length of closing[2] > 0
+        give back {}
+    end
+    give back {"fixed": 0, "std": standard, "dst": daylight, "open": opening[1], "close": closing[1]}
+end
+
+ritual zone_leap y
+    give back y % 4 == 0 and (y % 100 != 0 or y % 400 == 0)
+end
+
+ritual zone_month_days m, y
+    let lengths = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+    if m == 2
+        perform zone_leap with y into leap
+        if leap
+            give back 29
+        end
+    end
+    give back lengths[m]
+end
+
+# tzruleTime: seconds from the start of the year to the rule, in UTC.
+ritual zone_rule_time y, rule, offset
+    perform zone_leap with y into leap
+    let s = 0
+    if rule[1] == 1
+        s = (rule[2] - 1) * 86400
+        if leap and rule[2] >= 60
+            s = s + 86400
+        end
+    end
+    if rule[1] == 2
+        s = rule[2] * 86400
+    end
+    if rule[1] == 3
+        let mon = rule[4]
+        let m1 = (mon + 9) % 12 + 1
+        let yy0 = y
+        if mon <= 2
+            yy0 = yy0 - 1
+        end
+        let yy1 = yy0 / 100
+        let yy2 = yy0 % 100
+        let dow = ((26 * m1 - 2) / 10 + 1 + yy2 + yy2 / 4 + yy1 / 4 - 2 * yy1) % 7
+        let d = rule[2] - dow
+        if d < 0
+            d = d + 7
+        end
+        perform zone_month_days with mon, y into days
+        let i = 1
+        while i < rule[3] and d + 7 < days
+            d = d + 7
+            recall d days rule i mon leap
+            i = i + 1
+        end
+        let before_ = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334]
+        d = d + before_[mon]
+        if leap and mon > 2
+            d = d + 1
+        end
+        s = d * 86400
+    end
+    give back s + rule[5] - offset
+end
+
+ritual zone_days_from_civil y, m, d
+    if m <= 2
+        y = y - 1
+    end
+    let era = y / 400
+    let yoe = y - era * 400
+    let shift = 9
+    if m > 2
+        shift = 0 - 3
+    end
+    let doy = (153 * (m + shift) + 2) / 5 + d - 1
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+    give back era * 146097 + doe - 719468
+end
+
+ritual zone_civil_from_days z
+    z = z + 719468
+    let era = z / 146097
+    let doe = z - era * 146097
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
+    let y = yoe + era * 400
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+    let mp = (5 * doy + 2) / 153
+    let d = doy - (153 * mp + 2) / 5 + 1
+    let m = mp + 3
+    if mp >= 10
+        m = mp - 9
+    end
+    if m <= 2
+        y = y + 1
+    end
+    give back [y, m, d]
+end
+
+# tzset: the zone a footer rule gives at a time after the last transition.
+ritual zone_rule_at rule, last, at
+    perform zone_omega into omega
+    if rule["fixed"]
+        give back [rule["std"], last, omega]
+    end
+    let days = at / 86400
+    perform zone_civil_from_days with days into date_
+    perform zone_days_from_civil with date_[1], 1, 1 into year_start
+    # Go takes the remainder towards zero, which matters only before 1970.
+    let rest = at % 86400
+    if at < 0 and rest != 0
+        rest = rest - 86400
+    end
+    let ysec = (days - year_start) * 86400 + rest
+    let ystart = at - ysec
+    perform zone_rule_time with date_[1], rule["open"], rule["std"] into opening
+    perform zone_rule_time with date_[1], rule["close"], rule["dst"] into closing
+    let standard = rule["std"]
+    let daylight = rule["dst"]
+    if closing < opening
+        let swap = opening
+        opening = closing
+        closing = swap
+        swap = standard
+        standard = daylight
+        daylight = swap
+    end
+    if ysec < opening
+        give back [standard, ystart, opening + ystart]
+    end
+    if ysec >= closing
+        give back [standard, closing + ystart, ystart + 365 * 86400]
+    end
+    give back [daylight, opening + ystart, closing + ystart]
+end
+
+ritual zone_lookup zone, at
+    perform zone_alpha into alpha
+    perform zone_omega into omega
+    let tx = zone["tx"]
+    let count_ = length of tx
+    if count_ == 0 or at < tx[1]
+        let finish = omega
+        if count_ > 0
+            finish = tx[1]
+        end
+        give back [zone["off"][zone["first"] + 1], alpha, finish]
+    end
+    let finish = omega
+    let lo = 1
+    let hi = count_ + 1
+    while hi - lo > 1
+        let m = (lo + hi) / 2
+        if at < tx[m]
+            finish = tx[m]
+            hi = m
+        else
+            lo = m
+        end
+        recall tx at finish lo hi count_ zone
+    end
+    if lo == count_ and length of zone["rule"] > 0
+        perform zone_rule_at with zone["rule"], tx[lo], at into ruled
+        give back ruled
+    end
+    give back [zone["off"][zone["ix"][lo] + 1], tx[lo], finish]
+end
+
+ritual zone_civil zone, at
+    perform zone_lookup with zone, at into found
+    let local = at + found[1]
+    let days = local / 86400
+    let secs = local - days * 86400
+    perform zone_civil_from_days with days into date_
+    put secs / 3600 into date_
+    put secs % 3600 / 60 into date_
+    put secs % 60 into date_
+    put (days + 4) % 7 into date_
+    give back date_
+end
+
+# time.Date: fields out of range carry over, and a wall time that a
+# transition skips or repeats is resolved the way Go resolves it.
+ritual zone_date zone, wall
+    let y = wall[1]
+    let mi = wall[5]
+    let s = wall[6]
+    let m0 = wall[2] - 1
+    y = y + m0 / 12
+    m0 = m0 % 12
+    mi = mi + s / 60
+    s = s % 60
+    let h = wall[4] + mi / 60
+    mi = mi % 60
+    let d = wall[3] + h / 24
+    h = h % 24
+    perform zone_days_from_civil with y, m0 + 1, 1 into days
+    let unix = (days + d - 1) * 86400 + h * 3600 + mi * 60 + s
+    perform zone_lookup with zone, unix into found
+    let offset = found[1]
+    if offset != 0
+        let utc = unix - offset
+        if utc < found[2] or utc >= found[3]
+            perform zone_lookup with zone, utc into found
+            offset = found[1]
+        end
+        unix = unix - offset
+    end
+    give back unix
+end

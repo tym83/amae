@@ -1,9 +1,14 @@
-# The kubebuilder book's CronJob reconciler, including its UTC cron parser.
+# The kubebuilder book's CronJob reconciler, with spec.timeZone.
 written by "amae"
 deterministic
 learn "kube.amae"
+learn "zoneinfo.amae"
 
-# Only short cron tokens are assembled character by character.
+# The schedule is parsed and stepped the way github.com/robfig/cron/v3, the
+# library kube-controller-manager uses, parses and steps it, in the zone of
+# spec.timeZone, so a run that daylight saving time skips or repeats is
+# skipped or taken once, as the built-in controller does.
+
 ritual split_token text, separator
     let pieces = []
     let piece = ""
@@ -22,145 +27,541 @@ ritual split_token text, separator
     give back pieces
 end
 
-ritual cron_number text, names
-    if place of text in names > 0
-        give back names[text]
-    end
-    if length of text == 0
-        give back -1
-    end
+# strings.Fields: words separated by any run of white space.
+ritual cron_fields text
+    let blank = [" ", meaning of "\"\\t\"", "\n", meaning of "\"\\r\"", meaning of "\"\\u000b\"", meaning of "\"\\f\""]
+    let pieces = []
+    let piece = ""
     let i = 1
     while i <= length of text
-        if text[i] < "0" or text[i] > "9"
-            give back -1
+        if place of text[i] in blank > 0
+            if piece != ""
+                put piece into pieces
+            end
+            piece = ""
+        else
+            piece = piece + text[i]
         end
-        recall text names
+        recall text blank pieces piece
         i = i + 1
     end
-    if length of text > 9
-        give back -1
+    if piece != ""
+        put piece into pieces
     end
-    give back number of text
+    give back pieces
 end
 
-ritual cron_field text, low, high, names
-    perform split_token with text, "," into pieces
-    let selected = {}
-    let star = 0
+# strings.TrimSpace.
+ritual cron_trim text
+    let blank = [" ", meaning of "\"\\t\"", "\n", meaning of "\"\\r\"", meaning of "\"\\u000b\"", meaning of "\"\\f\""]
+    let a = 1
+    let b = length of text
+    while a <= b and place of text[a] in blank > 0
+        recall text blank a b
+        a = a + 1
+    end
+    while b >= a and place of text[b] in blank > 0
+        recall text blank a b
+        b = b - 1
+    end
+    if a > b
+        give back ""
+    end
+    give back part a b of text
+end
+
+# strconv.Atoi as robfig's mustParseInt uses it: [number] or [-1, error].
+ritual cron_int text
+    let digits = text
+    let negative = 0
+    if length of digits > 0 and (digits[1] == "+" or digits[1] == "-")
+        negative = digits[1] == "-"
+        digits = part 2 (length of digits) of digits
+    end
+    let syntax = "failed to parse int from " + text + ": strconv.Atoi: parsing " + json of text + ": invalid syntax"
+    if length of digits == 0
+        give back [-1, syntax]
+    end
     let i = 1
-    while i <= length of pieces
-        perform split_token with pieces[i], "/" into stepped
-        if length of stepped > 2
-            give back {}
+    while i <= length of digits
+        if digits[i] < "0" or digits[i] > "9"
+            give back [-1, syntax]
         end
-        let stride = 1
-        if length of stepped == 2
-            perform cron_number with stepped[2], {} into stride
-        end
-        if stride <= 0
-            give back {}
-        end
-        let a = low
-        let b = high
-        if stepped[1] == "*"
-            star = 1
-        else
+        recall text digits i syntax negative
+        i = i + 1
+    end
+    while length of digits > 1 and digits[1] == "0"
+        digits = part 2 (length of digits) of digits
+        recall digits text negative
+    end
+    if length of digits > 19 or (length of digits == 19 and digits > "9223372036854775807")
+        give back [-1, "failed to parse int from " + text + ": strconv.Atoi: parsing " + json of text + ": value out of range"]
+    end
+    let n = number of digits
+    if negative and n > 0
+        give back [-1, "negative number (-" + n + ") not allowed: " + text]
+    end
+    give back [n]
+end
+
+ritual cron_value text, names
+    perform lowered with text into low_
+    if place of low_ in names > 0
+        give back [names[low_]]
+    end
+    perform cron_int with text into got
+    give back got
+end
+
+# getRange and getField: a list of 64 flags, one per value from 0, and a
+# 65th flag for robfig's star bit; or [error].
+ritual cron_field text, low, high, names
+    let bits = []
+    let i = 0
+    while i <= 64
+        put 0 into bits
+        recall bits i text low high names
+        i = i + 1
+    end
+    perform split_token with text, "," into ranges
+    i = 1
+    while i <= length of ranges
+        let expr = ranges[i]
+        if expr != ""
+            perform split_token with expr, "/" into stepped
             perform split_token with stepped[1], "-" into bounds
-            if length of bounds > 2
-                give back {}
-            end
-            perform cron_number with bounds[1], names into a
-            b = a
-            if length of bounds == 2
-                perform cron_number with bounds[2], names into b
+            let star = 0
+            let first_ = low
+            let last_ = high
+            if bounds[1] == "*" or bounds[1] == "?"
+                star = 1
             else
-                if length of stepped == 2
-                    b = high
+                perform cron_value with bounds[1], names into got
+                if length of got > 1
+                    give back [got[2]]
+                end
+                first_ = got[1]
+                last_ = first_
+                if length of bounds == 2
+                    perform cron_value with bounds[2], names into got
+                    if length of got > 1
+                        give back [got[2]]
+                    end
+                    last_ = got[1]
+                end
+                if length of bounds > 2
+                    give back ["too many hyphens: " + expr]
                 end
             end
+            let stride = 1
+            if length of stepped == 2
+                perform cron_int with stepped[2] into got
+                if length of got > 1
+                    give back [got[2]]
+                end
+                stride = got[1]
+                if length of bounds == 1
+                    last_ = high
+                end
+                if stride > 1
+                    star = 0
+                end
+            end
+            if length of stepped > 2
+                give back ["too many slashes: " + expr]
+            end
+            if first_ < low
+                give back ["beginning of range (" + first_ + ") below minimum (" + low + "): " + expr]
+            end
+            if last_ > high
+                give back ["end of range (" + last_ + ") above maximum (" + high + "): " + expr]
+            end
+            if first_ > last_
+                give back ["beginning of range (" + first_ + ") beyond end of range (" + last_ + "): " + expr]
+            end
+            if stride == 0
+                give back ["step of range should be a positive number: " + expr]
+            end
+            let n = first_
+            while n <= last_
+                bits[n + 1] = 1
+                recall bits n last_ stride star
+                n = n + stride
+            end
+            if star
+                bits[65] = 1
+            end
         end
-        if a < low or b > high or b < a
-            give back {}
-        end
-        recall text low high names pieces selected star i
-        let n = a
-        while n <= b
-            selected["" + n] = 1
-            recall text low high names pieces selected star i b stride
-            n = n + stride
-        end
-        recall text low high names pieces selected star
+        recall text low high names bits ranges i
         i = i + 1
     end
-    give back {"values": selected, "star": star}
+    give back bits
 end
 
-ritual cron_parse expression
-    perform lowered with expression into expression
-    let macros = {"@hourly": "0 * * * *", "@daily": "0 0 * * *", "@midnight": "0 0 * * *", "@weekly": "0 0 * * 0", "@monthly": "0 0 1 * *", "@yearly": "0 0 1 1 *", "@annually": "0 0 1 1 *"}
-    if place of expression in macros > 0
-        expression = macros[expression]
+ritual cron_all low, high
+    perform cron_field with "*", low, high, {} into bits
+    give back bits
+end
+
+ritual cron_one value
+    perform cron_field with "" + value, value, value, {} into bits
+    give back bits
+end
+
+# time.ParseDuration for @every, in whole nanoseconds: [nanoseconds] or [-1, error].
+ritual cron_duration text
+    let units = {"ns": 1, "us": 1000, "µs": 1000, "μs": 1000, "ms": 1000000, "s": 1000000000, "m": 60000000000, "h": 3600000000000}
+    let bad = [-1, "time: invalid duration " + json of text]
+    let s = text
+    let negative = 0
+    if length of s > 0 and (s[1] == "+" or s[1] == "-")
+        negative = s[1] == "-"
+        s = part 2 (length of s) of s
     end
-    if words of expression != 5
-        give back []
+    if s == "0"
+        give back [0]
+    end
+    if s == ""
+        give back bad
+    end
+    let total = 0
+    while length of s > 0
+        let whole_ = ""
+        let fraction = ""
+        let i = 1
+        while i <= length of s and s[i] >= "0" and s[i] <= "9"
+            whole_ = whole_ + s[i]
+            recall s whole_ i text units bad negative total
+            i = i + 1
+        end
+        if i <= length of s and s[i] == "."
+            i = i + 1
+            while i <= length of s and s[i] >= "0" and s[i] <= "9"
+                fraction = fraction + s[i]
+                recall s whole_ fraction i text units bad negative total
+                i = i + 1
+            end
+        end
+        if whole_ == "" and fraction == ""
+            give back bad
+        end
+        let unit = ""
+        while i <= length of s and s[i] != "." and (s[i] < "0" or s[i] > "9")
+            unit = unit + s[i]
+            recall s whole_ fraction unit i text units bad negative total
+            i = i + 1
+        end
+        if unit == ""
+            give back [-1, "time: missing unit in duration " + json of text]
+        end
+        if place of unit in units == 0
+            give back [-1, "time: unknown unit " + json of unit + " in duration " + json of text]
+        end
+        if length of whole_ > 18
+            give back bad
+        end
+        let scale = units[unit]
+        let amount = 0
+        if whole_ != ""
+            amount = number of whole_ * scale
+        end
+        let tenth = scale
+        let k = 1
+        while k <= length of fraction and tenth > 1
+            tenth = tenth / 10
+            amount = amount + (number of fraction[k]) * tenth
+            recall fraction tenth amount k s i text units bad negative total
+            k = k + 1
+        end
+        total = total + amount
+        s = part i (length of s) of s
+        recall text units bad negative total s
+    end
+    if negative
+        total = 0 - total
+    end
+    give back [total]
+end
+
+# The schedule of spec.schedule in the zone, or {"error": message} with the
+# words robfig gives. A TZ= or CRON_TZ= prefix names the zone itself.
+ritual cron_schedule expression, zone
+    if length of expression == 0
+        give back {"error": "empty spec string"}
+    end
+    let spec = expression
+    if (length of spec > 3 and part 1 3 of spec == "TZ=") or (length of spec > 8 and part 1 8 of spec == "CRON_TZ=")
+        let space = 0
+        let equals = 0
+        let i = length of spec
+        while i >= 1
+            if spec[i] == " "
+                space = i
+            end
+            if spec[i] == "="
+                equals = i
+            end
+            recall spec space equals i
+            i = i - 1
+        end
+        if space == 0
+            give back {"error": "a TZ= prefix needs a schedule after it: " + spec}
+        end
+        let name = ""
+        if space > equals + 1
+            name = part (equals + 1) (space - 1) of spec
+        end
+        perform cron_zone with name into zone
+        if place of "error" in zone > 0
+            give back {"error": "provided bad location " + name + ": " + zone["error"]}
+        end
+        perform cron_trim with part space (length of spec) of spec into spec
+    end
+    perform cron_all with 0, 59 into minutes
+    perform cron_all with 0, 23 into hours
+    perform cron_all with 1, 31 into doms
+    perform cron_all with 1, 12 into months
+    perform cron_all with 0, 6 into dows
+    perform cron_one with 0 into zero
+    if length of spec > 0 and spec[1] == "@"
+        if spec == "@yearly" or spec == "@annually"
+            perform cron_one with 1 into first_
+            give back {"kind": "spec", "zone": zone, "second": zero, "minute": zero, "hour": zero, "dom": first_, "month": first_, "dow": dows}
+        end
+        if spec == "@monthly"
+            perform cron_one with 1 into first_
+            give back {"kind": "spec", "zone": zone, "second": zero, "minute": zero, "hour": zero, "dom": first_, "month": months, "dow": dows}
+        end
+        if spec == "@weekly"
+            give back {"kind": "spec", "zone": zone, "second": zero, "minute": zero, "hour": zero, "dom": doms, "month": months, "dow": zero}
+        end
+        if spec == "@daily" or spec == "@midnight"
+            give back {"kind": "spec", "zone": zone, "second": zero, "minute": zero, "hour": zero, "dom": doms, "month": months, "dow": dows}
+        end
+        if spec == "@hourly"
+            give back {"kind": "spec", "zone": zone, "second": zero, "minute": zero, "hour": hours, "dom": doms, "month": months, "dow": dows}
+        end
+        if length of spec > 7 and part 1 7 of spec == "@every "
+            perform cron_duration with part 8 (length of spec) of spec into got
+            if length of got > 1
+                give back {"error": "failed to parse duration " + spec + ": " + got[2]}
+            end
+            # Every: at least a second, rounded down to whole seconds.
+            let delay = got[1] / 1000000000
+            if got[1] < 1000000000
+                delay = 1
+            end
+            give back {"kind": "every", "zone": zone, "delay": delay}
+        end
+        give back {"error": "unrecognized descriptor: " + spec}
+    end
+    perform cron_fields with spec into fields_
+    if length of fields_ != 5
+        let shown = ""
+        let i = 1
+        while i <= length of fields_
+            if i > 1
+                shown = shown + " "
+            end
+            shown = shown + fields_[i]
+            recall fields_ shown i
+            i = i + 1
+        end
+        give back {"error": "expected exactly 5 fields, found " + length of fields_ + ": [" + shown + "]"}
     end
     let limits = [[0, 59], [0, 23], [1, 31], [1, 12], [0, 6]]
-    let months = {"jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6, "jul": 7, "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12}
+    let months_ = {"jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6, "jul": 7, "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12}
     let weekdays = {"sun": 0, "mon": 1, "tue": 2, "wed": 3, "thu": 4, "fri": 5, "sat": 6}
-    let parsed = []
+    let keys_ = ["minute", "hour", "dom", "month", "dow"]
+    let made = {"kind": "spec", "zone": zone, "second": zero}
     let i = 1
     while i <= 5
         let names = {}
         if i == 4
-            names = months
+            names = months_
         end
         if i == 5
             names = weekdays
         end
-        perform cron_field with word i of expression, limits[i][1], limits[i][2], names into item
-        if length of item == 0
-            give back []
+        perform cron_field with fields_[i], limits[i][1], limits[i][2], names into bits
+        if length of bits == 1
+            give back {"error": bits[1]}
         end
-        put item into parsed
-        recall expression limits months weekdays parsed
+        made[keys_[i]] = bits
+        recall fields_ limits months_ weekdays keys_ made i
         i = i + 1
     end
-    give back parsed
+    give back made
 end
 
-# Advance by days/hours/minutes, never scan every minute of a distant year.
-# Eight years includes the leap day gap across a non-leap century.
-ritual cron_next parsed, after_
-    let candidate = (after_ / 60 + 1) * 60
-    let limit = candidate + 366 * 86400 * 8
-    while candidate <= limit
-        perform stamp_of with candidate into stamp
-        let month_ = number of part 6 7 of stamp
-        let day_ = number of part 9 10 of stamp
-        let weekday = (candidate / 86400 + 4) % 7
-        let dom = place of ("" + day_) in parsed[3]["values"] > 0
-        let dow = place of ("" + weekday) in parsed[5]["values"] > 0
-        let matches = dom or dow
-        if parsed[3]["star"] or parsed[5]["star"]
-            matches = dom and dow
+# The kubebuilder tutorial's parser entry point: the schedule in UTC, or []
+# when robfig refuses it.
+ritual cron_parse expression
+    perform zone_utc into utc
+    perform cron_schedule with expression, utc into made
+    if place of "error" in made > 0
+        give back []
+    end
+    give back made
+end
+
+# Zones are read once a look; the clock of a long-lived controller must see
+# a tzdata update at its next look.
+ritual cron_zone name
+    let zones = {}
+    endure
+        zones = note "zones"
+    when it hurts as pain
+        zones = {}
+    end
+    if place of name in zones > 0
+        give back zones[name]
+    end
+    perform zone_load with name into zone
+    zones[name] = zone
+    note "zones" = zones
+    give back zone
+end
+
+ritual cron_day_matches sched, c
+    let dom = sched["dom"][c[3] + 1]
+    let dow = sched["dow"][c[7] + 1]
+    if sched["dom"][65] or sched["dow"][65]
+        give back dom and dow
+    end
+    give back dom or dow
+end
+
+# SpecSchedule.Next of robfig/cron v3.0.1, step for step: the first
+# activation after after_, or the zero time of Go, -62135596800, when none
+# comes within five years.
+ritual cron_next sched, after_
+    if sched["kind"] == "every"
+        give back after_ + sched["delay"]
+    end
+    let zone = sched["zone"]
+    let t = after_ + 1
+    let added = 0
+    perform zone_civil with zone, t into c
+    let year_limit = c[1] + 5
+    while 1
+        perform zone_civil with zone, t into c
+        if c[1] > year_limit
+            give back 0 - 62135596800
         end
-        if place of ("" + month_) in parsed[4]["values"] == 0 or not matches
-            candidate = (candidate / 86400 + 1) * 86400
-        else
-            let hour_ = candidate % 86400 / 3600
-            let minute_ = candidate % 3600 / 60
-            if place of ("" + hour_) in parsed[2]["values"] == 0
-                candidate = (candidate / 3600 + 1) * 3600
-            else
-                if place of ("" + minute_) in parsed[1]["values"] > 0
-                    give back candidate
-                end
-                candidate = candidate + 60
+        let wrapped = 0
+        while not wrapped and not sched["month"][c[2] + 1]
+            if not added
+                added = 1
+                let wall = [c[1], c[2], 1, 0, 0, 0]
+                perform zone_date with zone, wall into t
+                perform zone_civil with zone, t into c
             end
+            let wall = [c[1], c[2] + 1, c[3], c[4], c[5], c[6]]
+            perform zone_date with zone, wall into t
+            perform zone_civil with zone, t into c
+            if c[2] == 1
+                wrapped = 1
+            end
+            recall sched zone t added c wrapped year_limit
         end
-        recall parsed candidate limit
+        perform cron_day_matches with sched, c into matches
+        while not wrapped and not matches
+            if not added
+                added = 1
+                let wall = [c[1], c[2], c[3], 0, 0, 0]
+                perform zone_date with zone, wall into t
+                perform zone_civil with zone, t into c
+            end
+            let wall = [c[1], c[2], c[3] + 1, c[4], c[5], c[6]]
+            perform zone_date with zone, wall into t
+            perform zone_civil with zone, t into c
+            # Midnight moved by daylight saving time is moved back to midnight.
+            if c[4] != 0
+                if c[4] > 12
+                    t = t + (24 - c[4]) * 3600
+                else
+                    t = t - c[4] * 3600
+                end
+                perform zone_civil with zone, t into c
+            end
+            if c[3] == 1
+                wrapped = 1
+            end
+            perform cron_day_matches with sched, c into matches
+            recall sched zone t added c wrapped matches year_limit
+        end
+        while not wrapped and not sched["hour"][c[4] + 1]
+            if not added
+                added = 1
+                let wall = [c[1], c[2], c[3], c[4], 0, 0]
+                perform zone_date with zone, wall into t
+            end
+            t = t + 3600
+            perform zone_civil with zone, t into c
+            if c[4] == 0
+                wrapped = 1
+            end
+            recall sched zone t added c wrapped year_limit
+        end
+        while not wrapped and not sched["minute"][c[5] + 1]
+            if not added
+                added = 1
+                t = t - t % 60
+            end
+            t = t + 60
+            perform zone_civil with zone, t into c
+            if c[5] == 0
+                wrapped = 1
+            end
+            recall sched zone t added c wrapped year_limit
+        end
+        while not wrapped and not sched["second"][c[6] + 1]
+            added = 1
+            t = t + 1
+            perform zone_civil with zone, t into c
+            if c[6] == 0
+                wrapped = 1
+            end
+            recall sched zone t added c wrapped year_limit
+        end
+        if not wrapped
+            give back t
+        end
+        recall sched zone t added year_limit
+    end
+end
+
+ritual cron_contains text, piece
+    let n = length of piece
+    let i = 1
+    while i + n - 1 <= length of text
+        if part i (i + n - 1) of text == piece
+            give back 1
+        end
+        recall text piece n i
+        i = i + 1
     end
     give back 0
+end
+
+# The zone of spec.timeZone, UTC without one, or {"error": message} in the
+# words of kube-controller-manager's UnknownTimeZone event.
+ritual cron_spec_zone object
+    perform field with object["spec"], "timeZone", "" into name
+    if name == ""
+        perform zone_utc into utc
+        give back utc
+    end
+    perform lowered with name into low_
+    if low_ == "local"
+        give back {"error": "invalid timeZone: " + json of name + ": timeZone must be an explicit time zone as defined in https://www.iana.org/time-zones"}
+    end
+    perform cron_zone with name into zone
+    if place of "error" in zone > 0
+        give back {"error": "invalid timeZone: " + json of name + ": " + zone["error"]}
+    end
+    give back zone
 end
 
 ritual cron_clock
@@ -329,9 +730,19 @@ ritual reconcile_cronjob object, jobs
     if suspended
         give back 0
     end
-    perform cron_parse with object["spec"]["schedule"] into parsed
-    if length of parsed == 0
-        perform cron_event with object, "Warning", "InvalidSchedule", "Cannot parse cron schedule"
+    perform cron_spec_zone with object into zone
+    if place of "error" in zone > 0
+        perform cron_event with object, "Warning", "UnknownTimeZone", zone["error"]
+        give back 0
+    end
+    perform cron_contains with object["spec"]["schedule"], "TZ" into prefixed
+    if prefixed
+        perform cron_event with object, "Warning", "InvalidSchedule", "cannot use TZ or CRON_TZ in schedule, use timeZone field instead"
+        give back 0
+    end
+    perform cron_schedule with object["spec"]["schedule"], zone into parsed
+    if place of "error" in parsed > 0
+        perform cron_event with object, "Warning", "InvalidSchedule", "unparseable schedule: " + json of object["spec"]["schedule"] + " : " + parsed["error"]
         give back 0
     end
     perform cron_clock into at
@@ -344,8 +755,8 @@ ritual reconcile_cronjob object, jobs
         earliest = at - deadline
     end
     perform cron_next with parsed, at into upcoming
-    if upcoming == 0
-        perform cron_event with object, "Warning", "InvalidSchedule", "No matching time in the next eight years"
+    if upcoming <= at
+        perform cron_event with object, "Warning", "InvalidSchedule", "No matching time in the next five years"
         give back 0
     end
     if upcoming - at < note "sleep"
@@ -385,6 +796,7 @@ ritual reconcile_cronjob object, jobs
 end
 
 ritual cronjob_once
+    note "zones" = {}
     perform kubectl with "get cronjobs.batch.tutorial.kubebuilder.io -A -o json" into raw
     ask world "jq -c '.items |= map(.spec.jobTemplate |= tojson)'" telling raw into protected
     note "cronjobs" = (meaning of protected)["items"]
@@ -434,11 +846,19 @@ soul cronjob
         note "every" = number of world "CRONJOB_INTERVAL"
     end
     note "look" = 0
+    # CRONJOB_LEASE names the Lease that elects the leader, namespace/name.
+    note "lease namespace" = "amaenetes"
+    note "lease name" = "cronjob"
+    if world "CRONJOB_LEASE" != ""
+        perform split_token with world "CRONJOB_LEASE", "/" into lease
+        note "lease namespace" = lease[1]
+        note "lease name" = lease[2]
+    end
     note "identity" = world "HOSTNAME" + "-" + whole of (now * 1000000)
     mark looking
     note "sleep" = note "every"
     endure
-        perform hold_lease with "amaenetes", "cronjob", note "identity", 30 into holder
+        perform hold_lease with note "lease namespace", note "lease name", note "identity", 30 into holder
         if holder == note "identity"
             perform cronjob_once
         end
