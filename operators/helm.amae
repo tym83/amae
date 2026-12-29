@@ -23,6 +23,17 @@ ritual helm_ask args
     give back said
 end
 
+# IO adapters preserve YAML types and keep credentials out of shell arguments.
+ritual helm_io action, body
+    let helper = world "HELM_IO"
+    if helper == ""
+        helper = "/opt/amae/bin/helm_io.py"
+    end
+    perform helm_quote with helper into quoted
+    ask world "python3 " + quoted + " " + action telling body into result
+    give back result
+end
+
 ritual helm_event object, kind_, reason, message
     endure
         perform tell_event with object, kind_, reason, message, "helm"
@@ -53,6 +64,10 @@ end
 
 # The chart reference, its repository and version, and a name for history.
 ritual chart_parts chart_spec
+    if place of "git" in chart_spec > 0
+        let prepared = note "git source"
+        give back {"ref": prepared["path"], "repo": "", "name": "", "version": ""}
+    end
     let ref = ""
     let repo = ""
     let name = ""
@@ -84,6 +99,9 @@ ritual compose_status old, outcome, generation, stamp
     status["observedGeneration"] = generation
     status["lastHandledReconcileAt"] = outcome["requested"]
     status["lastAttemptedRevision"] = outcome["attempted"]
+    if note "git source" != {}
+        status["lastAttemptedSourceRevision"] = (note "git source")["revision"]
+    end
     status["failures"] = outcome["failures"]
     status["installFailures"] = outcome["installFailures"]
     status["upgradeFailures"] = outcome["upgradeFailures"]
@@ -143,6 +161,15 @@ end
 
 # The raw object is kept separately so booleans/null in values survive Amae JSON.
 ritual desired_values
+    if note "values snapshot" != ""
+        give back note "values snapshot"
+    end
+    perform field with (meaning of note "object raw")["spec"], "valuesFrom", [] into refs
+    if length of refs > 0
+        perform helm_io with "values", note "object raw" into value
+        note "values snapshot" = value
+        give back value
+    end
     ask world "jq -c '.spec.values // {}'" telling note "object raw" into value
     give back value
 end
@@ -153,6 +180,13 @@ ritual read_release ns, name
         perform helm_ask with "status " + name + " -n " + ns + " -o json" into raw
         ask world "jq -c '{exists:1, revision:.version, state:.info.status, version:.chart.metadata.version, chart:.chart.metadata.name}'" telling raw into normalized
         result = meaning of normalized
+        # Helm 4 omits the embedded chart from status; metadata is explicit.
+        if result["version"] == ""
+            perform helm_ask with "get metadata " + name + " -n " + ns + " -o json" into metadata_raw
+            # Take revision, state and chart from one metadata observation.
+            ask world "jq -ce 'select(.revision != null and .status != null and .version != null and .chart != null) | {exists:1, revision:(.revision | tonumber), state:.status, version:.version, chart:.chart}'" telling metadata_raw into metadata_json
+            result = meaning of metadata_json
+        end
     when it hurts as pain
         ask world "jq -r 'contains(\"release: not found\")'" telling json of pain into absent
         if absent != "true"
@@ -189,7 +223,18 @@ ritual do_upgrade
     write want to file path_
     let err = ""
     endure
+        perform field with w["object"]["spec"], "install", {} into install
+        perform field with w["object"]["spec"], "upgrade", {} into upgrade
+        if place of "crds" in install > 0 or place of "crds" in upgrade > 0
+            perform helm_io with "crds", json of {"object": w["object"], "mode": w["mode"], "parts": parts} into ignored
+            args = args + " --skip-crds"
+        end
         perform helm_ask with args + " -n " + w["ns"] + " -f " + path_ + " --wait --timeout " + w["timeout"] + "s" into said
+        perform field with w["object"]["spec"], "test", {} into tests
+        perform field with tests, "enable", 0 into enabled
+        if enabled
+            perform helm_ask with "test " + w["name"] + " -n " + w["ns"] + " --timeout " + w["timeout"] + "s" into said
+        end
     when it hurts as pain
         err = pain
     end
@@ -300,7 +345,26 @@ ritual operate object
     w["acted"] = 0
     w["remediated"] = 0
     w["error"] = ""
+    w["blocked"] = ""
     note "work" = w
+    perform dependency_check with object, [] into blocked
+    if blocked != ""
+        w["blocked"] = blocked
+        note "work" = w
+        give back 1
+    end
+    endure
+        perform desired_values into prepared_values
+        if place of "git" in object["spec"]["chart"] > 0
+            perform helm_io with "git", note "object raw" into prepared
+            note "git source" = meaning of prepared
+        end
+    when it hurts as pain
+        w = note "work"
+        w["blocked"] = "SourceNotReady"
+        note "work" = w
+        give back 1
+    end
     # A failed/pending revision is not a safe rollback target.
     if mode == "Upgrade" and current["state"] != "deployed"
         perform helm_ask with "history " + meta["name"] + " -n " + meta["namespace"] + " -o json" into history_
@@ -314,13 +378,21 @@ ritual operate object
     perform field with old, "observedGeneration", 0 into observed
     perform annotation with object, "reconcile.fluxcd.io/requestedAt" into requested
     perform field with old, "lastHandledReconcileAt", "" into handled
-    if current["state"] == "deployed" and observed == meta["generation"] and requested == handled
+    ask world "jq -r 'any(.conditions[]?; .type == \"Ready\" and .status == \"True\")'" telling json of old into was_ready
+    if was_ready == "true" and current["state"] == "deployed" and observed == meta["generation"] and requested == handled
         perform values_match with meta["namespace"], meta["name"] into same
         perform chart_parts with object["spec"]["chart"] into parts
+        if note "git source" != {}
+            perform field with old, "lastAttemptedSourceRevision", "" into previous
+            if previous != (note "git source")["revision"]
+                same = 0
+            end
+        end
         if same and (parts["version"] == "" or parts["version"] == current["version"])
             w = note "work"
             w["success"] = 1
             note "work" = w
+            perform check_drift with object
             give back 1
         end
     end
@@ -337,6 +409,17 @@ end
 # a conflict does not repeat the Helm mutation or trust another writer's Ready.
 ritual observed_outcome fresh
     let w = note "work"
+    if w["blocked"] != ""
+        perform field with fresh, "status", {} into old
+        perform field with old, "history", [] into hist
+        let latest = {}
+        if length of hist > 0
+            latest = hist[1]
+        end
+        perform annotation with fresh, "reconcile.fluxcd.io/requestedAt" into requested
+        perform field with old, "lastAttemptedRevision", "" into attempted
+        give back {"requested": requested, "attempted": attempted, "failures": w["failures"], "installFailures": w["installFailures"], "upgradeFailures": w["upgradeFailures"], "history": latest, "conditions": [{"type": "Ready", "status": "False", "reason": w["blocked"], "message": w["blocked"]}]}
+    end
     perform read_release with w["ns"], w["name"] into current
     let reason = w["mode"] + "Stalled"
     let ready_s = "False"
@@ -379,6 +462,9 @@ ritual observed_outcome fresh
     end
     perform annotation with fresh, "reconcile.fluxcd.io/requestedAt" into requested
     let conds = [{"type": "Ready", "status": ready_s, "reason": reason, "message": message}, {"type": "Released", "status": ready_s, "reason": reason, "message": message}, {"type": "Remediated", "status": rem_status, "reason": rem_reason, "message": ""}]
+    if note "drift condition" != {}
+        put note "drift condition" into conds
+    end
     give back {"requested": requested, "attempted": attempted, "failures": failures, "installFailures": w["installFailures"], "upgradeFailures": w["upgradeFailures"], "history": hist, "conditions": conds}
 end
 
@@ -443,6 +529,85 @@ ritual may_manage object
     give back allowed
 end
 
+# Traverse the complete dependency graph for cycles, then check current Ready.
+ritual dependency_check object, visiting
+    let ns = object["metadata"]["namespace"]
+    let key = ns + "/" + object["metadata"]["name"]
+    if place of key in visiting > 0
+        give back "DependencyCycle"
+    end
+    if length of visiting >= 100
+        give back "DependencyGraphTooDeep"
+    end
+    put key into visiting
+    perform field with object["spec"], "dependsOn", [] into deps
+    let i = 1
+    let result = ""
+    while i <= length of deps
+        perform field with deps[i], "namespace", ns into dep_ns
+        let dep_name = deps[i]["name"]
+        let graph = note "dependency graph"
+        let j = 1
+        let found = 0
+        while j <= length of graph
+            if graph[j]["metadata"]["namespace"] == dep_ns and graph[j]["metadata"]["name"] == dep_name
+                found = 1
+                perform dependency_check with graph[j], visiting into why
+                if why == "DependencyCycle" or why == "DependencyGraphTooDeep"
+                    give back why
+                end
+            end
+            recall object visiting ns key deps i result dep_ns dep_name graph j found
+            j = j + 1
+        end
+        if found == 0
+            result = "DependencyNotReady"
+        else
+            perform helm_quote with dep_name into quoted_name
+            perform helm_quote with dep_ns into quoted_ns
+            perform kubectl with "get helmreleases.helm.amae.io " + quoted_name + " -n " + quoted_ns + " -o json" into raw
+            # Conditions are scoped separately by jq, so use the root generation.
+            ask world "jq -r '.metadata.generation as $g | (.metadata.deletionTimestamp == null) and (.status.observedGeneration == $g) and any(.status.conditions[]?; .type == \"Ready\" and .status == \"True\" and .observedGeneration == $g)'" telling raw into ready
+            if ready != "true"
+                result = "DependencyNotReady"
+            end
+        end
+        recall object visiting ns key deps i result
+        i = i + 1
+    end
+    give back result
+end
+
+ritual check_drift object
+    perform field with object["spec"], "driftDetection", {} into config
+    perform field with config, "mode", "disabled" into mode
+    if mode == "disabled"
+        give back 0
+    end
+    let condition = {"type": "DriftDetected", "status": "False", "reason": "NoDrift", "message": "Live objects match the Helm manifest"}
+    endure
+        perform helm_io with "drift", note "object raw" into raw
+        let result = meaning of raw
+        if result["detected"]
+            condition["status"] = "True"
+            condition["reason"] = "DriftDetected"
+            condition["message"] = "Live objects differ from the Helm manifest"
+            perform helm_event with object, "Warning", "DriftDetected", condition["message"]
+            if result["corrected"]
+                condition["status"] = "False"
+                condition["reason"] = "DriftCorrected"
+                condition["message"] = "Restored objects from the Helm manifest"
+                perform helm_event with object, "Normal", "DriftCorrected", condition["message"]
+            end
+        end
+    when it hurts as pain
+        condition = {"type": "DriftDetected", "status": "Unknown", "reason": "DriftCheckFailed", "message": "Could not compare or correct live resources"}
+        perform helm_event with object, "Warning", "DriftCheckFailed", condition["message"]
+    end
+    note "drift condition" = condition
+    give back 1
+end
+
 ritual reconcile_hr listed
     perform may_manage with listed into allowed
     if not allowed
@@ -451,11 +616,18 @@ ritual reconcile_hr listed
     let meta = listed["metadata"]
     perform kubectl with "get helmreleases.helm.amae.io " + meta["name"] + " -n " + meta["namespace"] + " -o json" into raw
     note "object raw" = raw
+    note "values snapshot" = ""
+    note "git source" = {}
+    note "drift condition" = {}
     let object = meaning of raw
     meta = object["metadata"]
     perform field with meta, "deletionTimestamp", "" into dying
     if dying != ""
         perform finalize_hr with object
+        give back 0
+    end
+    perform field with object["spec"], "suspend", 0 into suspended
+    if suspended
         give back 0
     end
     perform finalizer with object, 0
@@ -497,9 +669,18 @@ ritual reconcile_hr listed
     give back wrote
 end
 
+ritual cleanup_source
+    if note "git source" != {}
+        perform helm_quote with (note "git source")["directory"] into directory
+        ask world "rm -rf -- " + directory into removed
+        note "git source" = {}
+    end
+end
+
 ritual helm_once
     perform kubectl with "get helmreleases.helm.amae.io -A -o json" into raw
     let items = (meaning of raw)["items"]
+    note "dependency graph" = items
     let i = 1
     while i <= length of items
         endure
@@ -507,15 +688,17 @@ ritual helm_once
         when it hurts as pain
             cry "helm reconcile: " + pain
         end
+        perform cleanup_source
         recall items i
         i = i + 1
     end
     give back 1
 end
 
-# One controller process for all bound namespaces. Recreate avoids overlapping
-# Deployment rollouts; a short lease cannot protect a long blocking Helm call.
+# The deployment runs this process under helm_leader.py: a renewable Lease
+# and an independent watchdog cover long blocking Helm calls and descendants.
 soul helm
+    note "git source" = {}
     note "look" = 0
     mark looking
     endure

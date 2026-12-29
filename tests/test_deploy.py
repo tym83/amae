@@ -48,8 +48,11 @@ class Deploy(unittest.TestCase):
                     ns = field(doc, 'namespace')
                     self.assertIn((sa, ns), accounts)
                     self.assertTrue(any(re.search(r'subjects:\n- kind: ServiceAccount\n  name: '+re.escape(sa)+r'\n  namespace: '+re.escape(ns)+r'\n', b) for b in bindings), sa)
-                    for binary in re.findall(r'/opt/amae/bin/([\w-]+)', doc):
-                        self.assertIn('-o /out/' + binary, docker)
+                    for binary in re.findall(r'/opt/amae/bin/([\w.-]+)', doc):
+                        if binary.endswith('.py'):
+                            self.assertIn('tools/' + binary, docker)
+                        else:
+                            self.assertIn('-o /out/' + binary, docker)
                     self.assertEqual(re.findall(r'image: (.+)', doc), ['ghcr.io/tym83/amae:' + image])
                 self.assertFalse(any('name: amaenetes-helm\n' in b and '\nkind: RoleBinding\n' in b for b in bindings))
                 if overlay.name == 'default-scheduler':
@@ -83,3 +86,13 @@ patches:
         self.assertIn('metadata:\n  name: amaenetes-helm\n  namespace: shop', binding)
         self.assertIn('subjects:\n- kind: ServiceAccount\n  name: helm\n  namespace: amaenetes', binding)
         self.assertEqual(re.findall(r'image: (.+)', '\n'.join(docs)), ['ghcr.io/tym83/amae:test-pinned'] * 9)
+
+    def test_helm_cluster_permissions_are_opt_in(self):
+        default = render(ROOT / 'deploy/overlays/default')
+        self.assertNotIn('name: amaenetes-helm-cluster', default)
+        with tempfile.TemporaryDirectory(dir=ROOT / 'deploy/overlays') as tmp:
+            Path(tmp, 'kustomization.yaml').write_text("apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nresources: [../default]\ncomponents: [../../components/helm-cluster]\n")
+            full = render(tmp)
+        self.assertIn('name: amaenetes-helm-cluster', full)
+        self.assertIn('/opt/amae/bin/helm_leader.py', full)
+        self.assertIn('coordination.k8s.io', full)
