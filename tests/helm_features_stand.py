@@ -156,9 +156,26 @@ def main():
         return o.get('status', {}).get('observedGeneration') == o['metadata']['generation'] and any(
             c['type'] == 'Ready' and c['status'] == 'True' for c in o.get('status', {}).get('conditions', []))
 
+    def table():
+        # Built from JSON: kubectl custom-columns drops every row once one release lacks status.
+        rows = [('RELEASE', 'READY', 'REASON', 'CHART', 'REVISION', 'SOURCE')]
+        for o in json.loads(kube('get', RESOURCE, '-n', ns, '-o', 'json', check=False) or '{"items": []}')['items']:
+            status = o.get('status', {})
+            ready = next((c for c in status.get('conditions', []) if c['type'] == 'Ready'), {})
+            last = (status.get('history') or [{}])[0]
+            rows.append((o['metadata']['name'], ready.get('status', '-'), ready.get('reason', '-'), last.get('chart', '-'),
+                         str(last.get('revision', '-')), (status.get('lastAttemptedSourceRevision') or '-')[:12]))
+        return ''.join('%-11s %-6s %-17s %-18s %-9s %s\n' % row for row in rows)
+
     def record(name):
         results.append({'scenario': name, 'result': 'PASS'})
         (out / 'results.json').write_text(json.dumps(results, indent=2))
+        print('== ' + name, flush=True)
+        # The terminal shows the evidence the recording illustrates; JSON keeps all of it.
+        print(table(), end='')
+        events = json.loads(kube('get', 'events', '-n', ns, '--sort-by=.lastTimestamp', '-o', 'json', check=False) or '{"items": []}')['items']
+        for e in [e for e in events if e.get('involvedObject', {}).get('kind') == 'HelmRelease'][-4:]:
+            print('  event %s/%s: %s' % (e['involvedObject']['name'], e.get('reason'), (e.get('message') or '')[:70]))
         print(name + ': PASS', flush=True)
         (out / (name + '.json')).write_text(kube('get', RESOURCE, '-n', ns, '-o', 'json'))
 
@@ -251,6 +268,7 @@ def main():
         cluster['spec']['driftDetection'] = {'mode': 'enabled'}; apply(cluster)
         wait_for('drift configuration', lambda: ready('cluster'))
         kube('scale', 'deployment/cluster', '-n', ns, '--replicas=3')
+        print('scaled deployment/cluster to 3 replicas by hand; the release says 2', flush=True)
         wait_for('drift corrected', lambda: json.loads(kube('get', 'deployment', 'cluster', '-n', ns, '-o', 'json'))['spec']['replicas'] == 2)
         wait_for('drift event', lambda: any(e.get('reason') == 'DriftCorrected' for e in json.loads(kube('get', 'events', '-n', ns, '-o', 'json'))['items']))
         record('drift-correction')
@@ -263,7 +281,9 @@ def main():
         pods = json.loads(kube('get', 'pods', '-n', ns, '-l', 'app=controller', '-o', 'json'))['items']
         active = next(p['metadata']['name'] for p in pods if holder.startswith(p['metadata']['name'] + '-'))
         kube('delete', 'pod', active, '-n', ns, '--wait=false')
+        print('upgrade hook running; deleting lease holder pod ' + active, flush=True)
         wait_for('new lease holder', lambda: json.loads(kube('get', 'lease', 'helm-controller', '-n', ns, '-o', 'json'))['spec']['holderIdentity'] != holder)
+        print('new lease holder: ' + json.loads(kube('get', 'lease', 'helm-controller', '-n', ns, '-o', 'json'))['spec']['holderIdentity'], flush=True)
         wait_for('upgrade recovered', lambda: ready('cluster'), timeout=420)
         record('leader-killed-mid-upgrade')
     finally:
