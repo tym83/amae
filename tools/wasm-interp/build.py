@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Builds lib/wasm.amae from the pieces next to this file.
 
-The interpreter's run loop is one `if` tree over the handler number of each
-predecoded instruction. The handlers are written here once, as Amae
-statements, with a weight that says how often the instruction runs in the
-shared/wasm mix and the golden programs; they are numbered from the most
-frequent, and the tree splits them so that each side carries about half the
-weight, so a frequent instruction is found after few comparisons. The
-pieces *.amae.in name handlers as {{NAME}} and the tree as {{DISPATCH}}.
+The interpreter's run loop goes from handler to handler by the handler
+number of each predecoded instruction: every handler is a numbered moment,
+`mark handler N`, and ends with `return to handler <number of the next
+instruction>`. The handlers are written here once, as Amae statements, with
+a weight that says how often the instruction runs in the shared/wasm mix and
+the golden programs; they are numbered from the most frequent. The pieces
+*.amae.in name handlers as {{NAME}} and the run loop as {{DISPATCH}}.
 
     python3 tools/wasm-interp/build.py            writes lib/wasm.amae
     python3 tools/wasm-interp/build.py --check    fails if lib/wasm.amae differs
@@ -358,34 +358,22 @@ def numbering():
     return {name: i for i, (name, _, _) in enumerate(order)}, order
 
 
-def tree(order, lo, hi, indent):
-    """Dispatch over handler numbers lo..hi-1: a split that puts about half
-    the weight on each side, so frequent handlers sit near the top."""
+JUMP = 'return to handler byte (ps shr 20) of code'
+
+
+def dispatch(order, indent):
+    """The run loop: each handler is the numbered moment `handler N`, and
+    every handler that goes on to the next instruction ends by returning to
+    the handler of that instruction, chosen by its number, so a wasm
+    instruction costs its own statements and one jump."""
     pad = '    ' * indent
-    if hi - lo == 1:
-        name, _, body = order[lo]
-        out = [f'{pad}# {name}']
-        out += [pad + line for line in body]
-        if body[-1] not in ('return to halted',) and not body[-1].startswith('return to '):
-            out.append(pad + 'return to next')
-        elif body[-1] == 'return to halted':
-            pass
-        return out
-    total = sum(w for _, w, _ in order[lo:hi])
-    acc, split = 0, lo + 1
-    for i in range(lo, hi - 1):
-        acc += order[i][1]
-        split = i + 1
-        if acc * 2 >= total:
-            break
-    out = []
-    if split - lo == 1:
-        out.append(f'{pad}if byte (ps shr 20) of code == {lo}')
-    else:
-        out.append(f'{pad}if byte (ps shr 20) of code < {split}')
-    out += tree(order, lo, split, indent + 1)
-    out.append(f'{pad}end')
-    out += tree(order, split, hi, indent)
+    out = [pad + JUMP]
+    for i, (name, _, body) in enumerate(order):
+        out.append(f'{pad}mark handler {i}')
+        out.append(f'{pad}# {name}')
+        out += [pad + (JUMP if line == 'return to next' else line) for line in body]
+        if not body[-1].startswith('return to '):
+            out.append(pad + JUMP)
     return out
 
 
@@ -448,7 +436,7 @@ def build():
     pieces = sorted(HERE.glob('*.amae.in'))
     text = '\n'.join(p.read_text().strip('\n') + '\n' for p in pieces)
     text = bounded_leb(text)
-    text = text.replace('{{DISPATCH}}', '\n'.join(tree(order, 0, len(order), 2)))
+    text = text.replace('{{DISPATCH}}', '\n'.join(dispatch(order, 2)))
     for name, i in numbers.items():
         text = text.replace('{{' + name + '}}', str(i))
     left = re.findall(r'\{\{\w+\}\}', text)

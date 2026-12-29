@@ -3275,1130 +3275,957 @@ ritual wasm_run m, inst, budget
     durable grown = bytes 8
     endure
         mark next
-        if byte (ps shr 20) of code < 4
-            if byte (ps shr 20) of code < 2
-                if byte (ps shr 20) of code == 0
-                    # LGET
-                    put u64 (u64 (fp + (u32 ((ps shr 20) + 4) of code)) of stk) at (ps band 1048575) in stk
-                    ps = ps + 16777224
-                    return to next
-                end
-                # CONST
-                put u64 (u64 ((ps shr 20) + 8) of code) at (ps band 1048575) in stk
-                ps = ps + 16777224
-                return to next
-            end
-            if byte (ps shr 20) of code == 2
-                # ADD32
-                put u64 (low 32 of ((u64 ((ps band 1048575) - 16) of stk) +% (u64 ((ps band 1048575) - 8) of stk))) at ((ps band 1048575) - 16) in stk
-                ps = ps + 16777208
-                return to next
-            end
-            # LGETADD
-            put u64 (low 32 of ((u64 (fp + (u32 ((ps shr 20) + 4) of code)) of stk) +% (u32 ((ps shr 20) + 8) of code))) at (ps band 1048575) in stk
-            ps = ps + 16777224
-            return to next
+        return to handler byte (ps shr 20) of code
+        mark handler 0
+        # LGET
+        put u64 (u64 (fp + (u32 ((ps shr 20) + 4) of code)) of stk) at (ps band 1048575) in stk
+        ps = ps + 16777224
+        return to handler byte (ps shr 20) of code
+        mark handler 1
+        # CONST
+        put u64 (u64 ((ps shr 20) + 8) of code) at (ps band 1048575) in stk
+        ps = ps + 16777224
+        return to handler byte (ps shr 20) of code
+        mark handler 2
+        # ADD32
+        put u64 (low 32 of ((u64 ((ps band 1048575) - 16) of stk) +% (u64 ((ps band 1048575) - 8) of stk))) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 3
+        # LGETADD
+        put u64 (low 32 of ((u64 (fp + (u32 ((ps shr 20) + 4) of code)) of stk) +% (u32 ((ps shr 20) + 8) of code))) at (ps band 1048575) in stk
+        ps = ps + 16777224
+        return to handler byte (ps shr 20) of code
+        mark handler 4
+        # LSET
+        put u64 (u64 ((ps band 1048575) - 8) of stk) at (fp + (u32 ((ps shr 20) + 4) of code)) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 5
+        # BRIF
+        fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
+        if (u64 ((ps band 1048575) - 8) of stk) == 0
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
         end
-        if byte (ps shr 20) of code < 13
-            if byte (ps shr 20) of code < 8
-                if byte (ps shr 20) of code < 6
-                    if byte (ps shr 20) of code == 4
-                        # LSET
-                        put u64 (u64 ((ps band 1048575) - 8) of stk) at (fp + (u32 ((ps shr 20) + 4) of code)) in stk
-                        ps = ps + 16777208
-                        return to next
-                    end
-                    # BRIF
-                    fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
-                    if (u64 ((ps band 1048575) - 8) of stk) == 0
-                    ps = ps + 16777208
-                    return to next
-                    end
-                    ps = (u32 ((ps shr 20) + 4) of code) * 1048576 + (ps band 1048575) - 8
-                    return to next
-                end
-                if byte (ps shr 20) of code == 6
-                    # LTEE
-                    put u64 (u64 ((ps band 1048575) - 8) of stk) at (fp + (u32 ((ps shr 20) + 4) of code)) in stk
-                    ps = ps + 16777216
-                    return to next
-                end
-                # S64
-                put u64 (u64 ((ps band 1048575) - 8) of stk) at ((u64 ((ps band 1048575) - 16) of stk) + (u32 ((ps shr 20) + 4) of code)) in mem
-                ps = ps + 16777200
-                return to next
-            end
-            if byte (ps shr 20) of code < 11
-                if byte (ps shr 20) of code < 10
-                    if byte (ps shr 20) of code == 8
-                        # L32
-                        put u64 (u32 ((u64 ((ps band 1048575) - 8) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem) at ((ps band 1048575) - 8) in stk
-                        ps = ps + 16777216
-                        return to next
-                    end
-                    # SEG
-                    fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
-                    ps = ps + 16777216
-                    return to next
-                end
-                # L64
-                put u64 (u64 ((u64 ((ps band 1048575) - 8) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem) at ((ps band 1048575) - 8) in stk
-                ps = ps + 16777216
-                return to next
-            end
-            if byte (ps shr 20) of code == 11
-                # ADDC
-                put u64 (low 32 of ((u64 ((ps band 1048575) - 8) of stk) +% (u32 ((ps shr 20) + 8) of code))) at ((ps band 1048575) - 8) in stk
-                ps = ps + 16777216
-                return to next
-            end
-            # CONSTSET
-            put u64 (u64 ((ps shr 20) + 8) of code) at (fp + (u32 ((ps shr 20) + 4) of code)) in stk
-            ps = ps + 16777216
-            return to next
+        ps = (u32 ((ps shr 20) + 4) of code) * 1048576 + (ps band 1048575) - 8
+        return to handler byte (ps shr 20) of code
+        mark handler 6
+        # LTEE
+        put u64 (u64 ((ps band 1048575) - 8) of stk) at (fp + (u32 ((ps shr 20) + 4) of code)) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 7
+        # S64
+        put u64 (u64 ((ps band 1048575) - 8) of stk) at ((u64 ((ps band 1048575) - 16) of stk) + (u32 ((ps shr 20) + 4) of code)) in mem
+        ps = ps + 16777200
+        return to handler byte (ps shr 20) of code
+        mark handler 8
+        # L32
+        put u64 (u32 ((u64 ((ps band 1048575) - 8) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 9
+        # SEG
+        fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 10
+        # L64
+        put u64 (u64 ((u64 ((ps band 1048575) - 8) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 11
+        # ADDC
+        put u64 (low 32 of ((u64 ((ps band 1048575) - 8) of stk) +% (u32 ((ps shr 20) + 8) of code))) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 12
+        # CONSTSET
+        put u64 (u64 ((ps shr 20) + 8) of code) at (fp + (u32 ((ps shr 20) + 4) of code)) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 13
+        # CALL
+        fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
+        if depth >= 1024 or (ps band 1048575) - (u32 ((ps shr 20) + 8) of code) + u32 ((u32 ((ps shr 20) + 12) of code) * 32 + 24) of funcs > 262144
+        return to exhausted
         end
-        if byte (ps shr 20) of code < 24
-            if byte (ps shr 20) of code < 17
-                if byte (ps shr 20) of code < 15
-                    if byte (ps shr 20) of code == 13
-                        # CALL
-                        fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
-                        if depth >= 1024 or (ps band 1048575) - (u32 ((ps shr 20) + 8) of code) + u32 ((u32 ((ps shr 20) + 12) of code) * 32 + 24) of funcs > 262144
-                        return to exhausted
-                        end
-                        put u64 (((ps shr 20) + 16) * 4294967296 + fp) at (depth * 8) in frames
-                        depth = depth + 1
-                        fp = (ps band 1048575) - (u32 ((ps shr 20) + 8) of code)
-                        fill stk at (ps band 1048575) with 0 for u32 ((u32 ((ps shr 20) + 12) of code) * 32 + 20) of funcs
-                        ps = (u32 ((ps shr 20) + 4) of code) * 1048576 + (ps band 1048575) + u32 ((u32 ((ps shr 20) + 12) of code) * 32 + 20) of funcs
-                        return to next
-                    end
-                    # LGETL32
-                    put u64 (u32 ((u64 (fp + (u32 ((ps shr 20) + 8) of code)) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem) at (ps band 1048575) in stk
-                    ps = ps + 16777224
-                    return to next
-                end
-                if byte (ps shr 20) of code == 15
-                    # S32
-                    put u32 (u64 ((ps band 1048575) - 8) of stk) at ((u64 ((ps band 1048575) - 16) of stk) + (u32 ((ps shr 20) + 4) of code)) in mem
-                    ps = ps + 16777200
-                    return to next
-                end
-                # LGETL64
-                put u64 (u64 ((u64 (fp + (u32 ((ps shr 20) + 8) of code)) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem) at (ps band 1048575) in stk
-                ps = ps + 16777224
-                return to next
-            end
-            if byte (ps shr 20) of code < 21
-                if byte (ps shr 20) of code < 19
-                    if byte (ps shr 20) of code == 17
-                        # RET0
-                        fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
-                        depth = depth - 1
-                        ps = ((u64 (depth * 8) of frames) shr 32) * 1048576 + fp
-                        fp = (u64 (depth * 8) of frames) band 4294967295
-                        return to next
-                    end
-                    # EQZ32
-                    put u64 ((u64 ((ps band 1048575) - 8) of stk) == 0) at ((ps band 1048575) - 8) in stk
-                    ps = ps + 16777216
-                    return to next
-                end
-                if byte (ps shr 20) of code == 19
-                    # LGETSET
-                    put u64 (u64 (fp + (u32 ((ps shr 20) + 4) of code)) of stk) at (fp + (u32 ((ps shr 20) + 8) of code)) in stk
-                    ps = ps + 16777216
-                    return to next
-                end
-                # LGETADDSET
-                put u64 (low 32 of ((u64 (fp + (u32 ((ps shr 20) + 4) of code)) of stk) +% (u32 ((ps shr 20) + 8) of code))) at (fp + (u32 ((ps shr 20) + 12) of code)) in stk
-                ps = ps + 16777216
-                return to next
-            end
-            if byte (ps shr 20) of code < 23
-                if byte (ps shr 20) of code == 21
-                    # LGETL32SET
-                    put u64 (u32 ((u64 (fp + (u32 ((ps shr 20) + 8) of code)) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem) at (fp + (u32 ((ps shr 20) + 12) of code)) in stk
-                    ps = ps + 16777216
-                    return to next
-                end
-                # JMP
-                fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
-                ps = (u32 ((ps shr 20) + 4) of code) * 1048576 + (ps band 1048575)
-                return to next
-            end
-            # IFZ
-            fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
-            if (u64 ((ps band 1048575) - 8) of stk) == 0
-            ps = (u32 ((ps shr 20) + 4) of code) * 1048576 + (ps band 1048575) - 8
-            return to next
-            end
-            ps = ps + 16777208
-            return to next
+        put u64 (((ps shr 20) + 16) * 4294967296 + fp) at (depth * 8) in frames
+        depth = depth + 1
+        fp = (ps band 1048575) - (u32 ((ps shr 20) + 8) of code)
+        fill stk at (ps band 1048575) with 0 for u32 ((u32 ((ps shr 20) + 12) of code) * 32 + 20) of funcs
+        ps = (u32 ((ps shr 20) + 4) of code) * 1048576 + (ps band 1048575) + u32 ((u32 ((ps shr 20) + 12) of code) * 32 + 20) of funcs
+        return to handler byte (ps shr 20) of code
+        mark handler 14
+        # LGETL32
+        put u64 (u32 ((u64 (fp + (u32 ((ps shr 20) + 8) of code)) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem) at (ps band 1048575) in stk
+        ps = ps + 16777224
+        return to handler byte (ps shr 20) of code
+        mark handler 15
+        # S32
+        put u32 (u64 ((ps band 1048575) - 8) of stk) at ((u64 ((ps band 1048575) - 16) of stk) + (u32 ((ps shr 20) + 4) of code)) in mem
+        ps = ps + 16777200
+        return to handler byte (ps shr 20) of code
+        mark handler 16
+        # LGETL64
+        put u64 (u64 ((u64 (fp + (u32 ((ps shr 20) + 8) of code)) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem) at (ps band 1048575) in stk
+        ps = ps + 16777224
+        return to handler byte (ps shr 20) of code
+        mark handler 17
+        # RET0
+        fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
+        depth = depth - 1
+        ps = ((u64 (depth * 8) of frames) shr 32) * 1048576 + fp
+        fp = (u64 (depth * 8) of frames) band 4294967295
+        return to handler byte (ps shr 20) of code
+        mark handler 18
+        # EQZ32
+        put u64 ((u64 ((ps band 1048575) - 8) of stk) == 0) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 19
+        # LGETSET
+        put u64 (u64 (fp + (u32 ((ps shr 20) + 4) of code)) of stk) at (fp + (u32 ((ps shr 20) + 8) of code)) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 20
+        # LGETADDSET
+        put u64 (low 32 of ((u64 (fp + (u32 ((ps shr 20) + 4) of code)) of stk) +% (u32 ((ps shr 20) + 8) of code))) at (fp + (u32 ((ps shr 20) + 12) of code)) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 21
+        # LGETL32SET
+        put u64 (u32 ((u64 (fp + (u32 ((ps shr 20) + 8) of code)) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem) at (fp + (u32 ((ps shr 20) + 12) of code)) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 22
+        # JMP
+        fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
+        ps = (u32 ((ps shr 20) + 4) of code) * 1048576 + (ps band 1048575)
+        return to handler byte (ps shr 20) of code
+        mark handler 23
+        # IFZ
+        fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
+        if (u64 ((ps band 1048575) - 8) of stk) == 0
+        ps = (u32 ((ps shr 20) + 4) of code) * 1048576 + (ps band 1048575) - 8
+        return to handler byte (ps shr 20) of code
         end
-        if byte (ps shr 20) of code < 35
-            if byte (ps shr 20) of code < 29
-                if byte (ps shr 20) of code < 27
-                    if byte (ps shr 20) of code < 26
-                        if byte (ps shr 20) of code == 24
-                            # RET1
-                            fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
-                            put u64 (u64 ((ps band 1048575) - 8) of stk) at fp in stk
-                            depth = depth - 1
-                            ps = ((u64 (depth * 8) of frames) shr 32) * 1048576 + fp + 8
-                            fp = (u64 (depth * 8) of frames) band 4294967295
-                            return to next
-                        end
-                        # AND32
-                        put u64 ((u64 ((ps band 1048575) - 16) of stk) band (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                        ps = ps + 16777208
-                        return to next
-                    end
-                    # GGET
-                    put u64 (u64 (u32 ((ps shr 20) + 4) of code) of globals) at (ps band 1048575) in stk
-                    ps = ps + 16777224
-                    return to next
-                end
-                if byte (ps shr 20) of code == 27
-                    # GSET
-                    put u64 (u64 ((ps band 1048575) - 8) of stk) at (u32 ((ps shr 20) + 4) of code) in globals
-                    ps = ps + 16777208
-                    return to next
-                end
-                # L8U
-                put u64 (byte ((u64 ((ps band 1048575) - 8) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem) at ((ps band 1048575) - 8) in stk
-                ps = ps + 16777216
-                return to next
-            end
-            if byte (ps shr 20) of code < 32
-                if byte (ps shr 20) of code < 31
-                    if byte (ps shr 20) of code == 29
-                        # NE32
-                        put u64 ((u64 ((ps band 1048575) - 16) of stk) != (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                        ps = ps + 16777208
-                        return to next
-                    end
-                    # ADD64
-                    put u64 ((u64 ((ps band 1048575) - 16) of stk) +% (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                    ps = ps + 16777208
-                    return to next
-                end
-                # SHL32
-                put u64 (low 32 of ((u64 ((ps band 1048575) - 16) of stk) shl ((u64 ((ps band 1048575) - 8) of stk) band 31))) at ((ps band 1048575) - 16) in stk
-                ps = ps + 16777208
-                return to next
-            end
-            if byte (ps shr 20) of code < 34
-                if byte (ps shr 20) of code == 32
-                    # LGETL64SET
-                    put u64 (u64 ((u64 (fp + (u32 ((ps shr 20) + 8) of code)) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem) at (fp + (u32 ((ps shr 20) + 12) of code)) in stk
-                    ps = ps + 16777216
-                    return to next
-                end
-                # MUL32
-                put u64 (low 32 of ((u64 ((ps band 1048575) - 16) of stk) *% (u64 ((ps band 1048575) - 8) of stk))) at ((ps band 1048575) - 16) in stk
-                ps = ps + 16777208
-                return to next
-            end
-            # SELECT
-            put u64 (((u64 ((ps band 1048575) - 24) of stk) band (0 -% ((u64 ((ps band 1048575) - 8) of stk) != 0))) bor ((u64 ((ps band 1048575) - 16) of stk) band (0 -% ((u64 ((ps band 1048575) - 8) of stk) == 0)))) at ((ps band 1048575) - 24) in stk
-            ps = ps + 16777200
-            return to next
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 24
+        # RET1
+        fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
+        put u64 (u64 ((ps band 1048575) - 8) of stk) at fp in stk
+        depth = depth - 1
+        ps = ((u64 (depth * 8) of frames) shr 32) * 1048576 + fp + 8
+        fp = (u64 (depth * 8) of frames) band 4294967295
+        return to handler byte (ps shr 20) of code
+        mark handler 25
+        # AND32
+        put u64 ((u64 ((ps band 1048575) - 16) of stk) band (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 26
+        # GGET
+        put u64 (u64 (u32 ((ps shr 20) + 4) of code) of globals) at (ps band 1048575) in stk
+        ps = ps + 16777224
+        return to handler byte (ps shr 20) of code
+        mark handler 27
+        # GSET
+        put u64 (u64 ((ps band 1048575) - 8) of stk) at (u32 ((ps shr 20) + 4) of code) in globals
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 28
+        # L8U
+        put u64 (byte ((u64 ((ps band 1048575) - 8) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 29
+        # NE32
+        put u64 ((u64 ((ps band 1048575) - 16) of stk) != (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 30
+        # ADD64
+        put u64 ((u64 ((ps band 1048575) - 16) of stk) +% (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 31
+        # SHL32
+        put u64 (low 32 of ((u64 ((ps band 1048575) - 16) of stk) shl ((u64 ((ps band 1048575) - 8) of stk) band 31))) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 32
+        # LGETL64SET
+        put u64 (u64 ((u64 (fp + (u32 ((ps shr 20) + 8) of code)) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem) at (fp + (u32 ((ps shr 20) + 12) of code)) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 33
+        # MUL32
+        put u64 (low 32 of ((u64 ((ps band 1048575) - 16) of stk) *% (u64 ((ps band 1048575) - 8) of stk))) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 34
+        # SELECT
+        put u64 (((u64 ((ps band 1048575) - 24) of stk) band (0 -% ((u64 ((ps band 1048575) - 8) of stk) != 0))) bor ((u64 ((ps band 1048575) - 16) of stk) band (0 -% ((u64 ((ps band 1048575) - 8) of stk) == 0)))) at ((ps band 1048575) - 24) in stk
+        ps = ps + 16777200
+        return to handler byte (ps shr 20) of code
+        mark handler 35
+        # SUB32
+        put u64 (low 32 of ((u64 ((ps band 1048575) - 16) of stk) -% (u64 ((ps band 1048575) - 8) of stk))) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 36
+        # EQ32
+        put u64 ((u64 ((ps band 1048575) - 16) of stk) == (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 37
+        # LTU32
+        put u64 ((u64 ((ps band 1048575) - 16) of stk) < (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 38
+        # S8
+        put byte (u64 ((ps band 1048575) - 8) of stk) at ((u64 ((ps band 1048575) - 16) of stk) + (u32 ((ps shr 20) + 4) of code)) in mem
+        ps = ps + 16777200
+        return to handler byte (ps shr 20) of code
+        mark handler 39
+        # DROP
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 40
+        # LTS32
+        put u64 ((signed 32 of (u64 ((ps band 1048575) - 16) of stk)) < (signed 32 of (u64 ((ps band 1048575) - 8) of stk))) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 41
+        # GTU32
+        put u64 ((u64 ((ps band 1048575) - 16) of stk) > (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 42
+        # BR0
+        fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
+        ps = (u32 ((ps shr 20) + 4) of code) * 1048576 + fp + (u32 ((ps shr 20) + 8) of code)
+        return to handler byte (ps shr 20) of code
+        mark handler 43
+        # NOP
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 44
+        # NE64
+        put u64 ((u64 ((ps band 1048575) - 16) of stk) != (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 45
+        # SUB64
+        put u64 ((u64 ((ps band 1048575) - 16) of stk) -% (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 46
+        # EXTU
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 47
+        # WRAP
+        put u64 (low 32 of (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 48
+        # XOR32
+        put u64 ((u64 ((ps band 1048575) - 16) of stk) bxor (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 49
+        # GEU32
+        put u64 ((u64 ((ps band 1048575) - 16) of stk) >= (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 50
+        # AND64
+        put u64 ((u64 ((ps band 1048575) - 16) of stk) band (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 51
+        # OR32
+        put u64 ((u64 ((ps band 1048575) - 16) of stk) bor (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 52
+        # BR1
+        fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
+        put u64 (u64 ((ps band 1048575) - 8) of stk) at (fp + (u32 ((ps shr 20) + 8) of code)) in stk
+        ps = (u32 ((ps shr 20) + 4) of code) * 1048576 + fp + (u32 ((ps shr 20) + 8) of code) + 8
+        return to handler byte (ps shr 20) of code
+        mark handler 53
+        # BRIF0
+        fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
+        if (u64 ((ps band 1048575) - 8) of stk) == 0
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
         end
-        if byte (ps shr 20) of code < 50
-            if byte (ps shr 20) of code < 42
-                if byte (ps shr 20) of code < 39
-                    if byte (ps shr 20) of code < 37
-                        if byte (ps shr 20) of code == 35
-                            # SUB32
-                            put u64 (low 32 of ((u64 ((ps band 1048575) - 16) of stk) -% (u64 ((ps band 1048575) - 8) of stk))) at ((ps band 1048575) - 16) in stk
-                            ps = ps + 16777208
-                            return to next
-                        end
-                        # EQ32
-                        put u64 ((u64 ((ps band 1048575) - 16) of stk) == (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                        ps = ps + 16777208
-                        return to next
-                    end
-                    if byte (ps shr 20) of code == 37
-                        # LTU32
-                        put u64 ((u64 ((ps band 1048575) - 16) of stk) < (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                        ps = ps + 16777208
-                        return to next
-                    end
-                    # S8
-                    put byte (u64 ((ps band 1048575) - 8) of stk) at ((u64 ((ps band 1048575) - 16) of stk) + (u32 ((ps shr 20) + 4) of code)) in mem
-                    ps = ps + 16777200
-                    return to next
-                end
-                if byte (ps shr 20) of code < 41
-                    if byte (ps shr 20) of code == 39
-                        # DROP
-                        ps = ps + 16777208
-                        return to next
-                    end
-                    # LTS32
-                    put u64 ((signed 32 of (u64 ((ps band 1048575) - 16) of stk)) < (signed 32 of (u64 ((ps band 1048575) - 8) of stk))) at ((ps band 1048575) - 16) in stk
-                    ps = ps + 16777208
-                    return to next
-                end
-                # GTU32
-                put u64 ((u64 ((ps band 1048575) - 16) of stk) > (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                ps = ps + 16777208
-                return to next
-            end
-            if byte (ps shr 20) of code < 46
-                if byte (ps shr 20) of code < 44
-                    if byte (ps shr 20) of code == 42
-                        # BR0
-                        fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
-                        ps = (u32 ((ps shr 20) + 4) of code) * 1048576 + fp + (u32 ((ps shr 20) + 8) of code)
-                        return to next
-                    end
-                    # NOP
-                    ps = ps + 16777216
-                    return to next
-                end
-                if byte (ps shr 20) of code == 44
-                    # NE64
-                    put u64 ((u64 ((ps band 1048575) - 16) of stk) != (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                    ps = ps + 16777208
-                    return to next
-                end
-                # SUB64
-                put u64 ((u64 ((ps band 1048575) - 16) of stk) -% (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                ps = ps + 16777208
-                return to next
-            end
-            if byte (ps shr 20) of code < 48
-                if byte (ps shr 20) of code == 46
-                    # EXTU
-                    ps = ps + 16777216
-                    return to next
-                end
-                # WRAP
-                put u64 (low 32 of (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 8) in stk
-                ps = ps + 16777216
-                return to next
-            end
-            if byte (ps shr 20) of code == 48
-                # XOR32
-                put u64 ((u64 ((ps band 1048575) - 16) of stk) bxor (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                ps = ps + 16777208
-                return to next
-            end
-            # GEU32
-            put u64 ((u64 ((ps band 1048575) - 16) of stk) >= (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-            ps = ps + 16777208
-            return to next
+        ps = (u32 ((ps shr 20) + 4) of code) * 1048576 + fp + (u32 ((ps shr 20) + 8) of code)
+        return to handler byte (ps shr 20) of code
+        mark handler 54
+        # MUL64
+        put u64 ((u64 ((ps band 1048575) - 16) of stk) *% (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 55
+        # SHRU64
+        put u64 ((u64 ((ps band 1048575) - 16) of stk) shr (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 56
+        # LTS64
+        put u64 ((u64 ((ps band 1048575) - 16) of stk) < (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 57
+        # LTU64
+        put u64 ((u64 ((ps band 1048575) - 16) of stk) ult (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 58
+        # EQZ64
+        put u64 ((u64 ((ps band 1048575) - 8) of stk) == 0) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 59
+        # BRTABLE
+        fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
+        brt = (ps shr 20) + 16 + 16 * ((((u64 ((ps band 1048575) - 8) of stk) < (u32 ((ps shr 20) + 4) of code)) * (u64 ((ps band 1048575) - 8) of stk)) + (((u64 ((ps band 1048575) - 8) of stk) >= (u32 ((ps shr 20) + 4) of code)) * (u32 ((ps shr 20) + 4) of code)))
+        if u32 (brt + 12) of code == 0
+        ps = (u32 (brt + 4) of code) * 1048576 + fp + u32 (brt + 8) of code
+        return to handler byte (ps shr 20) of code
         end
-        if byte (ps shr 20) of code < 66
-            if byte (ps shr 20) of code < 57
-                if byte (ps shr 20) of code < 54
-                    if byte (ps shr 20) of code < 52
-                        if byte (ps shr 20) of code == 50
-                            # AND64
-                            put u64 ((u64 ((ps band 1048575) - 16) of stk) band (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                            ps = ps + 16777208
-                            return to next
-                        end
-                        # OR32
-                        put u64 ((u64 ((ps band 1048575) - 16) of stk) bor (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                        ps = ps + 16777208
-                        return to next
-                    end
-                    if byte (ps shr 20) of code == 52
-                        # BR1
-                        fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
-                        put u64 (u64 ((ps band 1048575) - 8) of stk) at (fp + (u32 ((ps shr 20) + 8) of code)) in stk
-                        ps = (u32 ((ps shr 20) + 4) of code) * 1048576 + fp + (u32 ((ps shr 20) + 8) of code) + 8
-                        return to next
-                    end
-                    # BRIF0
-                    fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
-                    if (u64 ((ps band 1048575) - 8) of stk) == 0
-                    ps = ps + 16777208
-                    return to next
-                    end
-                    ps = (u32 ((ps shr 20) + 4) of code) * 1048576 + fp + (u32 ((ps shr 20) + 8) of code)
-                    return to next
-                end
-                if byte (ps shr 20) of code < 56
-                    if byte (ps shr 20) of code == 54
-                        # MUL64
-                        put u64 ((u64 ((ps band 1048575) - 16) of stk) *% (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                        ps = ps + 16777208
-                        return to next
-                    end
-                    # SHRU64
-                    put u64 ((u64 ((ps band 1048575) - 16) of stk) shr (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                    ps = ps + 16777208
-                    return to next
-                end
-                # LTS64
-                put u64 ((u64 ((ps band 1048575) - 16) of stk) < (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                ps = ps + 16777208
-                return to next
-            end
-            if byte (ps shr 20) of code < 61
-                if byte (ps shr 20) of code < 59
-                    if byte (ps shr 20) of code == 57
-                        # LTU64
-                        put u64 ((u64 ((ps band 1048575) - 16) of stk) ult (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                        ps = ps + 16777208
-                        return to next
-                    end
-                    # EQZ64
-                    put u64 ((u64 ((ps band 1048575) - 8) of stk) == 0) at ((ps band 1048575) - 8) in stk
-                    ps = ps + 16777216
-                    return to next
-                end
-                if byte (ps shr 20) of code == 59
-                    # BRTABLE
-                    fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
-                    brt = (ps shr 20) + 16 + 16 * ((((u64 ((ps band 1048575) - 8) of stk) < (u32 ((ps shr 20) + 4) of code)) * (u64 ((ps band 1048575) - 8) of stk)) + (((u64 ((ps band 1048575) - 8) of stk) >= (u32 ((ps shr 20) + 4) of code)) * (u32 ((ps shr 20) + 4) of code)))
-                    if u32 (brt + 12) of code == 0
-                    ps = (u32 (brt + 4) of code) * 1048576 + fp + u32 (brt + 8) of code
-                    return to next
-                    end
-                    put u64 (u64 ((ps band 1048575) - 16) of stk) at (fp + u32 (brt + 8) of code) in stk
-                    ps = (u32 (brt + 4) of code) * 1048576 + fp + u32 (brt + 8) of code + 8
-                    return to next
-                end
-                # GTS64
-                put u64 ((u64 ((ps band 1048575) - 16) of stk) > (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                ps = ps + 16777208
-                return to next
-            end
-            if byte (ps shr 20) of code < 64
-                if byte (ps shr 20) of code < 63
-                    if byte (ps shr 20) of code == 61
-                        # OR64
-                        put u64 ((u64 ((ps band 1048575) - 16) of stk) bor (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                        ps = ps + 16777208
-                        return to next
-                    end
-                    # LEU32
-                    put u64 ((u64 ((ps band 1048575) - 16) of stk) <= (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                    ps = ps + 16777208
-                    return to next
-                end
-                # SHRU32
-                put u64 ((u64 ((ps band 1048575) - 16) of stk) shr ((u64 ((ps band 1048575) - 8) of stk) band 31)) at ((ps band 1048575) - 16) in stk
-                ps = ps + 16777208
-                return to next
-            end
-            if byte (ps shr 20) of code == 64
-                # BRIF1
-                fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
-                if (u64 ((ps band 1048575) - 8) of stk) == 0
-                ps = ps + 16777208
-                return to next
-                end
-                put u64 (u64 ((ps band 1048575) - 16) of stk) at (fp + (u32 ((ps shr 20) + 8) of code)) in stk
-                ps = (u32 ((ps shr 20) + 4) of code) * 1048576 + fp + (u32 ((ps shr 20) + 8) of code) + 8
-                return to next
-            end
-            # GTS32
-            put u64 ((signed 32 of (u64 ((ps band 1048575) - 16) of stk)) > (signed 32 of (u64 ((ps band 1048575) - 8) of stk))) at ((ps band 1048575) - 16) in stk
-            ps = ps + 16777208
-            return to next
+        put u64 (u64 ((ps band 1048575) - 16) of stk) at (fp + u32 (brt + 8) of code) in stk
+        ps = (u32 (brt + 4) of code) * 1048576 + fp + u32 (brt + 8) of code + 8
+        return to handler byte (ps shr 20) of code
+        mark handler 60
+        # GTS64
+        put u64 ((u64 ((ps band 1048575) - 16) of stk) > (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 61
+        # OR64
+        put u64 ((u64 ((ps band 1048575) - 16) of stk) bor (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 62
+        # LEU32
+        put u64 ((u64 ((ps band 1048575) - 16) of stk) <= (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 63
+        # SHRU32
+        put u64 ((u64 ((ps band 1048575) - 16) of stk) shr ((u64 ((ps band 1048575) - 8) of stk) band 31)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 64
+        # BRIF1
+        fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
+        if (u64 ((ps band 1048575) - 8) of stk) == 0
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
         end
-        if byte (ps shr 20) of code < 88
-            if byte (ps shr 20) of code < 75
-                if byte (ps shr 20) of code < 71
-                    if byte (ps shr 20) of code < 69
-                        if byte (ps shr 20) of code < 68
-                            if byte (ps shr 20) of code == 66
-                                # SHL64
-                                put u64 ((u64 ((ps band 1048575) - 16) of stk) shl (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                                ps = ps + 16777208
-                                return to next
-                            end
-                            # EQ64
-                            put u64 ((u64 ((ps band 1048575) - 16) of stk) == (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                            ps = ps + 16777208
-                            return to next
-                        end
-                        # GES32
-                        put u64 ((signed 32 of (u64 ((ps band 1048575) - 16) of stk)) >= (signed 32 of (u64 ((ps band 1048575) - 8) of stk))) at ((ps band 1048575) - 16) in stk
-                        ps = ps + 16777208
-                        return to next
-                    end
-                    if byte (ps shr 20) of code == 69
-                        # GEU64
-                        put u64 ((u64 ((ps band 1048575) - 8) of stk) ule (u64 ((ps band 1048575) - 16) of stk)) at ((ps band 1048575) - 16) in stk
-                        ps = ps + 16777208
-                        return to next
-                    end
-                    # L16U
-                    put u64 (u16 ((u64 ((ps band 1048575) - 8) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem) at ((ps band 1048575) - 8) in stk
-                    ps = ps + 16777216
-                    return to next
-                end
-                if byte (ps shr 20) of code < 73
-                    if byte (ps shr 20) of code == 71
-                        # GTU64
-                        put u64 ((u64 ((ps band 1048575) - 8) of stk) ult (u64 ((ps band 1048575) - 16) of stk)) at ((ps band 1048575) - 16) in stk
-                        ps = ps + 16777208
-                        return to next
-                    end
-                    # EXTS
-                    put u64 (signed 32 of (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 8) in stk
-                    ps = ps + 16777216
-                    return to next
-                end
-                if byte (ps shr 20) of code == 73
-                    # GES64
-                    put u64 ((u64 ((ps band 1048575) - 16) of stk) >= (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                    ps = ps + 16777208
-                    return to next
-                end
-                # EQF64
-                put u64 ((1 - (((u64 ((ps band 1048575) - 16) of stk) band 9223372036854775807) > 9218868437227405312)) * (1 - (((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807) > 9218868437227405312)) * ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) == (decimal of bits (u64 ((ps band 1048575) - 8) of stk)))) at ((ps band 1048575) - 16) in stk
-                ps = ps + 16777208
-                return to next
-            end
-            if byte (ps shr 20) of code < 81
-                if byte (ps shr 20) of code < 78
-                    if byte (ps shr 20) of code < 77
-                        if byte (ps shr 20) of code == 75
-                            # LTF64
-                            put u64 ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) < (decimal of bits (u64 ((ps band 1048575) - 8) of stk))) at ((ps band 1048575) - 16) in stk
-                            ps = ps + 16777208
-                            return to next
-                        end
-                        # CALLI
-                        fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
-                        callee = (u64 ((ps band 1048575) - 8) of stk)
-                        if callee >= tsize
-                        return to undefined
-                        end
-                        callee = u32 (callee * 4) of table
-                        if callee == 4294967295
-                        return to uninitialized
-                        end
-                        if u32 (callee * 32 + 4) of funcs != (u32 ((ps shr 20) + 4) of code)
-                        return to mismatch
-                        end
-                        ps = ps - 8
-                        if u32 (callee * 32 + 28) of funcs == 1
-                        aux = u32 (callee * 32 + 16) of funcs
-                        ps = ps + 16777216 - (u32 ((ps shr 20) + 12) of code)
-                        return to suspended
-                        end
-                        if depth >= 1024 or (ps band 1048575) - (u32 ((ps shr 20) + 12) of code) + u32 (callee * 32 + 24) of funcs > 262144
-                        return to exhausted
-                        end
-                        put u64 (((ps shr 20) + 16) * 4294967296 + fp) at (depth * 8) in frames
-                        depth = depth + 1
-                        fp = (ps band 1048575) - (u32 ((ps shr 20) + 12) of code)
-                        fill stk at (ps band 1048575) with 0 for u32 (callee * 32 + 20) of funcs
-                        ps = (u32 (callee * 32 + 16) of funcs) * 1048576 + (ps band 1048575) + u32 (callee * 32 + 20) of funcs
-                        return to next
-                    end
-                    # LES32
-                    put u64 ((signed 32 of (u64 ((ps band 1048575) - 16) of stk)) <= (signed 32 of (u64 ((ps band 1048575) - 8) of stk))) at ((ps band 1048575) - 16) in stk
-                    ps = ps + 16777208
-                    return to next
-                end
-                if byte (ps shr 20) of code < 80
-                    if byte (ps shr 20) of code == 78
-                        # SHRS32
-                        put u64 (low 32 of ((signed 32 of (u64 ((ps band 1048575) - 16) of stk)) sar ((u64 ((ps band 1048575) - 8) of stk) band 31))) at ((ps band 1048575) - 16) in stk
-                        ps = ps + 16777208
-                        return to next
-                    end
-                    # DIVS64
-                    sx = 0 -% ((u64 ((ps band 1048575) - 16) of stk) < 0)
-                    sy = 0 -% ((u64 ((ps band 1048575) - 8) of stk) < 0)
-                    put u64 ((((((u64 ((ps band 1048575) - 16) of stk) bxor sx) -% sx) udiv (((u64 ((ps band 1048575) - 8) of stk) bxor sy) -% sy)) bxor (sx bxor sy)) -% (sx bxor sy) + 0 * (9223372036854775807 + (((u64 ((ps band 1048575) - 16) of stk) == (1 shl 63)) * ((u64 ((ps band 1048575) - 8) of stk) == -1)))) at ((ps band 1048575) - 16) in stk
-                    ps = ps + 16777208
-                    return to next
-                end
-                # XOR64
-                put u64 ((u64 ((ps band 1048575) - 16) of stk) bxor (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                ps = ps + 16777208
-                return to next
-            end
-            if byte (ps shr 20) of code < 85
-                if byte (ps shr 20) of code < 83
-                    if byte (ps shr 20) of code == 81
-                        # L8S32
-                        put u64 (low 32 of (signed 8 of (byte ((u64 ((ps band 1048575) - 8) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem))) at ((ps band 1048575) - 8) in stk
-                        ps = ps + 16777216
-                        return to next
-                    end
-                    # L16S32
-                    put u64 (low 32 of (s16 ((u64 ((ps band 1048575) - 8) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem)) at ((ps band 1048575) - 8) in stk
-                    ps = ps + 16777216
-                    return to next
-                end
-                if byte (ps shr 20) of code == 83
-                    # L32S64
-                    put u64 (s32 ((u64 ((ps band 1048575) - 8) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem) at ((ps band 1048575) - 8) in stk
-                    ps = ps + 16777216
-                    return to next
-                end
-                # S16
-                put u16 (u64 ((ps band 1048575) - 8) of stk) at ((u64 ((ps band 1048575) - 16) of stk) + (u32 ((ps shr 20) + 4) of code)) in mem
-                ps = ps + 16777200
-                return to next
-            end
-            if byte (ps shr 20) of code < 87
-                if byte (ps shr 20) of code == 85
-                    # LES64
-                    put u64 ((u64 ((ps band 1048575) - 16) of stk) <= (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                    ps = ps + 16777208
-                    return to next
-                end
-                # LEU64
-                put u64 ((u64 ((ps band 1048575) - 16) of stk) ule (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                ps = ps + 16777208
-                return to next
-            end
-            # SHRS64
-            put u64 ((u64 ((ps band 1048575) - 16) of stk) sar (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-            ps = ps + 16777208
-            return to next
+        put u64 (u64 ((ps band 1048575) - 16) of stk) at (fp + (u32 ((ps shr 20) + 8) of code)) in stk
+        ps = (u32 ((ps shr 20) + 4) of code) * 1048576 + fp + (u32 ((ps shr 20) + 8) of code) + 8
+        return to handler byte (ps shr 20) of code
+        mark handler 65
+        # GTS32
+        put u64 ((signed 32 of (u64 ((ps band 1048575) - 16) of stk)) > (signed 32 of (u64 ((ps band 1048575) - 8) of stk))) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 66
+        # SHL64
+        put u64 ((u64 ((ps band 1048575) - 16) of stk) shl (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 67
+        # EQ64
+        put u64 ((u64 ((ps band 1048575) - 16) of stk) == (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 68
+        # GES32
+        put u64 ((signed 32 of (u64 ((ps band 1048575) - 16) of stk)) >= (signed 32 of (u64 ((ps band 1048575) - 8) of stk))) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 69
+        # GEU64
+        put u64 ((u64 ((ps band 1048575) - 8) of stk) ule (u64 ((ps band 1048575) - 16) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 70
+        # L16U
+        put u64 (u16 ((u64 ((ps band 1048575) - 8) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 71
+        # GTU64
+        put u64 ((u64 ((ps band 1048575) - 8) of stk) ult (u64 ((ps band 1048575) - 16) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 72
+        # EXTS
+        put u64 (signed 32 of (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 73
+        # GES64
+        put u64 ((u64 ((ps band 1048575) - 16) of stk) >= (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 74
+        # EQF64
+        put u64 ((1 - (((u64 ((ps band 1048575) - 16) of stk) band 9223372036854775807) > 9218868437227405312)) * (1 - (((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807) > 9218868437227405312)) * ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) == (decimal of bits (u64 ((ps band 1048575) - 8) of stk)))) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 75
+        # LTF64
+        put u64 ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) < (decimal of bits (u64 ((ps band 1048575) - 8) of stk))) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 76
+        # CALLI
+        fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
+        callee = (u64 ((ps band 1048575) - 8) of stk)
+        if callee >= tsize
+        return to undefined
         end
-        if byte (ps shr 20) of code < 117
-            if byte (ps shr 20) of code < 100
-                if byte (ps shr 20) of code < 93
-                    if byte (ps shr 20) of code < 91
-                        if byte (ps shr 20) of code < 90
-                            if byte (ps shr 20) of code == 88
-                                # GTF64
-                                put u64 ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) > (decimal of bits (u64 ((ps band 1048575) - 8) of stk))) at ((ps band 1048575) - 16) in stk
-                                ps = ps + 16777208
-                                return to next
-                            end
-                            # ADDF64
-                            put u64 (bits of ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) + (decimal of bits (u64 ((ps band 1048575) - 8) of stk)))) at ((ps band 1048575) - 16) in stk
-                            ps = ps + 16777208
-                            return to next
-                        end
-                        # SUBF64
-                        put u64 (bits of ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) - (decimal of bits (u64 ((ps band 1048575) - 8) of stk)))) at ((ps band 1048575) - 16) in stk
-                        ps = ps + 16777208
-                        return to next
-                    end
-                    if byte (ps shr 20) of code == 91
-                        # MULF64
-                        put u64 (bits of ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) * (decimal of bits (u64 ((ps band 1048575) - 8) of stk)))) at ((ps band 1048575) - 16) in stk
-                        ps = ps + 16777208
-                        return to next
-                    end
-                    # DIVF64
-                    sx = bits of ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) / ((decimal of bits (u64 ((ps band 1048575) - 8) of stk)) + (((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807) == 0)))
-                    sy = (((((u64 ((ps band 1048575) - 16) of stk) band 9223372036854775807) == 0) bor (((u64 ((ps band 1048575) - 16) of stk) band 9223372036854775807) > 9218868437227405312)) * 9221120237041090560) + ((1 - ((((u64 ((ps band 1048575) - 16) of stk) band 9223372036854775807) == 0) bor (((u64 ((ps band 1048575) - 16) of stk) band 9223372036854775807) > 9218868437227405312))) * (9218868437227405312 bor (((u64 ((ps band 1048575) - 16) of stk) bxor (u64 ((ps band 1048575) - 8) of stk)) band (1 shl 63))))
-                    put u64 ((sx band ((((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807) == 0) - 1)) bor (sy band (0 -% (((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807) == 0)))) at ((ps band 1048575) - 16) in stk
-                    ps = ps + 16777208
-                    return to next
-                end
-                if byte (ps shr 20) of code < 97
-                    if byte (ps shr 20) of code < 95
-                        if byte (ps shr 20) of code == 93
-                            # CALLIMP
-                            fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
-                            aux = (u32 ((ps shr 20) + 4) of code)
-                            ps = ps + 16777216 - (u32 ((ps shr 20) + 8) of code)
-                            return to suspended
-                        end
-                        # L8S64
-                        put u64 (signed 8 of (byte ((u64 ((ps band 1048575) - 8) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem)) at ((ps band 1048575) - 8) in stk
-                        ps = ps + 16777216
-                        return to next
-                    end
-                    if byte (ps shr 20) of code == 95
-                        # L16S64
-                        put u64 (s16 ((u64 ((ps band 1048575) - 8) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem) at ((ps band 1048575) - 8) in stk
-                        ps = ps + 16777216
-                        return to next
-                    end
-                    # MSIZE
-                    put u64 pages at (ps band 1048575) in stk
-                    ps = ps + 16777224
-                    return to next
-                end
-                if byte (ps shr 20) of code < 99
-                    if byte (ps shr 20) of code == 97
-                        # MGROW
-                        return to grow
-                    end
-                    # MCOPY
-                    return to memcopy
-                end
-                # MFILL
-                return to memfill
-            end
-            if byte (ps shr 20) of code < 109
-                if byte (ps shr 20) of code < 105
-                    if byte (ps shr 20) of code < 103
-                        if byte (ps shr 20) of code < 102
-                            if byte (ps shr 20) of code == 100
-                                # DIVS32
-                                sx = signed 32 of (u64 ((ps band 1048575) - 16) of stk)
-                                sy = signed 32 of (u64 ((ps band 1048575) - 8) of stk)
-                                put u64 (low 32 of (((sx * (1 - 2 * (sx < 0))) udiv (sy * (1 - 2 * (sy < 0)))) * (1 - 2 * ((sx < 0) bxor (sy < 0))) + 0 * (9223372036854775807 + ((sx == -2147483648) * (sy == -1))))) at ((ps band 1048575) - 16) in stk
-                                ps = ps + 16777208
-                                return to next
-                            end
-                            # DIVU32
-                            put u64 ((u64 ((ps band 1048575) - 16) of stk) udiv (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                            ps = ps + 16777208
-                            return to next
-                        end
-                        # REMS32
-                        sx = signed 32 of (u64 ((ps band 1048575) - 16) of stk)
-                        sy = signed 32 of (u64 ((ps band 1048575) - 8) of stk)
-                        put u64 (low 32 of (((sx * (1 - 2 * (sx < 0))) urem (sy * (1 - 2 * (sy < 0)))) * (1 - 2 * (sx < 0)))) at ((ps band 1048575) - 16) in stk
-                        ps = ps + 16777208
-                        return to next
-                    end
-                    if byte (ps shr 20) of code == 103
-                        # REMU32
-                        put u64 ((u64 ((ps band 1048575) - 16) of stk) urem (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                        ps = ps + 16777208
-                        return to next
-                    end
-                    # DIVU64
-                    put u64 ((u64 ((ps band 1048575) - 16) of stk) udiv (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                    ps = ps + 16777208
-                    return to next
-                end
-                if byte (ps shr 20) of code < 107
-                    if byte (ps shr 20) of code == 105
-                        # REMS64
-                        sx = 0 -% ((u64 ((ps band 1048575) - 16) of stk) < 0)
-                        sy = 0 -% ((u64 ((ps band 1048575) - 8) of stk) < 0)
-                        put u64 ((((((u64 ((ps band 1048575) - 16) of stk) bxor sx) -% sx) urem (((u64 ((ps band 1048575) - 8) of stk) bxor sy) -% sy)) bxor sx) -% sx) at ((ps band 1048575) - 16) in stk
-                        ps = ps + 16777208
-                        return to next
-                    end
-                    # REMU64
-                    put u64 ((u64 ((ps band 1048575) - 16) of stk) urem (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                    ps = ps + 16777208
-                    return to next
-                end
-                if byte (ps shr 20) of code == 107
-                    # NEF64
-                    put u64 (1 - (1 - (((u64 ((ps band 1048575) - 16) of stk) band 9223372036854775807) > 9218868437227405312)) * (1 - (((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807) > 9218868437227405312)) * ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) == (decimal of bits (u64 ((ps band 1048575) - 8) of stk)))) at ((ps band 1048575) - 16) in stk
-                    ps = ps + 16777208
-                    return to next
-                end
-                # LEF64
-                put u64 (((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) < (decimal of bits (u64 ((ps band 1048575) - 8) of stk))) bor ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) == (decimal of bits (u64 ((ps band 1048575) - 8) of stk)))) at ((ps band 1048575) - 16) in stk
-                ps = ps + 16777208
-                return to next
-            end
-            if byte (ps shr 20) of code < 113
-                if byte (ps shr 20) of code < 111
-                    if byte (ps shr 20) of code == 109
-                        # GEF64
-                        put u64 (((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) > (decimal of bits (u64 ((ps band 1048575) - 8) of stk))) bor ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) == (decimal of bits (u64 ((ps band 1048575) - 8) of stk)))) at ((ps band 1048575) - 16) in stk
-                        ps = ps + 16777208
-                        return to next
-                    end
-                    # ABSF64
-                    put u64 ((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807) at ((ps band 1048575) - 8) in stk
-                    ps = ps + 16777216
-                    return to next
-                end
-                if byte (ps shr 20) of code == 111
-                    # NEGF64
-                    put u64 ((u64 ((ps band 1048575) - 8) of stk) bxor (1 shl 63)) at ((ps band 1048575) - 8) in stk
-                    ps = ps + 16777216
-                    return to next
-                end
-                # F64CONVI32S
-                put u64 (bits of ((signed 32 of (u64 ((ps band 1048575) - 8) of stk)) + 0.0)) at ((ps band 1048575) - 8) in stk
-                ps = ps + 16777216
-                return to next
-            end
-            if byte (ps shr 20) of code < 115
-                if byte (ps shr 20) of code == 113
-                    # F64CONVI32U
-                    put u64 (bits of ((u64 ((ps band 1048575) - 8) of stk) + 0.0)) at ((ps band 1048575) - 8) in stk
-                    ps = ps + 16777216
-                    return to next
-                end
-                # F64CONVI64S
-                put u64 (bits of ((u64 ((ps band 1048575) - 8) of stk) + 0.0)) at ((ps band 1048575) - 8) in stk
-                ps = ps + 16777216
-                return to next
-            end
-            if byte (ps shr 20) of code == 115
-                # F64CONVI64U
-                put u64 (((bits of ((((u64 ((ps band 1048575) - 8) of stk) shr 1) bor ((u64 ((ps band 1048575) - 8) of stk) band 1)) * 2.0)) band (0 -% ((u64 ((ps band 1048575) - 8) of stk) < 0))) bor ((bits of ((u64 ((ps band 1048575) - 8) of stk) + 0.0)) band (bnot (0 -% ((u64 ((ps band 1048575) - 8) of stk) < 0))))) at ((ps band 1048575) - 8) in stk
-                ps = ps + 16777216
-                return to next
-            end
-            # CLZ32
-            put u64 ((clz of (u64 ((ps band 1048575) - 8) of stk)) - 32) at ((ps band 1048575) - 8) in stk
-            ps = ps + 16777216
-            return to next
+        callee = u32 (callee * 4) of table
+        if callee == 4294967295
+        return to uninitialized
         end
-        if byte (ps shr 20) of code < 145
-            if byte (ps shr 20) of code < 131
-                if byte (ps shr 20) of code < 124
-                    if byte (ps shr 20) of code < 121
-                        if byte (ps shr 20) of code < 119
-                            if byte (ps shr 20) of code == 117
-                                # CTZ32
-                                put u64 (ctz of ((u64 ((ps band 1048575) - 8) of stk) bor 4294967296)) at ((ps band 1048575) - 8) in stk
-                                ps = ps + 16777216
-                                return to next
-                            end
-                            # ROTL32
-                            put u64 (low 32 of (((u64 ((ps band 1048575) - 16) of stk) shl ((u64 ((ps band 1048575) - 8) of stk) band 31)) bor ((u64 ((ps band 1048575) - 16) of stk) shr ((32 - ((u64 ((ps band 1048575) - 8) of stk) band 31)) band 31)))) at ((ps band 1048575) - 16) in stk
-                            ps = ps + 16777208
-                            return to next
-                        end
-                        if byte (ps shr 20) of code == 119
-                            # ROTR32
-                            put u64 (low 32 of (((u64 ((ps band 1048575) - 16) of stk) shr ((u64 ((ps band 1048575) - 8) of stk) band 31)) bor ((u64 ((ps band 1048575) - 16) of stk) shl ((32 - ((u64 ((ps band 1048575) - 8) of stk) band 31)) band 31)))) at ((ps band 1048575) - 16) in stk
-                            ps = ps + 16777208
-                            return to next
-                        end
-                        # CLZ64
-                        put u64 (clz of (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 8) in stk
-                        ps = ps + 16777216
-                        return to next
-                    end
-                    if byte (ps shr 20) of code < 123
-                        if byte (ps shr 20) of code == 121
-                            # CTZ64
-                            put u64 (ctz of (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 8) in stk
-                            ps = ps + 16777216
-                            return to next
-                        end
-                        # ROTL64
-                        put u64 ((u64 ((ps band 1048575) - 16) of stk) rotl (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                        ps = ps + 16777208
-                        return to next
-                    end
-                    # ROTR64
-                    put u64 ((u64 ((ps band 1048575) - 16) of stk) rotr (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                    ps = ps + 16777208
-                    return to next
-                end
-                if byte (ps shr 20) of code < 128
-                    if byte (ps shr 20) of code < 126
-                        if byte (ps shr 20) of code == 124
-                            # EQF32
-                            put u64 ((1 - (((u64 ((ps band 1048575) - 16) of stk) band 2147483647) > 2139095040)) * (1 - (((u64 ((ps band 1048575) - 8) of stk) band 2147483647) > 2139095040)) * ((((u64 ((ps band 1048575) - 16) of stk) band 2147483647) * (1 - 2 * ((u64 ((ps band 1048575) - 16) of stk) shr 31))) == (((u64 ((ps band 1048575) - 8) of stk) band 2147483647) * (1 - 2 * ((u64 ((ps band 1048575) - 8) of stk) shr 31))))) at ((ps band 1048575) - 16) in stk
-                            ps = ps + 16777208
-                            return to next
-                        end
-                        # NEF32
-                        put u64 (1 - (1 - (((u64 ((ps band 1048575) - 16) of stk) band 2147483647) > 2139095040)) * (1 - (((u64 ((ps band 1048575) - 8) of stk) band 2147483647) > 2139095040)) * ((((u64 ((ps band 1048575) - 16) of stk) band 2147483647) * (1 - 2 * ((u64 ((ps band 1048575) - 16) of stk) shr 31))) == (((u64 ((ps band 1048575) - 8) of stk) band 2147483647) * (1 - 2 * ((u64 ((ps band 1048575) - 8) of stk) shr 31))))) at ((ps band 1048575) - 16) in stk
-                        ps = ps + 16777208
-                        return to next
-                    end
-                    if byte (ps shr 20) of code == 126
-                        # LTF32
-                        put u64 ((1 - (((u64 ((ps band 1048575) - 16) of stk) band 2147483647) > 2139095040)) * (1 - (((u64 ((ps band 1048575) - 8) of stk) band 2147483647) > 2139095040)) * ((((u64 ((ps band 1048575) - 16) of stk) band 2147483647) * (1 - 2 * ((u64 ((ps band 1048575) - 16) of stk) shr 31))) < (((u64 ((ps band 1048575) - 8) of stk) band 2147483647) * (1 - 2 * ((u64 ((ps band 1048575) - 8) of stk) shr 31))))) at ((ps band 1048575) - 16) in stk
-                        ps = ps + 16777208
-                        return to next
-                    end
-                    # GTF32
-                    put u64 ((1 - (((u64 ((ps band 1048575) - 16) of stk) band 2147483647) > 2139095040)) * (1 - (((u64 ((ps band 1048575) - 8) of stk) band 2147483647) > 2139095040)) * ((((u64 ((ps band 1048575) - 16) of stk) band 2147483647) * (1 - 2 * ((u64 ((ps band 1048575) - 16) of stk) shr 31))) > (((u64 ((ps band 1048575) - 8) of stk) band 2147483647) * (1 - 2 * ((u64 ((ps band 1048575) - 8) of stk) shr 31))))) at ((ps band 1048575) - 16) in stk
-                    ps = ps + 16777208
-                    return to next
-                end
-                if byte (ps shr 20) of code < 130
-                    if byte (ps shr 20) of code == 128
-                        # LEF32
-                        put u64 ((1 - (((u64 ((ps band 1048575) - 16) of stk) band 2147483647) > 2139095040)) * (1 - (((u64 ((ps band 1048575) - 8) of stk) band 2147483647) > 2139095040)) * ((((u64 ((ps band 1048575) - 16) of stk) band 2147483647) * (1 - 2 * ((u64 ((ps band 1048575) - 16) of stk) shr 31))) <= (((u64 ((ps band 1048575) - 8) of stk) band 2147483647) * (1 - 2 * ((u64 ((ps band 1048575) - 8) of stk) shr 31))))) at ((ps band 1048575) - 16) in stk
-                        ps = ps + 16777208
-                        return to next
-                    end
-                    # GEF32
-                    put u64 ((1 - (((u64 ((ps band 1048575) - 16) of stk) band 2147483647) > 2139095040)) * (1 - (((u64 ((ps band 1048575) - 8) of stk) band 2147483647) > 2139095040)) * ((((u64 ((ps band 1048575) - 16) of stk) band 2147483647) * (1 - 2 * ((u64 ((ps band 1048575) - 16) of stk) shr 31))) >= (((u64 ((ps band 1048575) - 8) of stk) band 2147483647) * (1 - 2 * ((u64 ((ps band 1048575) - 8) of stk) shr 31))))) at ((ps band 1048575) - 16) in stk
-                    ps = ps + 16777208
-                    return to next
-                end
-                # ABSF32
-                put u64 ((u64 ((ps band 1048575) - 8) of stk) band 2147483647) at ((ps band 1048575) - 8) in stk
-                ps = ps + 16777216
-                return to next
-            end
-            if byte (ps shr 20) of code < 138
-                if byte (ps shr 20) of code < 135
-                    if byte (ps shr 20) of code < 133
-                        if byte (ps shr 20) of code == 131
-                            # NEGF32
-                            put u64 ((u64 ((ps band 1048575) - 8) of stk) bxor 2147483648) at ((ps band 1048575) - 8) in stk
-                            ps = ps + 16777216
-                            return to next
-                        end
-                        # COPYSIGNF32
-                        put u64 (((u64 ((ps band 1048575) - 16) of stk) band 2147483647) bor ((u64 ((ps band 1048575) - 8) of stk) band 2147483648)) at ((ps band 1048575) - 16) in stk
-                        ps = ps + 16777208
-                        return to next
-                    end
-                    if byte (ps shr 20) of code == 133
-                        # ADDF32
-                        put u64 (kl_fp_f32_add of (u64 ((ps band 1048575) - 16) of stk), (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                        ps = ps + 16777208
-                        return to next
-                    end
-                    # SUBF32
-                    put u64 (kl_fp_f32_sub of (u64 ((ps band 1048575) - 16) of stk), (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                    ps = ps + 16777208
-                    return to next
-                end
-                if byte (ps shr 20) of code < 137
-                    if byte (ps shr 20) of code == 135
-                        # MULF32
-                        put u64 (kl_fp_f32_mul of (u64 ((ps band 1048575) - 16) of stk), (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                        ps = ps + 16777208
-                        return to next
-                    end
-                    # DIVF32
-                    put u64 (kl_fp_f32_div of (u64 ((ps band 1048575) - 16) of stk), (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                    ps = ps + 16777208
-                    return to next
-                end
-                # SQRTF32
-                put u64 (kl_fp_f32_sqrt of (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 8) in stk
-                ps = ps + 16777216
-                return to next
-            end
-            if byte (ps shr 20) of code < 142
-                if byte (ps shr 20) of code < 140
-                    if byte (ps shr 20) of code == 138
-                        # NEARESTF32
-                        perform wasm_f32_wide with (u64 ((ps band 1048575) - 8) of stk) into wide
-                        put u64 (kl_fp_f32_round of (kl_fp_nearest of wide)) at ((ps band 1048575) - 8) in stk
-                        ps = ps + 16777216
-                        return to next
-                    end
-                    # MINF32
-                    perform wasm_f32_wide with (u64 ((ps band 1048575) - 16) of stk) into wide
-                    perform wasm_f32_wide with (u64 ((ps band 1048575) - 8) of stk) into wide2
-                    put u64 (kl_fp_f32_round of (kl_fp_min of wide, wide2)) at ((ps band 1048575) - 16) in stk
-                    ps = ps + 16777208
-                    return to next
-                end
-                if byte (ps shr 20) of code == 140
-                    # MAXF32
-                    perform wasm_f32_wide with (u64 ((ps band 1048575) - 16) of stk) into wide
-                    perform wasm_f32_wide with (u64 ((ps band 1048575) - 8) of stk) into wide2
-                    put u64 (kl_fp_f32_round of (kl_fp_max of wide, wide2)) at ((ps band 1048575) - 16) in stk
-                    ps = ps + 16777208
-                    return to next
-                end
-                # COPYSIGNF64
-                put u64 (((u64 ((ps band 1048575) - 16) of stk) band 9223372036854775807) bor ((u64 ((ps band 1048575) - 8) of stk) band (1 shl 63))) at ((ps band 1048575) - 16) in stk
-                ps = ps + 16777208
-                return to next
-            end
-            if byte (ps shr 20) of code < 144
-                if byte (ps shr 20) of code == 142
-                    # SQRTF64
-                    perform wasm_f64_sqrt with (u64 ((ps band 1048575) - 8) of stk) into wide
-                    put u64 wide at ((ps band 1048575) - 8) in stk
-                    ps = ps + 16777216
-                    return to next
-                end
-                # MINF64
-                put u64 (kl_fp_min of (u64 ((ps band 1048575) - 16) of stk), (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-                ps = ps + 16777208
-                return to next
-            end
-            # MAXF64
-            put u64 (kl_fp_max of (u64 ((ps band 1048575) - 16) of stk), (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
-            ps = ps + 16777208
-            return to next
+        if u32 (callee * 32 + 4) of funcs != (u32 ((ps shr 20) + 4) of code)
+        return to mismatch
         end
-        if byte (ps shr 20) of code < 159
-            if byte (ps shr 20) of code < 152
-                if byte (ps shr 20) of code < 149
-                    if byte (ps shr 20) of code < 147
-                        if byte (ps shr 20) of code == 145
-                            # FLOORF64
-                            put u64 ((((u64 ((ps band 1048575) - 8) of stk) bor ((((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807) > 9218868437227405312) * 2251799813685248)) band (((((u64 ((ps band 1048575) - 8) of stk) shr 52) band 2047) >= 1075) * (0 -% 1))) bor ((bits of ((whole of (decimal of bits (u64 ((ps band 1048575) - 8) of stk))) + 0.0) bor ((u64 ((ps band 1048575) - 8) of stk) band (1 shl 63))) band (bnot (((((u64 ((ps band 1048575) - 8) of stk) shr 52) band 2047) >= 1075) * (0 -% 1))))) at ((ps band 1048575) - 8) in stk
-                            ps = ps + 16777216
-                            return to next
-                        end
-                        # CEILF64
-                        put u64 ((((u64 ((ps band 1048575) - 8) of stk) bor ((((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807) > 9218868437227405312) * 2251799813685248)) band (((((u64 ((ps band 1048575) - 8) of stk) shr 52) band 2047) >= 1075) * (0 -% 1))) bor (((bits of (0.0 - (whole of (0.0 - (decimal of bits (u64 ((ps band 1048575) - 8) of stk)))))) bor ((u64 ((ps band 1048575) - 8) of stk) band (1 shl 63))) band (bnot (((((u64 ((ps band 1048575) - 8) of stk) shr 52) band 2047) >= 1075) * (0 -% 1))))) at ((ps band 1048575) - 8) in stk
-                        ps = ps + 16777216
-                        return to next
-                    end
-                    if byte (ps shr 20) of code == 147
-                        # TRUNCF64
-                        put u64 ((((u64 ((ps band 1048575) - 8) of stk) bor ((((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807) > 9218868437227405312) * 2251799813685248)) band (((((u64 ((ps band 1048575) - 8) of stk) shr 52) band 2047) >= 1075) * (0 -% 1))) bor ((bits of ((whole of (decimal of bits ((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807))) + 0.0) bor ((u64 ((ps band 1048575) - 8) of stk) band (1 shl 63))) band (bnot (((((u64 ((ps band 1048575) - 8) of stk) shr 52) band 2047) >= 1075) * (0 -% 1))))) at ((ps band 1048575) - 8) in stk
-                        ps = ps + 16777216
-                        return to next
-                    end
-                    # CEILF32
-                    perform wasm_f32_wide with (u64 ((ps band 1048575) - 8) of stk) into wide
-                    put u64 (kl_fp_f32_round of (((wide bor (((wide band 9223372036854775807) > 9218868437227405312) * 2251799813685248)) band ((((wide shr 52) band 2047) >= 1075) * (0 -% 1))) bor (((bits of (0.0 - (whole of (0.0 - (decimal of bits wide))))) bor (wide band (1 shl 63))) band (bnot ((((wide shr 52) band 2047) >= 1075) * (0 -% 1)))))) at ((ps band 1048575) - 8) in stk
-                    ps = ps + 16777216
-                    return to next
-                end
-                if byte (ps shr 20) of code < 151
-                    if byte (ps shr 20) of code == 149
-                        # FLOORF32
-                        perform wasm_f32_wide with (u64 ((ps band 1048575) - 8) of stk) into wide
-                        put u64 (kl_fp_f32_round of (((wide bor (((wide band 9223372036854775807) > 9218868437227405312) * 2251799813685248)) band ((((wide shr 52) band 2047) >= 1075) * (0 -% 1))) bor ((bits of ((whole of (decimal of bits wide)) + 0.0) bor (wide band (1 shl 63))) band (bnot ((((wide shr 52) band 2047) >= 1075) * (0 -% 1)))))) at ((ps band 1048575) - 8) in stk
-                        ps = ps + 16777216
-                        return to next
-                    end
-                    # TRUNCF32
-                    perform wasm_f32_wide with (u64 ((ps band 1048575) - 8) of stk) into wide
-                    put u64 (kl_fp_f32_round of (((wide bor (((wide band 9223372036854775807) > 9218868437227405312) * 2251799813685248)) band ((((wide shr 52) band 2047) >= 1075) * (0 -% 1))) bor ((bits of ((whole of (decimal of bits (wide band 9223372036854775807))) + 0.0) bor (wide band (1 shl 63))) band (bnot ((((wide shr 52) band 2047) >= 1075) * (0 -% 1)))))) at ((ps band 1048575) - 8) in stk
-                    ps = ps + 16777216
-                    return to next
-                end
-                # NEARESTF64
-                put u64 (kl_fp_nearest of (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 8) in stk
-                ps = ps + 16777216
-                return to next
-            end
-            if byte (ps shr 20) of code < 156
-                if byte (ps shr 20) of code < 154
-                    if byte (ps shr 20) of code == 152
-                        # I32TRUNCF32S
-                        perform wasm_f32_wide with (u64 ((ps band 1048575) - 8) of stk) into wide
-                        put u64 ((low 32 of (kl_fp_trunc_i32 of wide, flag)) + 0 * (byte (((byte 0 of flag) == 1) * 72) of tb) + 0 * (9223372036854775807 + ((byte 0 of flag) == 2))) at ((ps band 1048575) - 8) in stk
-                        ps = ps + 16777216
-                        return to next
-                    end
-                    # I32TRUNCF32U
-                    perform wasm_f32_wide with (u64 ((ps band 1048575) - 8) of stk) into wide
-                    put u64 ((low 32 of (kl_fp_trunc_u32 of wide, flag)) + 0 * (byte (((byte 0 of flag) == 1) * 72) of tb) + 0 * (9223372036854775807 + ((byte 0 of flag) == 2))) at ((ps band 1048575) - 8) in stk
-                    ps = ps + 16777216
-                    return to next
-                end
-                if byte (ps shr 20) of code == 154
-                    # I32TRUNCF64S
-                    wide = (u64 ((ps band 1048575) - 8) of stk)
-                    put u64 ((low 32 of (kl_fp_trunc_i32 of wide, flag)) + 0 * (byte (((byte 0 of flag) == 1) * 72) of tb) + 0 * (9223372036854775807 + ((byte 0 of flag) == 2))) at ((ps band 1048575) - 8) in stk
-                    ps = ps + 16777216
-                    return to next
-                end
-                # I32TRUNCF64U
-                wide = (u64 ((ps band 1048575) - 8) of stk)
-                put u64 ((low 32 of (kl_fp_trunc_u32 of wide, flag)) + 0 * (byte (((byte 0 of flag) == 1) * 72) of tb) + 0 * (9223372036854775807 + ((byte 0 of flag) == 2))) at ((ps band 1048575) - 8) in stk
-                ps = ps + 16777216
-                return to next
-            end
-            if byte (ps shr 20) of code < 158
-                if byte (ps shr 20) of code == 156
-                    # I64TRUNCF32S
-                    perform wasm_f32_wide with (u64 ((ps band 1048575) - 8) of stk) into wide
-                    put u64 ((kl_fp_trunc_i64 of wide, flag) + 0 * (byte (((byte 0 of flag) == 1) * 72) of tb) + 0 * (9223372036854775807 + ((byte 0 of flag) == 2))) at ((ps band 1048575) - 8) in stk
-                    ps = ps + 16777216
-                    return to next
-                end
-                # I64TRUNCF32U
-                perform wasm_f32_wide with (u64 ((ps band 1048575) - 8) of stk) into wide
-                put u64 ((kl_fp_trunc_u64 of wide, flag) + 0 * (byte (((byte 0 of flag) == 1) * 72) of tb) + 0 * (9223372036854775807 + ((byte 0 of flag) == 2))) at ((ps band 1048575) - 8) in stk
-                ps = ps + 16777216
-                return to next
-            end
-            # I64TRUNCF64S
-            wide = (u64 ((ps band 1048575) - 8) of stk)
-            put u64 ((kl_fp_trunc_i64 of wide, flag) + 0 * (byte (((byte 0 of flag) == 1) * 72) of tb) + 0 * (9223372036854775807 + ((byte 0 of flag) == 2))) at ((ps band 1048575) - 8) in stk
-            ps = ps + 16777216
-            return to next
+        ps = ps - 8
+        if u32 (callee * 32 + 28) of funcs == 1
+        aux = u32 (callee * 32 + 16) of funcs
+        ps = ps + 16777216 - (u32 ((ps shr 20) + 12) of code)
+        return to suspended
         end
-        if byte (ps shr 20) of code < 166
-            if byte (ps shr 20) of code < 163
-                if byte (ps shr 20) of code < 161
-                    if byte (ps shr 20) of code == 159
-                        # I64TRUNCF64U
-                        wide = (u64 ((ps band 1048575) - 8) of stk)
-                        put u64 ((kl_fp_trunc_u64 of wide, flag) + 0 * (byte (((byte 0 of flag) == 1) * 72) of tb) + 0 * (9223372036854775807 + ((byte 0 of flag) == 2))) at ((ps band 1048575) - 8) in stk
-                        ps = ps + 16777216
-                        return to next
-                    end
-                    # F32CONVI32S
-                    put u64 (kl_fp_f32_round of (bits of ((signed 32 of (u64 ((ps band 1048575) - 8) of stk)) + 0.0))) at ((ps band 1048575) - 8) in stk
-                    ps = ps + 16777216
-                    return to next
-                end
-                if byte (ps shr 20) of code == 161
-                    # F32CONVI32U
-                    put u64 (kl_fp_f32_round of (bits of ((u64 ((ps band 1048575) - 8) of stk) + 0.0))) at ((ps band 1048575) - 8) in stk
-                    ps = ps + 16777216
-                    return to next
-                end
-                # F32CONVI64S
-                perform wasm_i64_f32 with (u64 ((ps band 1048575) - 8) of stk), 0 into wide
-                put u64 wide at ((ps band 1048575) - 8) in stk
-                ps = ps + 16777216
-                return to next
-            end
-            if byte (ps shr 20) of code < 165
-                if byte (ps shr 20) of code == 163
-                    # F32CONVI64U
-                    perform wasm_i64_f32 with (u64 ((ps band 1048575) - 8) of stk), 1 into wide
-                    put u64 wide at ((ps band 1048575) - 8) in stk
-                    ps = ps + 16777216
-                    return to next
-                end
-                # DEMOTE
-                put u64 (kl_fp_f32_round of (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 8) in stk
-                ps = ps + 16777216
-                return to next
-            end
-            # PROMOTE
-            perform wasm_f32_wide with (u64 ((ps band 1048575) - 8) of stk) into wide
-            put u64 wide at ((ps band 1048575) - 8) in stk
-            ps = ps + 16777216
-            return to next
+        if depth >= 1024 or (ps band 1048575) - (u32 ((ps shr 20) + 12) of code) + u32 (callee * 32 + 24) of funcs > 262144
+        return to exhausted
         end
-        if byte (ps shr 20) of code < 171
-            if byte (ps shr 20) of code < 169
-                if byte (ps shr 20) of code < 168
-                    if byte (ps shr 20) of code == 166
-                        # MINIT
-                        return to meminit
-                    end
-                    # DDROP
-                    put byte 1 at (u32 ((ps shr 20) + 4) of code) in dropped
-                    ps = ps + 16777216
-                    return to next
-                end
-                # TINIT
-                return to tableinit
-            end
-            if byte (ps shr 20) of code == 169
-                # EDROP
-                put byte 1 at (ndata + (u32 ((ps shr 20) + 4) of code)) in dropped
-                ps = ps + 16777216
-                return to next
-            end
-            # TCOPY
-            return to tablecopy
-        end
-        if byte (ps shr 20) of code < 173
-            if byte (ps shr 20) of code == 171
-                # POPCNT32
-                put u64 (popcount of (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 8) in stk
-                ps = ps + 16777216
-                return to next
-            end
-            # POPCNT64
-            put u64 (popcount of (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 8) in stk
-            ps = ps + 16777216
-            return to next
-        end
-        if byte (ps shr 20) of code < 175
-            if byte (ps shr 20) of code == 173
-                # HALT
-                return to halted
-            end
-            # CNT
-            put u32 ((u32 ((u32 ((ps shr 20) + 4) of code) * 4) of counts) + 1) at ((u32 ((ps shr 20) + 4) of code) * 4) in counts
-            ps = ps + 16777216
-            return to next
-        end
+        put u64 (((ps shr 20) + 16) * 4294967296 + fp) at (depth * 8) in frames
+        depth = depth + 1
+        fp = (ps band 1048575) - (u32 ((ps shr 20) + 12) of code)
+        fill stk at (ps band 1048575) with 0 for u32 (callee * 32 + 20) of funcs
+        ps = (u32 (callee * 32 + 16) of funcs) * 1048576 + (ps band 1048575) + u32 (callee * 32 + 20) of funcs
+        return to handler byte (ps shr 20) of code
+        mark handler 77
+        # LES32
+        put u64 ((signed 32 of (u64 ((ps band 1048575) - 16) of stk)) <= (signed 32 of (u64 ((ps band 1048575) - 8) of stk))) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 78
+        # SHRS32
+        put u64 (low 32 of ((signed 32 of (u64 ((ps band 1048575) - 16) of stk)) sar ((u64 ((ps band 1048575) - 8) of stk) band 31))) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 79
+        # DIVS64
+        sx = 0 -% ((u64 ((ps band 1048575) - 16) of stk) < 0)
+        sy = 0 -% ((u64 ((ps band 1048575) - 8) of stk) < 0)
+        put u64 ((((((u64 ((ps band 1048575) - 16) of stk) bxor sx) -% sx) udiv (((u64 ((ps band 1048575) - 8) of stk) bxor sy) -% sy)) bxor (sx bxor sy)) -% (sx bxor sy) + 0 * (9223372036854775807 + (((u64 ((ps band 1048575) - 16) of stk) == (1 shl 63)) * ((u64 ((ps band 1048575) - 8) of stk) == -1)))) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 80
+        # XOR64
+        put u64 ((u64 ((ps band 1048575) - 16) of stk) bxor (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 81
+        # L8S32
+        put u64 (low 32 of (signed 8 of (byte ((u64 ((ps band 1048575) - 8) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem))) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 82
+        # L16S32
+        put u64 (low 32 of (s16 ((u64 ((ps band 1048575) - 8) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem)) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 83
+        # L32S64
+        put u64 (s32 ((u64 ((ps band 1048575) - 8) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 84
+        # S16
+        put u16 (u64 ((ps band 1048575) - 8) of stk) at ((u64 ((ps band 1048575) - 16) of stk) + (u32 ((ps shr 20) + 4) of code)) in mem
+        ps = ps + 16777200
+        return to handler byte (ps shr 20) of code
+        mark handler 85
+        # LES64
+        put u64 ((u64 ((ps band 1048575) - 16) of stk) <= (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 86
+        # LEU64
+        put u64 ((u64 ((ps band 1048575) - 16) of stk) ule (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 87
+        # SHRS64
+        put u64 ((u64 ((ps band 1048575) - 16) of stk) sar (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 88
+        # GTF64
+        put u64 ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) > (decimal of bits (u64 ((ps band 1048575) - 8) of stk))) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 89
+        # ADDF64
+        put u64 (bits of ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) + (decimal of bits (u64 ((ps band 1048575) - 8) of stk)))) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 90
+        # SUBF64
+        put u64 (bits of ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) - (decimal of bits (u64 ((ps band 1048575) - 8) of stk)))) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 91
+        # MULF64
+        put u64 (bits of ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) * (decimal of bits (u64 ((ps band 1048575) - 8) of stk)))) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 92
+        # DIVF64
+        sx = bits of ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) / ((decimal of bits (u64 ((ps band 1048575) - 8) of stk)) + (((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807) == 0)))
+        sy = (((((u64 ((ps band 1048575) - 16) of stk) band 9223372036854775807) == 0) bor (((u64 ((ps band 1048575) - 16) of stk) band 9223372036854775807) > 9218868437227405312)) * 9221120237041090560) + ((1 - ((((u64 ((ps band 1048575) - 16) of stk) band 9223372036854775807) == 0) bor (((u64 ((ps band 1048575) - 16) of stk) band 9223372036854775807) > 9218868437227405312))) * (9218868437227405312 bor (((u64 ((ps band 1048575) - 16) of stk) bxor (u64 ((ps band 1048575) - 8) of stk)) band (1 shl 63))))
+        put u64 ((sx band ((((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807) == 0) - 1)) bor (sy band (0 -% (((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807) == 0)))) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 93
+        # CALLIMP
+        fuel = fuel - ((u32 (ps shr 20) of code) shr 8) - 0 * (byte ((fuel < ((u32 (ps shr 20) of code) shr 8)) * 64) of tb)
+        aux = (u32 ((ps shr 20) + 4) of code)
+        ps = ps + 16777216 - (u32 ((ps shr 20) + 8) of code)
+        return to suspended
+        mark handler 94
+        # L8S64
+        put u64 (signed 8 of (byte ((u64 ((ps band 1048575) - 8) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem)) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 95
+        # L16S64
+        put u64 (s16 ((u64 ((ps band 1048575) - 8) of stk) + (u32 ((ps shr 20) + 4) of code)) of mem) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 96
+        # MSIZE
+        put u64 pages at (ps band 1048575) in stk
+        ps = ps + 16777224
+        return to handler byte (ps shr 20) of code
+        mark handler 97
+        # MGROW
+        return to grow
+        mark handler 98
+        # MCOPY
+        return to memcopy
+        mark handler 99
+        # MFILL
+        return to memfill
+        mark handler 100
+        # DIVS32
+        sx = signed 32 of (u64 ((ps band 1048575) - 16) of stk)
+        sy = signed 32 of (u64 ((ps band 1048575) - 8) of stk)
+        put u64 (low 32 of (((sx * (1 - 2 * (sx < 0))) udiv (sy * (1 - 2 * (sy < 0)))) * (1 - 2 * ((sx < 0) bxor (sy < 0))) + 0 * (9223372036854775807 + ((sx == -2147483648) * (sy == -1))))) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 101
+        # DIVU32
+        put u64 ((u64 ((ps band 1048575) - 16) of stk) udiv (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 102
+        # REMS32
+        sx = signed 32 of (u64 ((ps band 1048575) - 16) of stk)
+        sy = signed 32 of (u64 ((ps band 1048575) - 8) of stk)
+        put u64 (low 32 of (((sx * (1 - 2 * (sx < 0))) urem (sy * (1 - 2 * (sy < 0)))) * (1 - 2 * (sx < 0)))) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 103
+        # REMU32
+        put u64 ((u64 ((ps band 1048575) - 16) of stk) urem (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 104
+        # DIVU64
+        put u64 ((u64 ((ps band 1048575) - 16) of stk) udiv (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 105
+        # REMS64
+        sx = 0 -% ((u64 ((ps band 1048575) - 16) of stk) < 0)
+        sy = 0 -% ((u64 ((ps band 1048575) - 8) of stk) < 0)
+        put u64 ((((((u64 ((ps band 1048575) - 16) of stk) bxor sx) -% sx) urem (((u64 ((ps band 1048575) - 8) of stk) bxor sy) -% sy)) bxor sx) -% sx) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 106
+        # REMU64
+        put u64 ((u64 ((ps band 1048575) - 16) of stk) urem (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 107
+        # NEF64
+        put u64 (1 - (1 - (((u64 ((ps band 1048575) - 16) of stk) band 9223372036854775807) > 9218868437227405312)) * (1 - (((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807) > 9218868437227405312)) * ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) == (decimal of bits (u64 ((ps band 1048575) - 8) of stk)))) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 108
+        # LEF64
+        put u64 (((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) < (decimal of bits (u64 ((ps band 1048575) - 8) of stk))) bor ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) == (decimal of bits (u64 ((ps band 1048575) - 8) of stk)))) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 109
+        # GEF64
+        put u64 (((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) > (decimal of bits (u64 ((ps band 1048575) - 8) of stk))) bor ((decimal of bits (u64 ((ps band 1048575) - 16) of stk)) == (decimal of bits (u64 ((ps band 1048575) - 8) of stk)))) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 110
+        # ABSF64
+        put u64 ((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 111
+        # NEGF64
+        put u64 ((u64 ((ps band 1048575) - 8) of stk) bxor (1 shl 63)) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 112
+        # F64CONVI32S
+        put u64 (bits of ((signed 32 of (u64 ((ps band 1048575) - 8) of stk)) + 0.0)) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 113
+        # F64CONVI32U
+        put u64 (bits of ((u64 ((ps band 1048575) - 8) of stk) + 0.0)) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 114
+        # F64CONVI64S
+        put u64 (bits of ((u64 ((ps band 1048575) - 8) of stk) + 0.0)) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 115
+        # F64CONVI64U
+        put u64 (((bits of ((((u64 ((ps band 1048575) - 8) of stk) shr 1) bor ((u64 ((ps band 1048575) - 8) of stk) band 1)) * 2.0)) band (0 -% ((u64 ((ps band 1048575) - 8) of stk) < 0))) bor ((bits of ((u64 ((ps band 1048575) - 8) of stk) + 0.0)) band (bnot (0 -% ((u64 ((ps band 1048575) - 8) of stk) < 0))))) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 116
+        # CLZ32
+        put u64 ((clz of (u64 ((ps band 1048575) - 8) of stk)) - 32) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 117
+        # CTZ32
+        put u64 (ctz of ((u64 ((ps band 1048575) - 8) of stk) bor 4294967296)) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 118
+        # ROTL32
+        put u64 (low 32 of (((u64 ((ps band 1048575) - 16) of stk) shl ((u64 ((ps band 1048575) - 8) of stk) band 31)) bor ((u64 ((ps band 1048575) - 16) of stk) shr ((32 - ((u64 ((ps band 1048575) - 8) of stk) band 31)) band 31)))) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 119
+        # ROTR32
+        put u64 (low 32 of (((u64 ((ps band 1048575) - 16) of stk) shr ((u64 ((ps band 1048575) - 8) of stk) band 31)) bor ((u64 ((ps band 1048575) - 16) of stk) shl ((32 - ((u64 ((ps band 1048575) - 8) of stk) band 31)) band 31)))) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 120
+        # CLZ64
+        put u64 (clz of (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 121
+        # CTZ64
+        put u64 (ctz of (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 122
+        # ROTL64
+        put u64 ((u64 ((ps band 1048575) - 16) of stk) rotl (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 123
+        # ROTR64
+        put u64 ((u64 ((ps band 1048575) - 16) of stk) rotr (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 124
+        # EQF32
+        put u64 ((1 - (((u64 ((ps band 1048575) - 16) of stk) band 2147483647) > 2139095040)) * (1 - (((u64 ((ps band 1048575) - 8) of stk) band 2147483647) > 2139095040)) * ((((u64 ((ps band 1048575) - 16) of stk) band 2147483647) * (1 - 2 * ((u64 ((ps band 1048575) - 16) of stk) shr 31))) == (((u64 ((ps band 1048575) - 8) of stk) band 2147483647) * (1 - 2 * ((u64 ((ps band 1048575) - 8) of stk) shr 31))))) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 125
+        # NEF32
+        put u64 (1 - (1 - (((u64 ((ps band 1048575) - 16) of stk) band 2147483647) > 2139095040)) * (1 - (((u64 ((ps band 1048575) - 8) of stk) band 2147483647) > 2139095040)) * ((((u64 ((ps band 1048575) - 16) of stk) band 2147483647) * (1 - 2 * ((u64 ((ps band 1048575) - 16) of stk) shr 31))) == (((u64 ((ps band 1048575) - 8) of stk) band 2147483647) * (1 - 2 * ((u64 ((ps band 1048575) - 8) of stk) shr 31))))) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 126
+        # LTF32
+        put u64 ((1 - (((u64 ((ps band 1048575) - 16) of stk) band 2147483647) > 2139095040)) * (1 - (((u64 ((ps band 1048575) - 8) of stk) band 2147483647) > 2139095040)) * ((((u64 ((ps band 1048575) - 16) of stk) band 2147483647) * (1 - 2 * ((u64 ((ps band 1048575) - 16) of stk) shr 31))) < (((u64 ((ps band 1048575) - 8) of stk) band 2147483647) * (1 - 2 * ((u64 ((ps band 1048575) - 8) of stk) shr 31))))) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 127
+        # GTF32
+        put u64 ((1 - (((u64 ((ps band 1048575) - 16) of stk) band 2147483647) > 2139095040)) * (1 - (((u64 ((ps band 1048575) - 8) of stk) band 2147483647) > 2139095040)) * ((((u64 ((ps band 1048575) - 16) of stk) band 2147483647) * (1 - 2 * ((u64 ((ps band 1048575) - 16) of stk) shr 31))) > (((u64 ((ps band 1048575) - 8) of stk) band 2147483647) * (1 - 2 * ((u64 ((ps band 1048575) - 8) of stk) shr 31))))) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 128
+        # LEF32
+        put u64 ((1 - (((u64 ((ps band 1048575) - 16) of stk) band 2147483647) > 2139095040)) * (1 - (((u64 ((ps band 1048575) - 8) of stk) band 2147483647) > 2139095040)) * ((((u64 ((ps band 1048575) - 16) of stk) band 2147483647) * (1 - 2 * ((u64 ((ps band 1048575) - 16) of stk) shr 31))) <= (((u64 ((ps band 1048575) - 8) of stk) band 2147483647) * (1 - 2 * ((u64 ((ps band 1048575) - 8) of stk) shr 31))))) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 129
+        # GEF32
+        put u64 ((1 - (((u64 ((ps band 1048575) - 16) of stk) band 2147483647) > 2139095040)) * (1 - (((u64 ((ps band 1048575) - 8) of stk) band 2147483647) > 2139095040)) * ((((u64 ((ps band 1048575) - 16) of stk) band 2147483647) * (1 - 2 * ((u64 ((ps band 1048575) - 16) of stk) shr 31))) >= (((u64 ((ps band 1048575) - 8) of stk) band 2147483647) * (1 - 2 * ((u64 ((ps band 1048575) - 8) of stk) shr 31))))) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 130
+        # ABSF32
+        put u64 ((u64 ((ps band 1048575) - 8) of stk) band 2147483647) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 131
+        # NEGF32
+        put u64 ((u64 ((ps band 1048575) - 8) of stk) bxor 2147483648) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 132
+        # COPYSIGNF32
+        put u64 (((u64 ((ps band 1048575) - 16) of stk) band 2147483647) bor ((u64 ((ps band 1048575) - 8) of stk) band 2147483648)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 133
+        # ADDF32
+        put u64 (kl_fp_f32_add of (u64 ((ps band 1048575) - 16) of stk), (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 134
+        # SUBF32
+        put u64 (kl_fp_f32_sub of (u64 ((ps band 1048575) - 16) of stk), (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 135
+        # MULF32
+        put u64 (kl_fp_f32_mul of (u64 ((ps band 1048575) - 16) of stk), (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 136
+        # DIVF32
+        put u64 (kl_fp_f32_div of (u64 ((ps band 1048575) - 16) of stk), (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 137
+        # SQRTF32
+        put u64 (kl_fp_f32_sqrt of (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 138
+        # NEARESTF32
+        perform wasm_f32_wide with (u64 ((ps band 1048575) - 8) of stk) into wide
+        put u64 (kl_fp_f32_round of (kl_fp_nearest of wide)) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 139
+        # MINF32
+        perform wasm_f32_wide with (u64 ((ps band 1048575) - 16) of stk) into wide
+        perform wasm_f32_wide with (u64 ((ps band 1048575) - 8) of stk) into wide2
+        put u64 (kl_fp_f32_round of (kl_fp_min of wide, wide2)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 140
+        # MAXF32
+        perform wasm_f32_wide with (u64 ((ps band 1048575) - 16) of stk) into wide
+        perform wasm_f32_wide with (u64 ((ps band 1048575) - 8) of stk) into wide2
+        put u64 (kl_fp_f32_round of (kl_fp_max of wide, wide2)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 141
+        # COPYSIGNF64
+        put u64 (((u64 ((ps band 1048575) - 16) of stk) band 9223372036854775807) bor ((u64 ((ps band 1048575) - 8) of stk) band (1 shl 63))) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 142
+        # SQRTF64
+        perform wasm_f64_sqrt with (u64 ((ps band 1048575) - 8) of stk) into wide
+        put u64 wide at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 143
+        # MINF64
+        put u64 (kl_fp_min of (u64 ((ps band 1048575) - 16) of stk), (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 144
+        # MAXF64
+        put u64 (kl_fp_max of (u64 ((ps band 1048575) - 16) of stk), (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 16) in stk
+        ps = ps + 16777208
+        return to handler byte (ps shr 20) of code
+        mark handler 145
+        # FLOORF64
+        put u64 ((((u64 ((ps band 1048575) - 8) of stk) bor ((((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807) > 9218868437227405312) * 2251799813685248)) band (((((u64 ((ps band 1048575) - 8) of stk) shr 52) band 2047) >= 1075) * (0 -% 1))) bor ((bits of ((whole of (decimal of bits (u64 ((ps band 1048575) - 8) of stk))) + 0.0) bor ((u64 ((ps band 1048575) - 8) of stk) band (1 shl 63))) band (bnot (((((u64 ((ps band 1048575) - 8) of stk) shr 52) band 2047) >= 1075) * (0 -% 1))))) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 146
+        # CEILF64
+        put u64 ((((u64 ((ps band 1048575) - 8) of stk) bor ((((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807) > 9218868437227405312) * 2251799813685248)) band (((((u64 ((ps band 1048575) - 8) of stk) shr 52) band 2047) >= 1075) * (0 -% 1))) bor (((bits of (0.0 - (whole of (0.0 - (decimal of bits (u64 ((ps band 1048575) - 8) of stk)))))) bor ((u64 ((ps band 1048575) - 8) of stk) band (1 shl 63))) band (bnot (((((u64 ((ps band 1048575) - 8) of stk) shr 52) band 2047) >= 1075) * (0 -% 1))))) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 147
+        # TRUNCF64
+        put u64 ((((u64 ((ps band 1048575) - 8) of stk) bor ((((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807) > 9218868437227405312) * 2251799813685248)) band (((((u64 ((ps band 1048575) - 8) of stk) shr 52) band 2047) >= 1075) * (0 -% 1))) bor ((bits of ((whole of (decimal of bits ((u64 ((ps band 1048575) - 8) of stk) band 9223372036854775807))) + 0.0) bor ((u64 ((ps band 1048575) - 8) of stk) band (1 shl 63))) band (bnot (((((u64 ((ps band 1048575) - 8) of stk) shr 52) band 2047) >= 1075) * (0 -% 1))))) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 148
+        # CEILF32
+        perform wasm_f32_wide with (u64 ((ps band 1048575) - 8) of stk) into wide
+        put u64 (kl_fp_f32_round of (((wide bor (((wide band 9223372036854775807) > 9218868437227405312) * 2251799813685248)) band ((((wide shr 52) band 2047) >= 1075) * (0 -% 1))) bor (((bits of (0.0 - (whole of (0.0 - (decimal of bits wide))))) bor (wide band (1 shl 63))) band (bnot ((((wide shr 52) band 2047) >= 1075) * (0 -% 1)))))) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 149
+        # FLOORF32
+        perform wasm_f32_wide with (u64 ((ps band 1048575) - 8) of stk) into wide
+        put u64 (kl_fp_f32_round of (((wide bor (((wide band 9223372036854775807) > 9218868437227405312) * 2251799813685248)) band ((((wide shr 52) band 2047) >= 1075) * (0 -% 1))) bor ((bits of ((whole of (decimal of bits wide)) + 0.0) bor (wide band (1 shl 63))) band (bnot ((((wide shr 52) band 2047) >= 1075) * (0 -% 1)))))) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 150
+        # TRUNCF32
+        perform wasm_f32_wide with (u64 ((ps band 1048575) - 8) of stk) into wide
+        put u64 (kl_fp_f32_round of (((wide bor (((wide band 9223372036854775807) > 9218868437227405312) * 2251799813685248)) band ((((wide shr 52) band 2047) >= 1075) * (0 -% 1))) bor ((bits of ((whole of (decimal of bits (wide band 9223372036854775807))) + 0.0) bor (wide band (1 shl 63))) band (bnot ((((wide shr 52) band 2047) >= 1075) * (0 -% 1)))))) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 151
+        # NEARESTF64
+        put u64 (kl_fp_nearest of (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 152
+        # I32TRUNCF32S
+        perform wasm_f32_wide with (u64 ((ps band 1048575) - 8) of stk) into wide
+        put u64 ((low 32 of (kl_fp_trunc_i32 of wide, flag)) + 0 * (byte (((byte 0 of flag) == 1) * 72) of tb) + 0 * (9223372036854775807 + ((byte 0 of flag) == 2))) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 153
+        # I32TRUNCF32U
+        perform wasm_f32_wide with (u64 ((ps band 1048575) - 8) of stk) into wide
+        put u64 ((low 32 of (kl_fp_trunc_u32 of wide, flag)) + 0 * (byte (((byte 0 of flag) == 1) * 72) of tb) + 0 * (9223372036854775807 + ((byte 0 of flag) == 2))) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 154
+        # I32TRUNCF64S
+        wide = (u64 ((ps band 1048575) - 8) of stk)
+        put u64 ((low 32 of (kl_fp_trunc_i32 of wide, flag)) + 0 * (byte (((byte 0 of flag) == 1) * 72) of tb) + 0 * (9223372036854775807 + ((byte 0 of flag) == 2))) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 155
+        # I32TRUNCF64U
+        wide = (u64 ((ps band 1048575) - 8) of stk)
+        put u64 ((low 32 of (kl_fp_trunc_u32 of wide, flag)) + 0 * (byte (((byte 0 of flag) == 1) * 72) of tb) + 0 * (9223372036854775807 + ((byte 0 of flag) == 2))) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 156
+        # I64TRUNCF32S
+        perform wasm_f32_wide with (u64 ((ps band 1048575) - 8) of stk) into wide
+        put u64 ((kl_fp_trunc_i64 of wide, flag) + 0 * (byte (((byte 0 of flag) == 1) * 72) of tb) + 0 * (9223372036854775807 + ((byte 0 of flag) == 2))) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 157
+        # I64TRUNCF32U
+        perform wasm_f32_wide with (u64 ((ps band 1048575) - 8) of stk) into wide
+        put u64 ((kl_fp_trunc_u64 of wide, flag) + 0 * (byte (((byte 0 of flag) == 1) * 72) of tb) + 0 * (9223372036854775807 + ((byte 0 of flag) == 2))) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 158
+        # I64TRUNCF64S
+        wide = (u64 ((ps band 1048575) - 8) of stk)
+        put u64 ((kl_fp_trunc_i64 of wide, flag) + 0 * (byte (((byte 0 of flag) == 1) * 72) of tb) + 0 * (9223372036854775807 + ((byte 0 of flag) == 2))) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 159
+        # I64TRUNCF64U
+        wide = (u64 ((ps band 1048575) - 8) of stk)
+        put u64 ((kl_fp_trunc_u64 of wide, flag) + 0 * (byte (((byte 0 of flag) == 1) * 72) of tb) + 0 * (9223372036854775807 + ((byte 0 of flag) == 2))) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 160
+        # F32CONVI32S
+        put u64 (kl_fp_f32_round of (bits of ((signed 32 of (u64 ((ps band 1048575) - 8) of stk)) + 0.0))) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 161
+        # F32CONVI32U
+        put u64 (kl_fp_f32_round of (bits of ((u64 ((ps band 1048575) - 8) of stk) + 0.0))) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 162
+        # F32CONVI64S
+        perform wasm_i64_f32 with (u64 ((ps band 1048575) - 8) of stk), 0 into wide
+        put u64 wide at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 163
+        # F32CONVI64U
+        perform wasm_i64_f32 with (u64 ((ps band 1048575) - 8) of stk), 1 into wide
+        put u64 wide at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 164
+        # DEMOTE
+        put u64 (kl_fp_f32_round of (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 165
+        # PROMOTE
+        perform wasm_f32_wide with (u64 ((ps band 1048575) - 8) of stk) into wide
+        put u64 wide at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 166
+        # MINIT
+        return to meminit
+        mark handler 167
+        # DDROP
+        put byte 1 at (u32 ((ps shr 20) + 4) of code) in dropped
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 168
+        # TINIT
+        return to tableinit
+        mark handler 169
+        # EDROP
+        put byte 1 at (ndata + (u32 ((ps shr 20) + 4) of code)) in dropped
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 170
+        # TCOPY
+        return to tablecopy
+        mark handler 171
+        # POPCNT32
+        put u64 (popcount of (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 172
+        # POPCNT64
+        put u64 (popcount of (u64 ((ps band 1048575) - 8) of stk)) at ((ps band 1048575) - 8) in stk
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 173
+        # HALT
+        return to halted
+        mark handler 174
+        # CNT
+        put u32 ((u32 ((u32 ((ps shr 20) + 4) of code) * 4) of counts) + 1) at ((u32 ((ps shr 20) + 4) of code) * 4) in counts
+        ps = ps + 16777216
+        return to handler byte (ps shr 20) of code
+        mark handler 175
         # UNREACHABLE
         return to unreachable
         mark halted
