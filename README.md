@@ -712,54 +712,146 @@ Defaults: `ACME_HTTP_TIMEOUT=20`, `ACME_INTERVAL=5`,
 runs the compiled controller with fake kubectl and a local ACME peer that checks
 RSA signatures, nonce reuse, POST-as-GET and HTTP-01 key authorization.
 
-### Postgres failover
+### Postgres
 
-`operators/postgres.amae` manages `postgres.amae.io/v1` Clusters with two or
-three bare Pods, a password Secret, and `<name>-rw` / `<name>-ro` Services.
-Instance 1 runs `initdb`; replicas use `pg_basebackup -R` and streaming
-replication. `spec.image` must pin a PostgreSQL 17 minor version with the
-`-bookworm` variant, for example `postgres:17.9-bookworm`. The current storage
-implementation is **emptyDir**: deleting every instance loses the database.
-Keep durable storage and backups outside this stand implementation's scope.
+`operators/postgres.amae` manages `postgres.amae.io/v1` Clusters of two or
+three PostgreSQL instances, a password Secret, and `<name>-rw` / `<name>-ro`
+Services. `spec.image` must pin a PostgreSQL 17 minor version with the
+`-bookworm` variant, for example `postgres:17.12-bookworm`.
+
+#### Storage
+
+Every instance keeps its data on its own PersistentVolumeClaim, named after
+the instance (`demo-1`, `demo-2`, ...). `spec.storage.size` defaults to `1Gi`,
+`spec.storage.storageClass` selects the class, and
+`spec.storage.reclaimPolicy` decides what happens when the Cluster is deleted:
+`Retain` (the default) keeps the volumes, `Delete` gives them an owner
+reference so that they go with the Cluster. Instance 1 runs `initdb` with data
+checksums; replicas clone the primary with `pg_basebackup -R` and stream from
+it. A Pod that disappears is created again on its volume. When every Pod is
+deleted, no replica is left to take over, so the operator brings the primary
+back first and the replicas after it, and the data is all there.
+
+An instance that comes back as a replica without `standby.signal`, which is
+what a former primary looks like after a failover or a switchover, is rewound
+with `pg_rewind` to the current primary's timeline before it starts; when
+`pg_rewind` cannot do that, the instance clones a fresh base backup instead.
+
+#### Failover and switchover
 
 The operator records primary health failures in `status.unhealthySince` and
 waits `PG_FAILOVER_DELAY` (10 seconds). Only the `amaenetes/postgres` Lease
 holder acts. Every transition is journaled through the status subresource:
 `Failover: fencing` → `Failover: promoting` → `Failover: switching` →
 `Failover: rebuilding`. Fencing records `postgres.amae.io/fencedInstances`,
-removes the old primary from the rw selector, writes a restart-resistant fence
-file, and stops PostgreSQL. An unreachable existing primary blocks promotion;
-removing its routing label alone is insufficient. Pod readiness and exec
-failures also cover unavailable nodes without requiring Node permissions.
+removes the old primary from the rw selector, writes a fence file holding the
+Pod UID, and stops PostgreSQL. The fence survives container restarts, and a
+new Pod on the same volume clears it. An unreachable existing primary blocks
+promotion; removing its routing label alone is insufficient. Pod readiness and
+exec failures also cover unavailable nodes without requiring Node permissions.
 
 After fencing, the most advanced available replica is chosen by received and
 replayed WAL LSN. Its name and Pod UID become the persistent `targetPrimary`;
 a restart resumes that target, including when promotion succeeded but its
 reply was lost. Once `pg_is_in_recovery()` is false, the operator switches the
 primary label and `currentPrimary`, updates other replicas' `primary_conninfo`
-and restarts them, and rebuilds the old primary using a fresh base backup.
+and restarts them, and recreates the old primary as a replica on its volume.
 The fence is lifted after all instances are ready in their expected roles.
 Status exposes each instance's role, readiness, LSNs and replay lag in bytes
 (`-1` when unknown), plus conditions and phase timestamps; Events record
 transitions. Asynchronous failover can lose writes not received by a survivor.
 
-A planned switchover uses the same journal. It rejects new client connections,
-terminates existing client sessions, checkpoints the primary, saves a flush
-LSN barrier and stops the primary before promotion. The requested replica must
-replay that barrier; an unavailable source or lagging target blocks progress.
-Set `spec.primary` to the desired instance name (for example `demo-2`).
-It takes precedence over the one-shot annotation below and remains in the spec
-after completion. An unavailable target blocks switchover.
-The annotation is cleared when rebuilding completes:
+A planned switchover uses the same journal and loses no committed
+transaction. It rejects new client connections, terminates existing client
+sessions, checkpoints the primary, saves a flush LSN barrier and stops the
+primary before promotion; the old primary keeps its rw label until it has
+stopped, so that replicas streaming through the rw Service receive its
+shutdown checkpoint. The requested replica must replay the barrier; an
+unavailable source or a lagging target blocks progress. Set `spec.primary` to
+the desired instance name (for example `demo-2`). It takes precedence over the
+one-shot annotation below and stays in the spec after completion, so a later
+failover is followed by a switchover back to it. The annotation is cleared
+when rebuilding completes:
 
 ```sh
 kubectl --context <ctx> annotate clusters.postgres.amae.io demo \
   postgres.amae.io/switchover-to=demo-2 --overwrite
 ```
 
-The [manifest](kube/operators/postgres.yaml) includes the CRD, printer columns,
-status subresource, ServiceAccount, RBAC (including pods/exec and Event
-create/patch), and `amaenetes-postgres` Deployment. It uses `amaenetes` and the
+#### Minor upgrades
+
+Changing `spec.image` to another PostgreSQL 17 minor version upgrades the
+Cluster in place. The operator recreates the replicas on the new image one at
+a time, each on its own volume, and waits until the replica is ready again
+(phase `Upgrading: <instance>`). It then switches over to the most advanced
+replica with the barrier described above, and the rebuilding step recreates
+the old primary on the new image as a replica. Clients see the same short
+pause as in a planned switchover.
+
+#### Backups and point-in-time recovery
+
+`spec.backup.s3` turns on continuous WAL archiving and base backups to
+S3-compatible storage:
+
+```yaml
+spec:
+  backup:
+    s3: {endpoint: 'http://minio.pg-e2e:9000', bucket: pgbackups, path: demo, secret: s3-creds}
+    schedule: '0 3 * * *'
+```
+
+The Secret holds `accessKeyId` and `secretAccessKey`; `region` is optional.
+An init container copies the static `rclone` binary from `rclone/rclone:1.71.2`
+(`spec.backup.toolsImage` or `PG_TOOLS_IMAGE` change it) into every instance.
+PostgreSQL archives each WAL segment to `<path>/wal/` with
+`archive_timeout = 60`, replicas restore missing segments from there, and
+`status.archive` shows the last archived and the last failed segment.
+
+A `postgres.amae.io/v1` Backup takes a base backup on demand:
+
+```yaml
+apiVersion: postgres.amae.io/v1
+kind: Backup
+metadata: {name: b1, namespace: pg-e2e}
+spec: {cluster: {name: demo}}
+```
+
+The operator starts it only while the Cluster is `Healthy`. A Job owned by the
+Backup runs `pg_basebackup` against the rw Service, uploads the result to
+`<path>/base/<backup>/` and waits until the last WAL segment of the backup is
+in the archive. The Backup status moves from `Running` to `Completed` or
+`Failed` and records `startedAt`, `stoppedAt`, the first and last LSN and WAL
+segment, the timeline and the archive location. `spec.backup.schedule` is a
+UTC cron expression; each due minute creates an ordinary Backup named
+`<cluster>-<YYYYMMDDHHMM>`, and missed runs are not made up.
+
+A new Cluster restores a completed Backup and replays the archived WAL:
+
+```yaml
+spec:
+  bootstrap:
+    recovery:
+      backup: {name: b1}
+      targetTime: '2026-12-29T06:51:30Z'
+  backup:
+    s3: {endpoint: 'http://minio.pg-e2e:9000', bucket: pgbackups, path: restored, secret: s3-creds}
+```
+
+The operator copies the archive location of the Backup into
+`status.recoverySource`, so the Backup can be deleted once recovery has
+started. Instance 1 unpacks the base backup, replays WAL from the source
+archive up to `targetTime` (to the end of the archive without it) and
+promotes itself on a new timeline; the replicas are created only after that.
+The Cluster refuses to archive into the location it restores from and refuses
+a `targetTime` before the end of the Backup, and says so in its Ready
+condition.
+
+#### Deployment and local operation
+
+The [manifest](kube/operators/postgres.yaml) includes the Cluster and Backup
+CRDs, printer columns, status subresources, ServiceAccount, RBAC (including
+pods/exec, PersistentVolumeClaims, Jobs and Event create/patch), and the
+`amaenetes-postgres` Deployment. It uses `amaenetes` and the
 `amaenetes-kubeconfig` ConfigMap from `kube/deploy.yaml`. `make kube` and the
 Dockerfile build `/opt/amae/bin/postgres`; runtime tools are kubectl, jq and
 OpenSSL (for random passwords). A minimal Cluster is:
@@ -768,7 +860,7 @@ OpenSSL (for random passwords). A minimal Cluster is:
 apiVersion: postgres.amae.io/v1
 kind: Cluster
 metadata: {name: demo, namespace: pg-e2e}
-spec: {instances: 3, image: 'postgres:17.9-bookworm', storage: emptyDir}
+spec: {instances: 3, image: 'postgres:17.12-bookworm', storage: {size: 2Gi}}
 ```
 
 For local operation, set `KUBECTL` / `KUBE_CONTEXT` as for other operators,
@@ -779,7 +871,10 @@ seconds (capped at 10); `PG_LOOKS` optionally bounds test runs. The Lease lasts
 120 seconds and is renewed before mutations; a killed controller's replacement
 waits for expiry. API failures retry without skipping the recorded step.
 `tests/test_postgres.py` uses persistent fake kubectl state and lost replies
-after individual steps to exercise restart, fencing and leadership failures.
+after individual steps to exercise restart, fencing and leadership failures,
+and covers volumes, backups, schedules, recovery and upgrades on the same fake.
+Recordings of the live stand scenarios are in
+[logs/postgres/casts](logs/postgres/casts).
 
 ### Helm releases and fluxcd/pkg#934
 

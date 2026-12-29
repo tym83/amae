@@ -353,10 +353,12 @@ Other operators make the same persistence choices concrete:
   and rebuilding in Cluster status. `targetPrimary` and target UID survive
   lost replies. An unreachable existing primary blocks promotion: removing
   its routing label is insufficient fencing. `PG_FAILOVER_DELAY` defaults to
-  ten seconds; a 120-second Lease guards mutations. Planned
-  `postgres.amae.io/switchover-to` requires a replayed WAL barrier. Asynchronous
-  failover may lose writes, and this implementation uses emptyDir, not durable
-  database storage.
+  ten seconds; a 120-second Lease guards mutations. A planned switchover
+  through `spec.primary` or `postgres.amae.io/switchover-to` requires a
+  replayed WAL barrier, and a minor upgrade ends with one. Instances keep
+  their data on retained PersistentVolumeClaims, archive WAL to S3, take base
+  backups through Backup objects and Jobs, and a new Cluster can recover to a
+  point in time. Asynchronous failover may lose writes.
 
 ### Helm: history is evidence, and status must agree with it
 

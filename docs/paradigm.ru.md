@@ -381,6 +381,7 @@ Go пользуется robfig/cron. Общие библиотеки, сгене
   ошибках в записях процесса — нет. Lease `amaenetes/acme` продлевается по
   ходу обмена. HTTP-01 требует, чтобы имена вели на Service проверки; DNS он
   не настраивает, DNS-01 не поддерживает.
+<!-- TODO ru: Postgres volumes, backups, recovery, upgrades -->
 - [Postgres](../operators/postgres.amae) ведёт в статусе Cluster журнал
   ограждения, повышения, переключения и пересборки. `targetPrimary` и UID
   цели переживают потерянные ответы. Недоступный действующий primary

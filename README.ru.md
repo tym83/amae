@@ -782,7 +782,7 @@ status. Старые Order и Challenge доступны до удаления �
 контроллер с fake kubectl и локальным ACME-сервером, проверяющим RSA-подписи,
 повторное использование nonce, POST-as-GET и key authorization HTTP-01.
 
-<!-- TODO ru: Postgres spec.primary -->
+<!-- TODO ru: Postgres: storage, failover and switchover, minor upgrades, backups and point-in-time recovery, deployment -->
 ### Postgres failover
 
 `operators/postgres.amae` управляет Cluster `postgres.amae.io/v1`: два или три
