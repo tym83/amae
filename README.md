@@ -668,14 +668,110 @@ spec:
   renewBefore: 720h
 ```
 
-This is an ingress-less HTTP-01 solver: each Certificate owns a BusyBox HTTP
-Deployment, Service on port 80 and token ConfigMap named
-`acme-<first 23 characters of Certificate UID>`. **Arrange DNS and routing so
-all requested names reach that Service on port 80 from the CA.** Cluster DNS
-names work with an in-cluster Pebble. The controller does not provision public
-DNS, ingress or a load balancer. Wildcards and DNS-01 are not supported.
-A token-set hash rolls the solver Pod; its readiness probe checks a challenge
-file, avoiding stale ConfigMap projections during renewal.
+A `ClusterIssuer` has the same `spec.acme` as an `Issuer` and is referenced
+with `issuerRef: {name: ..., kind: ClusterIssuer}`. Its account Secret and the
+DNS-01 credential Secrets live in the cluster resource namespace,
+`ACME_CLUSTER_RESOURCE_NAMESPACE` (default `amaenetes`); an Issuer reads them
+from its own namespace. Both report a `Ready` condition once the account is
+registered.
+
+#### Solvers
+
+Each authorization is solved by one entry of `spec.acme.solvers`, chosen as
+cert-manager chooses: an entry whose `selector.dnsNames` lists the name wins,
+then the entry with the longest matching `selector.dnsZones` suffix, then the
+entry with the most matching `selector.matchLabels` of the Certificate, and
+an entry without a selector matches everything. Wildcard names
+(`*.example.com`) are only offered DNS-01 by the CA, so only `dns01` entries
+can solve them; a Certificate may mix a wildcard and its apex.
+
+```yaml
+solvers:
+- dns01:
+    rfc2136:
+      nameserver: 192.0.2.53:53
+      tsigKeyName: amae-key
+      tsigAlgorithm: HMACSHA256
+      tsigSecretSecretRef: {name: tsig, key: secret}
+- selector: {dnsZones: [example.org]}
+  dns01:
+    cloudflare:
+      apiTokenSecretRef: {name: cloudflare, key: api-token}
+- selector: {dnsZones: [example.net]}
+  dns01:
+    route53:
+      region: eu-central-1
+      hostedZoneID: Z0123456789   # optional, found by name otherwise
+      accessKeyIDSecretRef: {name: aws, key: access-key-id}
+      secretAccessKeySecretRef: {name: aws, key: secret-access-key}
+- selector: {dnsNames: [shop.example.com]}
+  http01:
+    ingress: {ingressClassName: nginx}
+- selector: {dnsZones: [apps.example.com]}
+  http01:
+    gatewayHTTPRoute:
+      parentRefs: [{name: public, namespace: gateways}]
+```
+
+DNS-01 writes the TXT record `_acme-challenge.<name>`. RFC2136 sends
+`nsupdate` to the given nameserver, with an optional TSIG key (HMACMD5 to
+HMACSHA512). Cloudflare takes an API token, or the legacy `apiKeySecretRef`
+with `email`, and finds the zone by walking up the name. Route53 signs
+requests with AWS SigV4 through curl, finds the hosted zone by name unless
+`hostedZoneID` is set, and keeps other values of an existing TXT record set.
+Credentials are passed to the tools through files in the controller's private
+work directory, never on a command line. The controller answers the challenge
+only after every authoritative nameserver of the zone serves the record; it
+finds those nameservers through `ACME_DNS01_RECURSIVE_NAMESERVERS`
+(comma-separated `host:port`, default the system resolver), and
+`ACME_DNS01_RECURSIVE_ONLY=1` asks only the recursive nameservers. RFC2136
+solvers check their own nameserver. The record is removed after the order.
+
+HTTP-01 always serves the key authorizations from a BusyBox Deployment,
+Service on port 80 and token ConfigMap named `acme-<first 23 characters of
+Certificate UID>`, all owned by the Certificate. A token-set hash rolls the
+solver Pod; its readiness probe checks a challenge file, avoiding stale
+ConfigMap projections during renewal. How the CA reaches that Service depends
+on the solver:
+
+- `http01: {standalone: true}` creates nothing else, so DNS and routing must
+  direct all requested names to the Service on port 80;
+- `http01.ingress` creates an Ingress with one `Exact` path
+  `/.well-known/acme-challenge/<token>` per name, with `ingressClassName` or
+  the legacy `class` annotation;
+- `http01.gatewayHTTPRoute` creates a `gateway.networking.k8s.io/v1` HTTPRoute
+  with the given `parentRefs` and `labels`, the requested names as hostnames
+  and one `Exact` path match per token.
+
+The Ingress and HTTPRoute are deleted when the order finishes.
+
+#### cert-manager compatibility
+
+The controller serves cert-manager's API, not a translation of it: the
+`deploy/components/cert-manager-compat` Kustomize component installs
+`cert-manager.io/v1` `Certificate`, `Issuer` and `ClusterIssuer` CRDs with the
+ACME subset of cert-manager's schema and the label
+`acme.amae.io/served-by=amae`, plus the RBAC to read and write them. When that
+CRD is present with the label (or `ACME_CERT_MANAGER=1`), the controller
+reconciles `cert-manager.io/v1` objects exactly as `acme.amae.io/v1` ones;
+`ACME_CERT_MANAGER=0` turns this off. An `issuerRef` without `group` points
+into the group of the Certificate, as in cert-manager, and cert-manager.io
+Certificates default to `rotationPolicy: Always`, as cert-manager 1.18 does.
+The component is meant for clusters where cert-manager does not run: if a
+real cert-manager owns these CRDs, they lack the label and the controller
+leaves them alone. The alternative, a conversion from cert-manager objects
+into `acme.amae.io` ones, was rejected because users and tools such as
+`cmctl` read status from the cert-manager objects themselves.
+
+The ingress-shim follows cert-manager's annotations. An Ingress with
+`cert-manager.io/cluster-issuer`, or `cert-manager.io/issuer` with optional
+`cert-manager.io/issuer-kind` and `cert-manager.io/issuer-group`, gets one
+Certificate per `spec.tls` entry, named after its `secretName`, with the
+entry's hosts as DNS names and the Ingress as controller owner. The
+Certificate is `cert-manager.io/v1` when the compatibility CRDs are served and
+`acme.amae.io/v1` otherwise. The shim leaves Certificates it does not own
+alone and deletes those it owns when their TLS entry disappears.
+`ACME_INGRESS_SHIM=0` turns it off.
 
 Protocol decisions and reconciliation are Amae rituals; OpenSSL, curl and jq
 handle binary encodings, RSA signatures, HTTP and typed JSON through POSIX sh.
@@ -706,7 +802,7 @@ Old Orders and Challenges remain inspectable until their owner is deleted.
 
 The `amaenetes/acme` Lease elects the leader and is renewed during protocol
 exchanges. `KUBECTL` and `KUBE_CONTEXT` work as for the other operators.
-`ACME_NAMESPACE` limits reconciliation; `ACME_NO_LEASE=1` is only for a single
+`ACME_NAMESPACE` limits namespaced reconciliation (ClusterIssuers are still read); `ACME_NO_LEASE=1` is only for a single
 local controller (used on the isolated stand without touching cluster leases).
 Defaults: `ACME_HTTP_TIMEOUT=20`, `ACME_INTERVAL=5`,
 `ACME_PRESENT_DELAY=10`, `ACME_POLL_BASE=2`,

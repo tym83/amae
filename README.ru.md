@@ -706,6 +706,7 @@ KUBE_CONTEXT=<ctx> EXTERNAL_DNS_DOMAIN_FILTER=example.com build/external-dns --p
 
 ### ACME certificates
 <!-- TODO ru: ACME certificate private key algorithms -->
+<!-- TODO ru: ACME ClusterIssuer, solvers (DNS-01 RFC2136/Cloudflare/Route53, wildcards, HTTP-01 Ingress and Gateway API), cert-manager compatibility and ingress-shim -->
 
 `operators/acme.amae` реализует выпуск ACME-сертификатов через ресурсы
 `Issuer`, `Certificate`, `Order` и `Challenge` группы `acme.amae.io/v1`,
