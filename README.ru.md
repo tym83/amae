@@ -801,19 +801,117 @@ spec:
   renewBefore: 720h
 ```
 
-HTTP-01 работает без ingress: каждому Certificate принадлежат HTTP Deployment
-с BusyBox, Service на порту 80 и ConfigMap с токенами под именем
-`acme-<первые 23 символа UID Certificate>`. **Настройте DNS и маршрутизацию так,
-чтобы CA обращался ко всем запрошенным именам через этот Service на порту 80.**
-Для Pebble внутри кластера подходят кластерные DNS-имена. Контроллер не создаёт
-публичные DNS-записи, ingress или балансировщик. Wildcard и DNS-01 не поддерживаются.
-Хеш набора токенов запускает обновление solver Pod, а readiness probe проверяет
-challenge-файл: продление не зависит от задержки обновления тома ConfigMap.
+У `ClusterIssuer` такой же `spec.acme`, как у `Issuer`, а ссылаются на него
+через `issuerRef: {name: ..., kind: ClusterIssuer}`. Его Secret аккаунта и
+Secrets с учётными данными для DNS-01 лежат в namespace ресурсов уровня кластера,
+`ACME_CLUSTER_RESOURCE_NAMESPACE` (по умолчанию `amaenetes`), а `Issuer` читает
+их из своего namespace. Оба показывают условие `Ready`, когда аккаунт
+зарегистрирован.
+
+#### Способы проверки
+
+Каждую авторизацию проходит одна запись из `spec.acme.solvers`, выбранная так же,
+как выбирает cert-manager: сначала запись, в `selector.dnsNames` которой есть это
+имя, затем запись с самым длинным подходящим суффиксом в `selector.dnsZones`,
+затем запись, у которой больше всего совпадений в `selector.matchLabels` с
+метками Certificate; запись без селектора подходит для всего. Для wildcard-имён
+(`*.example.com`) CA предлагает только DNS-01, поэтому их могут пройти только
+записи `dns01`; в одном Certificate можно совместить wildcard и вершину зоны.
+
+```yaml
+solvers:
+- dns01:
+    rfc2136:
+      nameserver: 192.0.2.53:53
+      tsigKeyName: amae-key
+      tsigAlgorithm: HMACSHA256
+      tsigSecretSecretRef: {name: tsig, key: secret}
+- selector: {dnsZones: [example.org]}
+  dns01:
+    cloudflare:
+      apiTokenSecretRef: {name: cloudflare, key: api-token}
+- selector: {dnsZones: [example.net]}
+  dns01:
+    route53:
+      region: eu-central-1
+      hostedZoneID: Z0123456789   # optional, found by name otherwise
+      accessKeyIDSecretRef: {name: aws, key: access-key-id}
+      secretAccessKeySecretRef: {name: aws, key: secret-access-key}
+- selector: {dnsNames: [shop.example.com]}
+  http01:
+    ingress: {ingressClassName: nginx}
+- selector: {dnsZones: [apps.example.com]}
+  http01:
+    gatewayHTTPRoute:
+      parentRefs: [{name: public, namespace: gateways}]
+```
+
+DNS-01 записывает TXT-запись `_acme-challenge.<name>`. RFC2136 отправляет
+`nsupdate` на указанный сервер имён, по желанию с ключом TSIG (от HMACMD5 до
+HMACSHA512). Cloudflare принимает токен API или старый `apiKeySecretRef` вместе с
+`email` и находит зону, поднимаясь по имени. Route 53 подписывает запросы AWS
+SigV4 через curl, находит hosted zone по имени, если не задан `hostedZoneID`, и
+сохраняет остальные значения уже существующего набора TXT-записей. Учётные
+данные передаются инструментам через файлы в закрытом рабочем каталоге
+контроллера и никогда не попадают в командную строку. Контроллер отвечает на
+проверку только после того, как запись отдают все авторитетные серверы зоны;
+эти серверы он находит через `ACME_DNS01_RECURSIVE_NAMESERVERS` (через запятую в
+виде `host:port`, по умолчанию системный резолвер), а `ACME_DNS01_RECURSIVE_ONLY=1`
+велит спрашивать только рекурсивные серверы. Способ RFC2136 проверяет свой
+собственный сервер имён. После завершения заказа запись удаляется.
+
+HTTP-01 всегда отдаёт key authorization из Deployment с BusyBox, Service на
+порту 80 и ConfigMap с токенами под именем
+`acme-<первые 23 символа UID Certificate>`; всё это принадлежит Certificate.
+Хеш набора токенов запускает обновление Pod проверки, а readiness probe
+проверяет файл проверки, поэтому продление не зависит от задержки обновления
+тома ConfigMap. Как CA добирается до этого Service, зависит от способа:
+
+- `http01: {standalone: true}` больше ничего не создаёт, поэтому DNS и
+  маршрутизация должны вести все запрошенные имена на этот Service на порту 80;
+- `http01.ingress` создаёт Ingress с одним путём `Exact`
+  `/.well-known/acme-challenge/<token>` на каждое имя, с `ingressClassName` или
+  старой аннотацией `class`;
+- `http01.gatewayHTTPRoute` создаёт HTTPRoute `gateway.networking.k8s.io/v1` с
+  заданными `parentRefs` и `labels`, запрошенными именами в hostnames и одним
+  совпадением пути `Exact` на каждый токен.
+
+Ingress и HTTPRoute удаляются, когда заказ завершён.
+
+#### Совместимость с cert-manager
+
+Контроллер обслуживает API cert-manager, а не переводит его в свой:
+компонент Kustomize `deploy/components/cert-manager-compat` устанавливает CRD
+`Certificate`, `Issuer` и `ClusterIssuer` группы `cert-manager.io/v1` со схемой,
+урезанной до части cert-manager, которая относится к ACME, и меткой
+`acme.amae.io/served-by=amae`, а также RBAC для чтения и записи этих ресурсов.
+Когда такая CRD есть и у неё есть эта метка (или задано `ACME_CERT_MANAGER=1`),
+контроллер согласует объекты `cert-manager.io/v1` так же, как объекты
+`acme.amae.io/v1`; `ACME_CERT_MANAGER=0` это отключает. `issuerRef` без `group`
+указывает в группу самого Certificate, как в cert-manager, а Certificates
+`cert-manager.io` по умолчанию получают `rotationPolicy: Always`, как в
+cert-manager 1.18. Компонент рассчитан на кластеры, где cert-manager не работает:
+если этими CRD владеет настоящий cert-manager, метки у них нет, и контроллер их
+не трогает. От другого варианта, перевода объектов cert-manager в объекты
+`acme.amae.io`, отказались, потому что пользователи и инструменты вроде `cmctl`
+читают статус из самих объектов cert-manager.
+
+ingress-shim следует аннотациям cert-manager. Ingress с
+`cert-manager.io/cluster-issuer` или с `cert-manager.io/issuer` и
+необязательными `cert-manager.io/issuer-kind` и `cert-manager.io/issuer-group`
+получает по одному Certificate на каждую запись `spec.tls`: Certificate назван по
+её `secretName`, хосты записи становятся DNS-именами, а Ingress — владельцем.
+Certificate создаётся в группе `cert-manager.io/v1`, если CRD совместимости
+обслуживаются, и в `acme.amae.io/v1` в противном случае. Чужие Certificates shim
+не трогает, а свои удаляет, когда исчезает их запись TLS. `ACME_INGRESS_SHIM=0`
+его отключает.
 
 Протокол и reconciliation написаны ритуалами Amae; OpenSSL, curl и jq выполняют
 двоичное кодирование, RSA-подписи, HTTP и обработку типизированного JSON через
 POSIX sh. Ключ аккаунта — RS256 (RSA/65537), thumbprint JWK вычисляется из
-канонического JSON по RFC 7638. Преобразование ECDSA DER не требуется: здесь RSA.
+канонического JSON по RFC 7638. `spec.privateKey.algorithm` у Certificate
+принимает RSA (по умолчанию, 2048 бит), ECDSA (P-256) или Ed25519; подписи
+аккаунта остаются RS256.
 Secret аккаунта хранит ключ, directory и URL аккаунта; `newAccount` также
 находит существующий аккаунт по ключу. Запросы подписываются сначала с `jwk`,
 затем с `kid`; используются одноразовые nonce, ограниченные повторы `badNonce`
@@ -840,7 +938,7 @@ status. Старые Order и Challenge доступны до удаления �
 
 Лидера выбирает Lease `amaenetes/acme`, продлеваемый и во время обмена с CA.
 `KUBECTL` и `KUBE_CONTEXT` работают как у остальных операторов.
-`ACME_NAMESPACE` ограничивает reconciliation; `ACME_NO_LEASE=1` предназначен
+`ACME_NAMESPACE` ограничивает reconciliation ресурсов в namespace (ClusterIssuers читаются всё равно); `ACME_NO_LEASE=1` предназначен
 только для одного локального контроллера (на изолированном стенде без изменений
 кластерных Lease). Значения по умолчанию, в секундах: `ACME_HTTP_TIMEOUT=20`, `ACME_INTERVAL=5`,
 `ACME_PRESENT_DELAY=10`, `ACME_POLL_BASE=2`, `ACME_POLL_CAP=30`,
