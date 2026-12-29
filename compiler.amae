@@ -1436,7 +1436,9 @@ end
 ritual end_fn result
     note "en" = note "en" + 1
     let name = "E" + note "en"
-    let fast = note "fok" == 1 and note "ffn" > 0
+    # a number alone or a variable alone gains nothing from a fast path, and
+    # every one costs the image room (a kernel image fits a disk slot)
+    let fast = note "fok" == 1 and note "ffn" > 1
     if fast
         perform out_body with "static AMAE_HOT int F" + note "en" + "(World *w, Soul *s, Value *r) {"
         perform out_body with "    (void)w; (void)s;"
@@ -1450,11 +1452,21 @@ ritual end_fn result
         perform out_body with "    return 1;"
         perform out_body with "}"
     end
-    perform out_body with "static Value " + name + "(World *w, Soul *s) {"
-    perform out_body with "    (void)w; (void)s;"
     if fast
-        perform out_body with "    { Value r; if (F" + note "en" + "(w, s, &r)) return r; }"
+        # the fast path first; the runtime's way, in G, only when it gives
+        # up, so G is compiled as cold code, for size (a kernel image fits
+        # a disk slot)
+        perform out_body with "static AMAE_GIVEN_UP Value G" + note "en" + "(World *w, Soul *s);"
+        perform out_body with "static Value " + name + "(World *w, Soul *s) {"
+        perform out_body with "    Value r;"
+        perform out_body with "    if (F" + note "en" + "(w, s, &r)) return r;"
+        perform out_body with "    return G" + note "en" + "(w, s);"
+        perform out_body with "}"
+        perform out_body with "static AMAE_GIVEN_UP Value G" + note "en" + "(World *w, Soul *s) {"
+    else
+        perform out_body with "static Value " + name + "(World *w, Soul *s) {"
     end
+    perform out_body with "    (void)w; (void)s;"
     let i = 1
     while i <= note "fn"
         perform out_body with note ("f " + i)

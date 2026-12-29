@@ -20,6 +20,8 @@
 #include "lib/state.h"
 
 #define AMAE_HOT inline __attribute__((always_inline, unused))
+/* An expression worked out by the runtime after its fast path gave up. */
+#define AMAE_GIVEN_UP __attribute__((noinline, cold))
 #define AMAE_LIKELY(x) __builtin_expect(!!(x), 1)
 
 static AMAE_HOT int f_poisoned(World *w) { return w && w->poisoned; }
@@ -185,7 +187,19 @@ static AMAE_HOT int g_load(World *w, int width, int acquire, Value at, Value b, 
     return 1;
 }
 
-/* Instructions: each advances the soul as the runtime function does. */
+/* Instructions: each advances the soul as the runtime function does. The
+ * calls for everything else go through cold functions that take the
+ * values by address, so each statement of compiled code carries a short
+ * call instead of copies of 48-byte values (a kernel image must fit its
+ * disk slot). */
+#define AMAE_COLD static __attribute__((noinline, cold, unused))
+AMAE_COLD int f_jz_slow(World *w, Soul *s, const Value *cond, int to) { return t_jz(w, s, *cond, to); }
+AMAE_COLD int f_let_slow(World *w, Soul *s, int slot, const Value *v) { return t_let(w, s, slot, *v); }
+AMAE_COLD int f_store_slow(World *w, Soul *s, int width, int release, int slot, int n, const Value *path,
+                           const Value *x, const Value *at) {
+    return t_store(w, s, width, release, slot, n, path, *x, *at);
+}
+
 static AMAE_HOT int f_pc(const Soul *s) { return s->pc; }
 
 static AMAE_HOT int f_jz(World *w, Soul *s, Value cond, int to) {
@@ -194,7 +208,7 @@ static AMAE_HOT int f_jz(World *w, Soul *s, Value cond, int to) {
         else s->pc = to;
         return 1;
     }
-    return t_jz(w, s, cond, to);
+    return f_jz_slow(w, s, &cond, to);
 }
 
 static AMAE_HOT int f_jmp(World *w, Soul *s, int to) {
@@ -216,7 +230,7 @@ static AMAE_HOT int f_let(World *w, Soul *s, int slot, Value v) {
             return 1;
         }
     }
-    return t_let(w, s, slot, v);
+    return f_let_slow(w, s, slot, &v);
 }
 
 /* t_store of a whole number into bytes of the variable's own, where it fits. */
@@ -234,7 +248,7 @@ static AMAE_HOT int f_store(World *w, Soul *s, int width, int release, int slot,
             }
         }
     }
-    return t_store(w, s, width, release, slot, n, path, x, at);
+    return f_store_slow(w, s, width, release, slot, n, path, &x, &at);
 }
 
 #define t_int(i) f_int(i)
