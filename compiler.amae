@@ -3402,7 +3402,32 @@ soul compiler
     perform meet_the_author
 
     perform out_head with "/* Compiled from Amae by compiler.amae. */"
+    # the fast paths come with the runtime (runtime/fast.h); a runtime tree
+    # without them (an older one kept for comparison) builds the program
+    # with every F function giving up at once
+    perform out_head with "#if defined(__has_include)"
+    perform out_head with "#if __has_include(\"fast.h\")"
+    perform out_head with "#define AMAE_HAVE_FAST 1"
+    perform out_head with "#endif"
+    perform out_head with "#else"
+    perform out_head with "#define AMAE_HAVE_FAST 1"
+    perform out_head with "#endif"
+    perform out_head with "#ifdef AMAE_HAVE_FAST"
     perform out_head with "#include \"fast.h\""
+    perform out_head with "#else"
+    perform out_head with "#include \"amae.h\""
+    perform out_head with "#define AMAE_HOT inline __attribute__((unused))"
+    perform out_head with "#define AMAE_GIVEN_UP"
+    perform out_head with "#define AMAE_NO_FAST(...) 0"
+    perform out_head with "#define g_var AMAE_NO_FAST"
+    perform out_head with "#define g_bin AMAE_NO_FAST"
+    perform out_head with "#define g_mach AMAE_NO_FAST"
+    perform out_head with "#define g_mach1 AMAE_NO_FAST"
+    perform out_head with "#define g_low AMAE_NO_FAST"
+    perform out_head with "#define g_load AMAE_NO_FAST"
+    perform out_head with "#define g_neg AMAE_NO_FAST"
+    perform out_head with "#define g_not AMAE_NO_FAST"
+    perform out_head with "#endif"
     perform define_uses with "kinds used", "K", "kind"
     perform define_uses with "rituals used", "RT", "ritual"
     let made = note "c code"

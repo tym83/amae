@@ -274,7 +274,30 @@ static AMAE_HOT int f_store(World *w, Soul *s, int width, int release, int slot,
     return f_store_slow(w, s, width, release, slot, n, path, &x, &at);
 }
 
-#ifdef __OPTIMIZE__
+/* Sanitized builds work every expression out through the runtime: each
+ * check the runtime makes is then made, and counted, as in a runtime
+ * without fast paths (tests/poison compares the two at every visit of
+ * every check). */
+#if defined(__SANITIZE_ADDRESS__)
+#define AMAE_FAST_OFF 1
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer)
+#define AMAE_FAST_OFF 1
+#endif
+#endif
+#ifdef AMAE_FAST_OFF
+#define AMAE_NO_FAST(...) 0
+#define g_var AMAE_NO_FAST
+#define g_bin AMAE_NO_FAST
+#define g_mach AMAE_NO_FAST
+#define g_mach1 AMAE_NO_FAST
+#define g_low AMAE_NO_FAST
+#define g_load AMAE_NO_FAST
+#define g_neg AMAE_NO_FAST
+#define g_not AMAE_NO_FAST
+#endif
+
+#if defined(__OPTIMIZE__) && !defined(AMAE_FAST_OFF)
 #define t_int(i) f_int(i)
 #define t_truthy(v) f_truthy(v)
 #define t_pc(s) f_pc(s)
