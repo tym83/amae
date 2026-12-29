@@ -2909,7 +2909,7 @@ static int endure_pain(World *w, Soul *s) {
  * the poison: it clears it once endure has the pain or the error is told. */
 static int attempt(World *w, Soul *s) {
     const Ins *now = current(w, s);
-    pf_step(s->name, now ? now->line : 0);
+    pf_step(s->name, now ? now->line : 0, now ? unit_of(w, s)->file : 0);
     int r = step_soul(w, s);
     if (POISONED(w)) {
         w->poisoned = 0;

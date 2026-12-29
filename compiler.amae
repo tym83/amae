@@ -45,10 +45,16 @@ ritual out_case text
 end
 
 # Where a line is: "line 7", or "line 7 of kube.amae" for a learned file.
+# A program that learns names its own file too ("main file"), so that no
+# line number can be read as a line of another file.
 ritual where j
     let place_name = "line " + note ("ln " + j)
     if note ("lf " + j) != ""
         place_name = place_name + " of " + note ("lf " + j)
+    else
+        if note "main file" != ""
+            place_name = place_name + " of " + note "main file"
+        end
     end
     give back place_name
 end
@@ -109,6 +115,15 @@ ritual needs_host construct
         cry "amae: " + at + ": " + construct + " needs an operating system, and the " + note "platform" + " platform has none;"
         cry "build it without --platform=" + note "platform" + ", or pass values on the kernel command line and read them with world \"NAME\""
         note "platform errors" = note "platform errors" + 1
+    end
+end
+
+# `hear world` needs someone to say the world: the operating system on
+# hosted, the host's world events on wasm and the board's serial line on
+# bare. The kernel platform has none.
+ritual needs_world construct
+    if note "platform" == "kernel"
+        perform needs_host with construct
     end
 end
 
@@ -220,6 +235,9 @@ end
 
 ritual lex_where
     if note "lexfile" == ""
+        if note "main file" != ""
+            give back "line " + note "lxn" + " of " + note "main file"
+        end
         give back "line " + note "lxn"
     end
     give back "line " + note "lxn" + " of " + note "lexfile"
@@ -593,7 +611,7 @@ end
 # Where a line is, with the name of the program's own file when tc gives it.
 ritual fade_where j
     perform where with j into at
-    if note ("lf " + j) == "" and world "AMAE_SOURCE" != ""
+    if note ("lf " + j) == "" and note "main file" == "" and world "AMAE_SOURCE" != ""
         at = at + " of " + world "AMAE_SOURCE"
     end
     give back at
@@ -1271,6 +1289,11 @@ end
 
 # Checked arithmetic is t_bin; operations on machine words are t_mach.
 ritual binary op, a, b
+    if op == "WHOLE_DIV"
+        perform tmp with "t_bin(w, B_DIV, " + a + ", " + b + ")" into q
+        perform tmp with "t_whole(w, " + q + ")" into t
+        give back t
+    end
     if part 1 3 of op == "MW_"
         perform tmp with "t_mach(w, " + op + ", " + a + ", " + b + ")" into t
         give back t
@@ -1283,7 +1306,7 @@ ritual e_mul
     perform e_unary into a
     let going = 1
     while going
-        perform infix with "* / % *% band bor bxor shl shr sar rotl rotr udiv urem", "B_MUL B_DIV B_MOD MW_MUL MW_AND MW_OR MW_XOR MW_SHL MW_SHR MW_SAR MW_ROTL MW_ROTR MW_UDIV MW_UREM" into op
+        perform infix with "* / % *% band bor bxor shl shr sar rotl rotr udiv urem div", "B_MUL B_DIV B_MOD MW_MUL MW_AND MW_OR MW_XOR MW_SHL MW_SHR MW_SAR MW_ROTL MW_ROTR MW_UDIV MW_UREM WHOLE_DIV" into op
         going = op != ""
         if going
             perform e_unary into b
@@ -1850,7 +1873,7 @@ ritual statement_of head, j
         else
             perform is_word with "world" into outside
             if outside
-                perform needs_host with "hear world"
+                perform needs_world with "hear world"
                 mode = "TO_WORLD"
             else
                 perform target_fn into t
@@ -2457,6 +2480,7 @@ ritual finish_unit
         decl = "D_RITUAL"
     end
     let u2 = note "u"
+    note ("file of " + u2) = note "ufile"
     let origin = "0"
     if note "ufile" != ""
         perform cquote with note "ufile" into quoted
@@ -2545,7 +2569,7 @@ ritual declaration
         note "j" = j + 1
         give back 0
     end
-    note "ufile" = note ("lf " + j)
+    perform unit_file with j
     let decl = ""
     perform is_word with "soul" into yes
     if yes
@@ -3025,7 +3049,11 @@ ritual meet_the_author
         let i = 1
         while i <= length of reads
             if place of reads[i][1] in note ("as " + u) == 0
-                perform refuse with "amae: line " + reads[i][2] + ": " + note ("name of " + u) + " reads " + reads[i][1] + ", which it never remembers"
+                let read_at = "line " + reads[i][2]
+                if note ("file of " + u) != ""
+                    read_at = read_at + " of " + note ("file of " + u)
+                end
+                perform refuse with "amae: " + read_at + ": " + note ("name of " + u) + " reads " + reads[i][1] + ", which it never remembers"
             end
             i = i + 1
             recall reads u
@@ -3141,6 +3169,35 @@ end
 # rebuild only once it is forgiven; the forgiven wound becomes a scar of the
 # next generation. A compiler that has not been rebuilt for a long time has
 # faded, and compiles nothing but its own heart.
+# A program that learns a file is merged with it, so its own lines are named
+# with its file (AMAE_SOURCE, which tc gives) in every message, at compile
+# time and at run time, as the lines of a learned file are.
+ritual name_main_file
+    note "main file" = ""
+    if world "AMAE_SOURCE" == ""
+        give back 0
+    end
+    let i = 1
+    while i <= note "src"
+        if words of note ("src " + i) > 1 and word 1 of note ("src " + i) == "learn"
+            if part 1 1 of word 2 of note ("src " + i) == "\""
+                note "main file" = world "AMAE_SOURCE"
+                give back 0
+            end
+        end
+        i = i + 1
+    end
+end
+
+# The file a declaration on line j belongs to: a learned file, the program's
+# own named file, or "" for a program that does not name it.
+ritual unit_file j
+    note "ufile" = note ("lf " + j)
+    if note "ufile" == ""
+        note "ufile" = note "main file"
+    end
+end
+
 ritual before_compiling
     note "core" = 0
     note "wounding" = 0
@@ -3202,7 +3259,7 @@ soul compiler
     note "platform" = world "AMAE_PLATFORM"
     note "platform errors" = 0
     note "keywords" = "soul end let say meet tell confide hear into anyone warm cool to promise give heart wound forgive leave wait mark return if else while first time goodbye and or not trust intimacy passion commitment bond with scars scar of runs afraid world recall length part me note word words place in number named kind bring from silence for as ritual perform back cry ask telling listen read write append file seconds endure when hurts learn keys json meaning whole fate now put remove lines send receive letters thank hope hoping resentment toward apologize tenderly take distance jealous ashamed before longing admit consent withdraw together apart guard crossings is anxious avoidant secure eros ludus storge pragma mania agape knowingly deterministic chemistry love phase core lineage hash source written by bytes durable interrupt"
-    note "joins" = "into of to and or with seconds tenderly telling in from for as named at else end by is band bor bxor shl shr sar rotl rotr udiv urem ult ule"
+    note "joins" = "into of to and or with seconds tenderly telling in from for as named at else end by is band bor bxor shl shr sar rotl rotr udiv urem div ult ule"
     note "none" = ", .var=-1, .var2=-1, .unit=-1"
     note "hn" = 0
     note "bn" = 0
@@ -3236,6 +3293,7 @@ soul compiler
     end
 
     perform before_compiling
+    perform name_main_file
     note "n" = 1
     note "main" = note "src"
     while note "n" <= note "main"

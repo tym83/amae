@@ -26,5 +26,10 @@ typedef struct {
  * amae_step: AMAE_BAD_EVENT for anything the layout does not allow, and
  * AMAE_BAD_VERSION for a start of an interface version other than 1. The
  * event's bytes point into the buffer, which must outlive the event. */
+/* Besides the kinds of shared/spec.md, a module takes the world's own two
+ * (runtime/core.h), so that a host can be the world `hear world` hears:
+ *   AMAE_EVENT_WORLD (64):     {u32 source = 0, u32 n, n bytes, zero padding}
+ *   AMAE_EVENT_WORLD_END (65): {u32 source = 0}
+ * Both are taken in with AMAE_MORE; a host sends continue to run the rounds. */
 int amae_decode_event(const unsigned char *p, size_t len, AmaeEvent *e, WasmStart *start);
 #endif

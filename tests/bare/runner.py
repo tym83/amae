@@ -8,7 +8,9 @@ import sys
 import tempfile
 
 
-def boot(image, args=(), timeout=30, stream=False):
+def boot(image, args=(), timeout=30, stream=False, world=None):
+    """world: bytes for COM1's receive line, which the program hears with
+    `hear world`; the runner ends them with 0x04, the end of the world."""
     with tempfile.TemporaryDirectory(prefix='amae-qemu-') as tmp:
         paths = [Path(tmp) / f'com{i}' for i in range(1, 5)]
         command = ['qemu-system-x86_64', '-accel', 'tcg', '-m', '256M',
@@ -16,6 +18,11 @@ def boot(image, args=(), timeout=30, stream=False):
                    '-display', 'none', '-monitor', 'none', '-no-reboot',
                    '-device', 'isa-debug-exit,iobase=0xf4,iosize=0x04']
         for index, path in enumerate(paths):
+            if index == 0 and world is not None and not stream:
+                said = Path(tmp) / 'world'
+                said.write_bytes(world + b'\x04')
+                command.extend(['-chardev', f'file,id=world,path={path},input-path={said}', '-serial', 'chardev:world'])
+                continue
             destination = 'file:' + str(path)
             if stream and index < 2:
                 destination = 'file:/dev/stdout' if index == 0 else 'file:/dev/stderr'

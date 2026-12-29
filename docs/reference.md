@@ -112,7 +112,8 @@ The words of [bytes and machine words](#bytes-and-machine-words) are
 contextual as well: `byte`, `u16`, `u32`, `u64`, `s16`, `s32`, `acquire`,
 `release`, `low`, `signed`, `clz`, `ctz`, `popcount`, `bits`, `decimal`,
 `copy`, `fill`, `at`, `bnot` and the operator words `band`, `bor`, `bxor`,
-`shl`, `shr`, `sar`, `rotl`, `rotr`, `udiv`, `urem`, `ult` and `ule`. Each of
+`shl`, `shr`, `sar`, `rotl`, `rotr`, `udiv`, `urem`, `ult` and `ule`, and the
+operator `div` of [expressions](#expressions). Each of
 them is read as a construct only where the construct fits, for example `byte`
 followed by an offset or `low` followed by a number of bits, and stays an
 ordinary name everywhere else, so `let low = 3` and `put u32 into list` mean
@@ -148,6 +149,19 @@ word `in`, which no name can be.
 | bytes | `bytes 16` | a buffer of a fixed number of bytes, all zero at first; `say` shows them as hex ([Bytes](#bytes-and-machine-words)) |
 | a region | `region "status page"` | bytes that view memory granted to the program, never a copy ([Regions](#regions)) |
 
+A number is said, in `say`, when joined to a string and in JSON, by one rule,
+so that two unequal numbers never look alike. A whole number is its plain
+digits, `42` or `-7`. A decimal is said with the fewest significant digits
+that read back to exactly the same decimal, and always with a point or an
+exponent: `2.0`, `0.30000000000000004`, `2.0000333333333336`. It is written
+with an exponent, as C's `%g` would write it with those digits, when its
+exponent is at least the number of digits: `4500.0` is `4.5e+03`, `1e+20`
+stays `1e+20`. Two different decimals therefore never print alike, and a
+decimal never prints like a whole number, even when its value is whole: `2`
+and `2.0` are equal under `==`, but they print differently. The one
+exception is `nan`, which is not equal even to itself; `inf` and `-inf` are
+written as such, and `-0.0` keeps its sign.
+
 There are no booleans: a comparison gives `1` or `0`, and a condition is false
 when it is `0`, `0.0`, the empty string, an empty list, an empty map or bytes
 of length 0. A key
@@ -178,7 +192,7 @@ From the loosest binding to the tightest:
 | 3 | `not a` | `1` if `a` is false, else `0` |
 | 4 | `== != < <= > >= ult ule` | one comparison per level; `a < b < c` is an error |
 | 5 | `+ - +% -%` | left to right |
-| 6 | `* / % *% band bor bxor shl shr sar rotl rotr udiv urem` | left to right |
+| 6 | `* / % div *% band bor bxor shl shr sar rotl rotr udiv urem` | left to right |
 | 7 | `-a`, `bnot a` | numbers only |
 | 8 | everything below, a name, a literal, `( … )` | |
 
@@ -186,7 +200,11 @@ From the loosest binding to the tightest:
 lists into one, and adds numbers otherwise: `"pod " + 3` is `"pod 3"`,
 `[1] + [2]` is `[1, 2]`. A whole number and a decimal together make a decimal;
 `/` between two whole numbers still rounds down, `/` with a decimal divides
-exactly. `==` and `!=` compare any two values
+exactly. `a div b` divides and keeps the whole part, rounded down, whatever
+sort of numbers `a` and `b` are: it is `whole of (a / b)`, so `7 div 2` and
+`7.5 div 2` are both `3`, `-7.5 div 2` is `-4`, and `(t - t0) div 30000`
+counts whole periods even when `t` is a decimal. It fails as `/` does, on
+something that is not a number and on a division by zero. `==` and `!=` compare any two values
 and a number never equals a string. `< <= > >=` need two values of the same
 sort; strings compare by character code. `- * / %` need numbers; `/` and `%`
 round towards minus infinity, and dividing by zero is an error.
@@ -851,6 +869,28 @@ world says: standard input, and every command the program listens to. At the
 end of all of them it gives the number `0`, so a loop `while line != 0` reads
 to the end. The world is not a soul: it cannot be met, told or wounded.
 
+Off hosted, someone else says the world. On wasm the host does, with two
+world events of its own (`runtime/wasm/events.h`): kind 64,
+`{u32 source, u32 n, n bytes, zero padding to four}`, carries bytes the world
+said, and kind 65, `{u32 source}`, ends the world; the source is always 0.
+Both are only taken in, `amae_step` answers 1 (more), and a continue event
+runs the rounds that hear them. The world is open from the start, so a host
+that has no world sends kind 65 right after the start event; until it does, a
+soul that hears the world waits. The reference hosts are the world with
+`--world=FILE` (`-` is standard input): they hand the file over in pieces of
+at most 4096 bytes and then end the world, and a journal records and replays
+those events like any other. On bare the kernel asks the board through
+`long bare_world_read(char *buf, size_t cap)` (`runtime/bare/io.h`) before
+every event it hands the core and, while a soul waits to hear, once a
+millisecond; it gives the bytes received, 0 when nothing more has come yet,
+or -1 once the world has fallen silent. The default reads COM1's receive
+line and takes the byte `0x04` (end of transmission) as the end of the
+world; a board that links its own `bare_world_read` replaces it. Only an
+image of one instance has a world: with several instances or with slots the
+world is silent, and `hear world` gives `0` at once. The kernel platform has
+no world, and the compiler refuses `hear world` there. `ask world` and
+`listen to world` stay hosted only.
+
 `listen to world c` starts the command `c` with `/bin/sh`; each line it prints
 is one more thing the world says. A soul waiting for the world is not stuck:
 if nobody else can move, the whole world waits for the next line instead of
@@ -1018,6 +1058,20 @@ for next to the program (`AMAE_DIR`, set by `bin/tc`), then in the library
 mistake in a learned file names it: `line 7 of kube.amae, s: …`. The
 learned files are part of the program's source, and so of the history of its
 runs.
+
+A program that learns a file names its own file in every message as well,
+because a bare line number could then be read as a line of either file. When
+`prog.amae` learns `kube.amae`, a run-time error on line 12 of the program
+reads `amae: line 12 of prog.amae, s: …`, one on line 7 of the library reads
+`amae: line 7 of kube.amae, s: …`, and compile-time mistakes and warnings
+are named the same way. The line is always the line in that file, not in
+the merged program. The program's file name comes from `AMAE_SOURCE`, which
+`bin/tc` sets to the name of the source file; a build that pipes the program
+into `build/tc-core` should set it too, or the program's own lines stay
+unnamed (`line 12, s: …`) while the library's are still named. A program
+that learns nothing keeps the short form `line 12, s: …`. The messages are
+the same on every platform that prints them (hosted, bare and wasm); the
+kernel platform's fault report carries the file as `line=12 file=kube.amae`.
 
 ## Regions, ports and C functions
 
@@ -1323,11 +1377,15 @@ program's [C functions](#c-functions). The test kernel grants no
 [region or port](#regions-ports-and-c-functions), so `region "NAME"` and
 `port "NAME"` are errors at run time there.
 
-These six constructs require an operating system and are rejected on bare:
+`hear world into x` reads the world on COM1, which ends with the byte `0x04`
+([The world](#the-world)). With QEMU, `-chardev file,id=world,path=out.txt,input-path=in.txt -serial chardev:world`
+in place of the first `-serial` gives the program `in.txt` as its world, and
+`in.txt` should end with that byte.
+
+These five constructs require an operating system and are rejected on bare:
 
 | Construct | Diagnostic name |
 |---|---|
-| `hear world into x` | `hear world` |
 | `ask world command into x` | `ask world` |
 | `listen to world command` | `listen to world` |
 | `read file path into x` | `read file` |
@@ -1337,7 +1395,7 @@ These six constructs require an operating system and are rejected on bare:
 Every occurrence is reported with its line and this next step:
 
 ```
-amae: line 5: hear world needs an operating system, and the bare platform has none;
+amae: line 5: ask world needs an operating system, and the bare platform has none;
 build it without --platform=bare, or pass values on the kernel command line and read them with world "NAME"
 ```
 

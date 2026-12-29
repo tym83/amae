@@ -16,6 +16,21 @@ def exclusions():
             if line.strip() and not line.startswith('#')}
 
 
+def world_only():
+    """The excluded programs whose only operating-system construct is `hear
+    world`, which bare and wasm allow when the board or the host feeds the
+    world; the golden harnesses of bare and wasm do not feed it."""
+    names = set()
+    for name in exclusions():
+        text = (GOLDEN / name / 'prog.amae').read_text()
+        for learned in re.findall(r'^learn "([^"]+)"', text, re.M):
+            text += (ROOT / 'lib' / learned).read_text()
+        found = {re.sub(r'\s+', ' ', m.group(1)) for m in CONSTRUCTS.finditer(text)}
+        if found == {'hear world'}:
+            names.add(name)
+    return names
+
+
 class BareRejections(unittest.TestCase):
     def test_exclusions(self):
         excluded = exclusions()
@@ -31,6 +46,10 @@ class BareRejections(unittest.TestCase):
                 result = subprocess.run([str(ROOT / 'bin/tc'), '--platform=bare', '-c', str(source)],
                                         capture_output=True, text=True,
                                         env=dict(os.environ, AMAE_MEMORY=tmp + '/memory', AMAE_HISTORY=tmp + '/history'))
+                if name in world_only():
+                    # bare hears the world on its serial line; tests/test_world_platforms.py runs these
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    continue
                 self.assertEqual(result.returncode, 1)
                 self.assertRegex(result.stderr, r'amae: line [0-9]+(?: of [^:]+)?: (?:hear world|ask world|listen to world|read file|write \.\.\. to file|append \.\.\. to file) needs an operating system, and the bare platform has none;\n'
                                  r'build it without --platform=bare, or pass values on the kernel command line and read them with world "NAME"\n')

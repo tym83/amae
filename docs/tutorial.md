@@ -595,6 +595,12 @@ that is
 `hear world` reads a line of standard input. At the end of the input it gives
 the number `0`. The `input` above is what this program was given.
 
+The same program runs as a WebAssembly module or on the bare test kernel, and
+there someone else says the world. A wasm host feeds it with world events, as
+the reference hosts do with `--world=input`; the bare kernel reads it from the
+serial line COM1 until the byte `0x04`. Either way the program says exactly
+what it says here ([The world](reference.md#the-world)).
+
 ## 13. Lists and maps
 
 ```amae
@@ -642,7 +648,11 @@ end of a list, `remove` takes an item out of a list or a key out of a map, and
 
 A decimal comes from a number with a point, or from any calculation with one:
 `/ 2.0` divides as decimals do, while `/ 2` between whole numbers still rounds
-down. `whole of` takes the whole part back. `json of` writes any value as JSON
+down. `whole of` takes the whole part back, and `a div b` divides and keeps the
+whole part of any two numbers: `7.5 div 2` is `3`. A decimal is always said
+with a point or an exponent and with just enough digits to be told apart from
+every other decimal, so `2.0` never looks like the whole number `2`, and
+`0.1 + 0.2` says `0.30000000000000004`. `json of` writes any value as JSON
 and `meaning of` reads JSON into lists, maps, numbers and words.
 
 What a soul keeps is its own: storing a list into another variable, telling
@@ -787,7 +797,9 @@ sc
 rituals of another file, as if they were written in the program. The file is
 looked for next to the program, then in the library, `lib/`. A file learned
 twice is learned once, and a mistake in it is reported with its own name:
-`amae: line 3 of words.amae: expected 'of'`.
+`amae: line 3 of words.amae: expected 'of'`. Once a program learns a file,
+its own lines are named too, `amae: line 9 of greet.amae, ana: …`, so that a
+line number always belongs to one file and counts the lines of that file.
 
 ## 17. Feelings that happen
 

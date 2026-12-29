@@ -58,7 +58,7 @@ typedef struct Cpu {
     uint64_t peer_epoch, peer_progress, peer_changed, space_seen;
     unsigned char *heap_next, *heap_end;
     uint64_t *free[40];
-    const char *soul;
+    const char *soul, *line_file;
     size_t nline;
     char line[256];
     uint32_t tss[26] __attribute__((aligned(16)));

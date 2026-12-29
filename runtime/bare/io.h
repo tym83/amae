@@ -25,4 +25,13 @@ void bare_flush_lines(void);
 void bare_log_line(const char *s, size_t n);      /* a whole line to COM3, under the lock */
 void bare_serial_release(uint32_t apic, int instance);
 const char *bare_env_local(const char *name);
+/* The world a bare program hears with `hear world`, the event-to-world hook
+ * of the bare platform: up to cap bytes the board has received, 0 when
+ * nothing more has come yet, -1 once the world has fallen silent for good.
+ * The kernel asks before every event it hands the world and, while a soul
+ * waits to hear, once a millisecond. The default (serial.c) reads COM1 and
+ * takes byte 0x04, end of transmission, as the end of the world; a board
+ * that links its own bare_world_read replaces it. Only an image of one
+ * instance has a world; with several, or with slots, the world is silent. */
+long bare_world_read(char *buf, size_t cap);
 #endif

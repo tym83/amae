@@ -59,6 +59,7 @@ int64_t  pf_interrupts(const char *name, size_t n);  /* the exact count, -1 for 
 void     pf_entered(World *w);                       /* the soul on entry has ended */
 void     pf_beat(void);                              /* the soul heart has sent its letter */
 void     pf_released(const PfGrant *region, uint64_t offset);  /* a release store into a region */
-void     pf_step(const char *soul, int line);       /* the soul about to step, for a fault report */
+/* the soul about to step, its line and the line's file (0 when unnamed), for a fault report */
+void     pf_step(const char *soul, int line, const char *file);
 size_t   pf_bulk_piece(void);                        /* bytes a copy moves a step, 0 all */
 #endif

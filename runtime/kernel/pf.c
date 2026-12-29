@@ -214,4 +214,6 @@ void pf_released(const PfGrant *g, uint64_t offset) {
 }
 
 size_t pf_bulk_piece(void) { return KL_PIECE; }
-void pf_step(const char *soul, int line) { Cpu *c = me(); c->soul = soul; c->line_no = line; }
+void pf_step(const char *soul, int line, const char *file) {
+    Cpu *c = me(); c->soul = soul; c->line_no = line; c->line_file = file;
+}

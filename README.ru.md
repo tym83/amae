@@ -125,13 +125,16 @@ qemu-system-x86_64 -accel tcg -m 256M -kernel prog.mb -append "--feelings" \
 не программа, поэтому настоящий код программы (от 0 до 255) нужно читать из
 `exit.txt` или брать у `bin/run-bare`.
 
-На платформе bare компилятор отвергает `hear world`, `ask world`,
-`listen to world`, `read file`, `write … to file` и `append … to file`, потому
+На платформе bare мир слышен через COM1 до байта `0x04`. Если вместо
+`-serial stdio` указать
+`-chardev file,id=world,path=out.txt,input-path=in.txt -serial chardev:world`,
+`hear world` будет читать `in.txt`, который должен кончаться этим байтом.
+Компилятор отвергает на bare `ask world`, `listen to world`, `read file`, `write … to file` и `append … to file`, потому
 что всем им нужна операционная система. О каждом таком месте он сообщает
 отдельно:
 
 ```
-amae: line 5: hear world needs an operating system, and the bare platform has none;
+amae: line 5: ask world needs an operating system, and the bare platform has none;
 build it without --platform=bare, or pass values on the kernel command line and read them with world "NAME"
 ```
 

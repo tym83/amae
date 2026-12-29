@@ -19,7 +19,10 @@ void bare_serial_init(void) {
     for (int i = 0; i < 4; i++) {
         uint16_t p = ports[i];
         outb(p + 1, 0); outb(p + 3, 0x80); outb(p, 1); outb(p + 1, 0);
-        outb(p + 3, 3); outb(p + 2, 0xc7); outb(p + 4, 0x0b);
+        /* COM1 keeps its FIFOs off: turning them on clears what the world
+         * has already sent (bare_world_read), and without them the line
+         * holds the next byte back until the last one is read */
+        outb(p + 3, 3); outb(p + 2, i ? 0xc7 : 0); outb(p + 4, 0x0b);
     }
 }
 static void put(int stream, const char *s, size_t n) {
@@ -64,6 +67,19 @@ void bare_flush_lines(void) {
             line_out(me, stream);
         }
     __atomic_store_n(&serial_lock, 0, __ATOMIC_RELEASE);
+}
+
+/* The world on COM1's receive line, up to the end-of-transmission byte. */
+__attribute__((weak)) long bare_world_read(char *buf, size_t cap) {
+    static int ended;
+    size_t n = 0;
+    while (!ended && n < cap && (inb(ports[0] + 5) & 1)) {
+        uint8_t c = inb(ports[0]);
+        if (c == 4) ended = 1;
+        else buf[n++] = (char)c;
+    }
+    if (!n && ended) return -1;
+    return (long)n;
 }
 
 void bare_log_line(const char *s, size_t n) {

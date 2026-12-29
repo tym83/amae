@@ -120,6 +120,20 @@ int amae_decode_event(const unsigned char *p, size_t len, AmaeEvent *e, WasmStar
         break;
     case AMAE_EVENT_CONTINUE:
         break;
+    case AMAE_EVENT_WORLD: {
+        /* What the world said, an Amae extension of the interface: what
+         * `hear world` hears. Source 0 is the only world a module has. */
+        e->number = u32(&c);
+        uint32_t n = u32(&c);
+        if (c.bad || e->number != 0) return AMAE_BAD_EVENT;
+        e->bytes = (const char *)bytes(&c, n);
+        e->n = n;
+        break;
+    }
+    case AMAE_EVENT_WORLD_END:
+        e->number = u32(&c);
+        if (c.bad || e->number != 0) return AMAE_BAD_EVENT;
+        break;
     default:
         return AMAE_BAD_EVENT;
     }

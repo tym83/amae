@@ -1,4 +1,6 @@
-# Programs requiring one of the six operating-system constructs.
+# Programs requiring one of the six operating-system constructs. Those whose
+# only construct is `hear world` compile for bare and wasm, but the golden
+# harnesses there feed no world: tests/test_world_platforms.py runs them.
 amaenetes-example
 amaenetes-random-0
 amaenetes-random-1
