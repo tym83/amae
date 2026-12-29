@@ -1,9 +1,15 @@
-# The kubebuilder book's CronJob reconciler, including its UTC cron parser.
+# The kubebuilder book's CronJob reconciler, with spec.timeZone, and the
+# batch/v1 CronJob controller of kube-controller-manager.
 written by "amae"
 deterministic
 learn "kube.amae"
+learn "zoneinfo.amae"
 
-# Only short cron tokens are assembled character by character.
+# The schedule is parsed and stepped the way github.com/robfig/cron/v3, the
+# library kube-controller-manager uses, parses and steps it, in the zone of
+# spec.timeZone, so a run that daylight saving time skips or repeats is
+# skipped or taken once, as the built-in controller does.
+
 ritual split_token text, separator
     let pieces = []
     let piece = ""
@@ -22,145 +28,541 @@ ritual split_token text, separator
     give back pieces
 end
 
-ritual cron_number text, names
-    if place of text in names > 0
-        give back names[text]
-    end
-    if length of text == 0
-        give back -1
-    end
+# strings.Fields: words separated by any run of white space.
+ritual cron_fields text
+    let blank = [" ", meaning of "\"\\t\"", "\n", meaning of "\"\\r\"", meaning of "\"\\u000b\"", meaning of "\"\\f\""]
+    let pieces = []
+    let piece = ""
     let i = 1
     while i <= length of text
-        if text[i] < "0" or text[i] > "9"
-            give back -1
+        if place of text[i] in blank > 0
+            if piece != ""
+                put piece into pieces
+            end
+            piece = ""
+        else
+            piece = piece + text[i]
         end
-        recall text names
+        recall text blank pieces piece
         i = i + 1
     end
-    if length of text > 9
-        give back -1
+    if piece != ""
+        put piece into pieces
     end
-    give back number of text
+    give back pieces
 end
 
-ritual cron_field text, low, high, names
-    perform split_token with text, "," into pieces
-    let selected = {}
-    let star = 0
+# strings.TrimSpace.
+ritual cron_trim text
+    let blank = [" ", meaning of "\"\\t\"", "\n", meaning of "\"\\r\"", meaning of "\"\\u000b\"", meaning of "\"\\f\""]
+    let a = 1
+    let b = length of text
+    while a <= b and place of text[a] in blank > 0
+        recall text blank a b
+        a = a + 1
+    end
+    while b >= a and place of text[b] in blank > 0
+        recall text blank a b
+        b = b - 1
+    end
+    if a > b
+        give back ""
+    end
+    give back part a b of text
+end
+
+# strconv.Atoi as robfig's mustParseInt uses it: [number] or [-1, error].
+ritual cron_int text
+    let digits = text
+    let negative = 0
+    if length of digits > 0 and (digits[1] == "+" or digits[1] == "-")
+        negative = digits[1] == "-"
+        digits = part 2 (length of digits) of digits
+    end
+    let syntax = "failed to parse int from " + text + ": strconv.Atoi: parsing " + json of text + ": invalid syntax"
+    if length of digits == 0
+        give back [-1, syntax]
+    end
     let i = 1
-    while i <= length of pieces
-        perform split_token with pieces[i], "/" into stepped
-        if length of stepped > 2
-            give back {}
+    while i <= length of digits
+        if digits[i] < "0" or digits[i] > "9"
+            give back [-1, syntax]
         end
-        let stride = 1
-        if length of stepped == 2
-            perform cron_number with stepped[2], {} into stride
-        end
-        if stride <= 0
-            give back {}
-        end
-        let a = low
-        let b = high
-        if stepped[1] == "*"
-            star = 1
-        else
+        recall text digits i syntax negative
+        i = i + 1
+    end
+    while length of digits > 1 and digits[1] == "0"
+        digits = part 2 (length of digits) of digits
+        recall digits text negative
+    end
+    if length of digits > 19 or (length of digits == 19 and digits > "9223372036854775807")
+        give back [-1, "failed to parse int from " + text + ": strconv.Atoi: parsing " + json of text + ": value out of range"]
+    end
+    let n = number of digits
+    if negative and n > 0
+        give back [-1, "negative number (-" + n + ") not allowed: " + text]
+    end
+    give back [n]
+end
+
+ritual cron_value text, names
+    perform lowered with text into low_
+    if place of low_ in names > 0
+        give back [names[low_]]
+    end
+    perform cron_int with text into got
+    give back got
+end
+
+# getRange and getField: a list of 64 flags, one per value from 0, and a
+# 65th flag for robfig's star bit; or [error].
+ritual cron_field text, low, high, names
+    let bits = []
+    let i = 0
+    while i <= 64
+        put 0 into bits
+        recall bits i text low high names
+        i = i + 1
+    end
+    perform split_token with text, "," into ranges
+    i = 1
+    while i <= length of ranges
+        let expr = ranges[i]
+        if expr != ""
+            perform split_token with expr, "/" into stepped
             perform split_token with stepped[1], "-" into bounds
-            if length of bounds > 2
-                give back {}
-            end
-            perform cron_number with bounds[1], names into a
-            b = a
-            if length of bounds == 2
-                perform cron_number with bounds[2], names into b
+            let star = 0
+            let first_ = low
+            let last_ = high
+            if bounds[1] == "*" or bounds[1] == "?"
+                star = 1
             else
-                if length of stepped == 2
-                    b = high
+                perform cron_value with bounds[1], names into got
+                if length of got > 1
+                    give back [got[2]]
+                end
+                first_ = got[1]
+                last_ = first_
+                if length of bounds == 2
+                    perform cron_value with bounds[2], names into got
+                    if length of got > 1
+                        give back [got[2]]
+                    end
+                    last_ = got[1]
+                end
+                if length of bounds > 2
+                    give back ["too many hyphens: " + expr]
                 end
             end
+            let stride = 1
+            if length of stepped == 2
+                perform cron_int with stepped[2] into got
+                if length of got > 1
+                    give back [got[2]]
+                end
+                stride = got[1]
+                if length of bounds == 1
+                    last_ = high
+                end
+                if stride > 1
+                    star = 0
+                end
+            end
+            if length of stepped > 2
+                give back ["too many slashes: " + expr]
+            end
+            if first_ < low
+                give back ["beginning of range (" + first_ + ") below minimum (" + low + "): " + expr]
+            end
+            if last_ > high
+                give back ["end of range (" + last_ + ") above maximum (" + high + "): " + expr]
+            end
+            if first_ > last_
+                give back ["beginning of range (" + first_ + ") beyond end of range (" + last_ + "): " + expr]
+            end
+            if stride == 0
+                give back ["step of range should be a positive number: " + expr]
+            end
+            let n = first_
+            while n <= last_
+                bits[n + 1] = 1
+                recall bits n last_ stride star
+                n = n + stride
+            end
+            if star
+                bits[65] = 1
+            end
         end
-        if a < low or b > high or b < a
-            give back {}
-        end
-        recall text low high names pieces selected star i
-        let n = a
-        while n <= b
-            selected["" + n] = 1
-            recall text low high names pieces selected star i b stride
-            n = n + stride
-        end
-        recall text low high names pieces selected star
+        recall text low high names bits ranges i
         i = i + 1
     end
-    give back {"values": selected, "star": star}
+    give back bits
 end
 
-ritual cron_parse expression
-    perform lowered with expression into expression
-    let macros = {"@hourly": "0 * * * *", "@daily": "0 0 * * *", "@midnight": "0 0 * * *", "@weekly": "0 0 * * 0", "@monthly": "0 0 1 * *", "@yearly": "0 0 1 1 *", "@annually": "0 0 1 1 *"}
-    if place of expression in macros > 0
-        expression = macros[expression]
+ritual cron_all low, high
+    perform cron_field with "*", low, high, {} into bits
+    give back bits
+end
+
+ritual cron_one value
+    perform cron_field with "" + value, value, value, {} into bits
+    give back bits
+end
+
+# time.ParseDuration for @every, in whole nanoseconds: [nanoseconds] or [-1, error].
+ritual cron_duration text
+    let units = {"ns": 1, "us": 1000, "µs": 1000, "μs": 1000, "ms": 1000000, "s": 1000000000, "m": 60000000000, "h": 3600000000000}
+    let bad = [-1, "time: invalid duration " + json of text]
+    let s = text
+    let negative = 0
+    if length of s > 0 and (s[1] == "+" or s[1] == "-")
+        negative = s[1] == "-"
+        s = part 2 (length of s) of s
     end
-    if words of expression != 5
-        give back []
+    if s == "0"
+        give back [0]
+    end
+    if s == ""
+        give back bad
+    end
+    let total = 0
+    while length of s > 0
+        let whole_ = ""
+        let fraction = ""
+        let i = 1
+        while i <= length of s and s[i] >= "0" and s[i] <= "9"
+            whole_ = whole_ + s[i]
+            recall s whole_ i text units bad negative total
+            i = i + 1
+        end
+        if i <= length of s and s[i] == "."
+            i = i + 1
+            while i <= length of s and s[i] >= "0" and s[i] <= "9"
+                fraction = fraction + s[i]
+                recall s whole_ fraction i text units bad negative total
+                i = i + 1
+            end
+        end
+        if whole_ == "" and fraction == ""
+            give back bad
+        end
+        let unit = ""
+        while i <= length of s and s[i] != "." and (s[i] < "0" or s[i] > "9")
+            unit = unit + s[i]
+            recall s whole_ fraction unit i text units bad negative total
+            i = i + 1
+        end
+        if unit == ""
+            give back [-1, "time: missing unit in duration " + json of text]
+        end
+        if place of unit in units == 0
+            give back [-1, "time: unknown unit " + json of unit + " in duration " + json of text]
+        end
+        if length of whole_ > 18
+            give back bad
+        end
+        let scale = units[unit]
+        let amount = 0
+        if whole_ != ""
+            amount = number of whole_ * scale
+        end
+        let tenth = scale
+        let k = 1
+        while k <= length of fraction and tenth > 1
+            tenth = tenth / 10
+            amount = amount + (number of fraction[k]) * tenth
+            recall fraction tenth amount k s i text units bad negative total
+            k = k + 1
+        end
+        total = total + amount
+        s = part i (length of s) of s
+        recall text units bad negative total s
+    end
+    if negative
+        total = 0 - total
+    end
+    give back [total]
+end
+
+# The schedule of spec.schedule in the zone, or {"error": message} with the
+# words robfig gives. A TZ= or CRON_TZ= prefix names the zone itself.
+ritual cron_schedule expression, zone
+    if length of expression == 0
+        give back {"error": "empty spec string"}
+    end
+    let spec = expression
+    if (length of spec > 3 and part 1 3 of spec == "TZ=") or (length of spec > 8 and part 1 8 of spec == "CRON_TZ=")
+        let space = 0
+        let equals = 0
+        let i = length of spec
+        while i >= 1
+            if spec[i] == " "
+                space = i
+            end
+            if spec[i] == "="
+                equals = i
+            end
+            recall spec space equals i
+            i = i - 1
+        end
+        if space == 0
+            give back {"error": "a TZ= prefix needs a schedule after it: " + spec}
+        end
+        let name = ""
+        if space > equals + 1
+            name = part (equals + 1) (space - 1) of spec
+        end
+        perform cron_zone with name into zone
+        if place of "error" in zone > 0
+            give back {"error": "provided bad location " + name + ": " + zone["error"]}
+        end
+        perform cron_trim with part space (length of spec) of spec into spec
+    end
+    perform cron_all with 0, 59 into minutes
+    perform cron_all with 0, 23 into hours
+    perform cron_all with 1, 31 into doms
+    perform cron_all with 1, 12 into months
+    perform cron_all with 0, 6 into dows
+    perform cron_one with 0 into zero
+    if length of spec > 0 and spec[1] == "@"
+        if spec == "@yearly" or spec == "@annually"
+            perform cron_one with 1 into first_
+            give back {"kind": "spec", "zone": zone, "second": zero, "minute": zero, "hour": zero, "dom": first_, "month": first_, "dow": dows}
+        end
+        if spec == "@monthly"
+            perform cron_one with 1 into first_
+            give back {"kind": "spec", "zone": zone, "second": zero, "minute": zero, "hour": zero, "dom": first_, "month": months, "dow": dows}
+        end
+        if spec == "@weekly"
+            give back {"kind": "spec", "zone": zone, "second": zero, "minute": zero, "hour": zero, "dom": doms, "month": months, "dow": zero}
+        end
+        if spec == "@daily" or spec == "@midnight"
+            give back {"kind": "spec", "zone": zone, "second": zero, "minute": zero, "hour": zero, "dom": doms, "month": months, "dow": dows}
+        end
+        if spec == "@hourly"
+            give back {"kind": "spec", "zone": zone, "second": zero, "minute": zero, "hour": hours, "dom": doms, "month": months, "dow": dows}
+        end
+        if length of spec > 7 and part 1 7 of spec == "@every "
+            perform cron_duration with part 8 (length of spec) of spec into got
+            if length of got > 1
+                give back {"error": "failed to parse duration " + spec + ": " + got[2]}
+            end
+            # Every: at least a second, rounded down to whole seconds.
+            let delay = got[1] / 1000000000
+            if got[1] < 1000000000
+                delay = 1
+            end
+            give back {"kind": "every", "zone": zone, "delay": delay}
+        end
+        give back {"error": "unrecognized descriptor: " + spec}
+    end
+    perform cron_fields with spec into fields_
+    if length of fields_ != 5
+        let shown = ""
+        let i = 1
+        while i <= length of fields_
+            if i > 1
+                shown = shown + " "
+            end
+            shown = shown + fields_[i]
+            recall fields_ shown i
+            i = i + 1
+        end
+        give back {"error": "expected exactly 5 fields, found " + length of fields_ + ": [" + shown + "]"}
     end
     let limits = [[0, 59], [0, 23], [1, 31], [1, 12], [0, 6]]
-    let months = {"jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6, "jul": 7, "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12}
+    let months_ = {"jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6, "jul": 7, "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12}
     let weekdays = {"sun": 0, "mon": 1, "tue": 2, "wed": 3, "thu": 4, "fri": 5, "sat": 6}
-    let parsed = []
+    let keys_ = ["minute", "hour", "dom", "month", "dow"]
+    let made = {"kind": "spec", "zone": zone, "second": zero}
     let i = 1
     while i <= 5
         let names = {}
         if i == 4
-            names = months
+            names = months_
         end
         if i == 5
             names = weekdays
         end
-        perform cron_field with word i of expression, limits[i][1], limits[i][2], names into item
-        if length of item == 0
-            give back []
+        perform cron_field with fields_[i], limits[i][1], limits[i][2], names into bits
+        if length of bits == 1
+            give back {"error": bits[1]}
         end
-        put item into parsed
-        recall expression limits months weekdays parsed
+        made[keys_[i]] = bits
+        recall fields_ limits months_ weekdays keys_ made i
         i = i + 1
     end
-    give back parsed
+    give back made
 end
 
-# Advance by days/hours/minutes, never scan every minute of a distant year.
-# Eight years includes the leap day gap across a non-leap century.
-ritual cron_next parsed, after_
-    let candidate = (after_ / 60 + 1) * 60
-    let limit = candidate + 366 * 86400 * 8
-    while candidate <= limit
-        perform stamp_of with candidate into stamp
-        let month_ = number of part 6 7 of stamp
-        let day_ = number of part 9 10 of stamp
-        let weekday = (candidate / 86400 + 4) % 7
-        let dom = place of ("" + day_) in parsed[3]["values"] > 0
-        let dow = place of ("" + weekday) in parsed[5]["values"] > 0
-        let matches = dom or dow
-        if parsed[3]["star"] or parsed[5]["star"]
-            matches = dom and dow
+# The kubebuilder tutorial's parser entry point: the schedule in UTC, or []
+# when robfig refuses it.
+ritual cron_parse expression
+    perform zone_utc into utc
+    perform cron_schedule with expression, utc into made
+    if place of "error" in made > 0
+        give back []
+    end
+    give back made
+end
+
+# Zones are read once a look; the clock of a long-lived controller must see
+# a tzdata update at its next look.
+ritual cron_zone name
+    let zones = {}
+    endure
+        zones = note "zones"
+    when it hurts as pain
+        zones = {}
+    end
+    if place of name in zones > 0
+        give back zones[name]
+    end
+    perform zone_load with name into zone
+    zones[name] = zone
+    note "zones" = zones
+    give back zone
+end
+
+ritual cron_day_matches sched, c
+    let dom = sched["dom"][c[3] + 1]
+    let dow = sched["dow"][c[7] + 1]
+    if sched["dom"][65] or sched["dow"][65]
+        give back dom and dow
+    end
+    give back dom or dow
+end
+
+# SpecSchedule.Next of robfig/cron v3.0.1, step for step: the first
+# activation after after_, or the zero time of Go, -62135596800, when none
+# comes within five years.
+ritual cron_next sched, after_
+    if sched["kind"] == "every"
+        give back after_ + sched["delay"]
+    end
+    let zone = sched["zone"]
+    let t = after_ + 1
+    let added = 0
+    perform zone_civil with zone, t into c
+    let year_limit = c[1] + 5
+    while 1
+        perform zone_civil with zone, t into c
+        if c[1] > year_limit
+            give back 0 - 62135596800
         end
-        if place of ("" + month_) in parsed[4]["values"] == 0 or not matches
-            candidate = (candidate / 86400 + 1) * 86400
-        else
-            let hour_ = candidate % 86400 / 3600
-            let minute_ = candidate % 3600 / 60
-            if place of ("" + hour_) in parsed[2]["values"] == 0
-                candidate = (candidate / 3600 + 1) * 3600
-            else
-                if place of ("" + minute_) in parsed[1]["values"] > 0
-                    give back candidate
-                end
-                candidate = candidate + 60
+        let wrapped = 0
+        while not wrapped and not sched["month"][c[2] + 1]
+            if not added
+                added = 1
+                let wall = [c[1], c[2], 1, 0, 0, 0]
+                perform zone_date with zone, wall into t
+                perform zone_civil with zone, t into c
             end
+            let wall = [c[1], c[2] + 1, c[3], c[4], c[5], c[6]]
+            perform zone_date with zone, wall into t
+            perform zone_civil with zone, t into c
+            if c[2] == 1
+                wrapped = 1
+            end
+            recall sched zone t added c wrapped year_limit
         end
-        recall parsed candidate limit
+        perform cron_day_matches with sched, c into matches
+        while not wrapped and not matches
+            if not added
+                added = 1
+                let wall = [c[1], c[2], c[3], 0, 0, 0]
+                perform zone_date with zone, wall into t
+                perform zone_civil with zone, t into c
+            end
+            let wall = [c[1], c[2], c[3] + 1, c[4], c[5], c[6]]
+            perform zone_date with zone, wall into t
+            perform zone_civil with zone, t into c
+            # Midnight moved by daylight saving time is moved back to midnight.
+            if c[4] != 0
+                if c[4] > 12
+                    t = t + (24 - c[4]) * 3600
+                else
+                    t = t - c[4] * 3600
+                end
+                perform zone_civil with zone, t into c
+            end
+            if c[3] == 1
+                wrapped = 1
+            end
+            perform cron_day_matches with sched, c into matches
+            recall sched zone t added c wrapped matches year_limit
+        end
+        while not wrapped and not sched["hour"][c[4] + 1]
+            if not added
+                added = 1
+                let wall = [c[1], c[2], c[3], c[4], 0, 0]
+                perform zone_date with zone, wall into t
+            end
+            t = t + 3600
+            perform zone_civil with zone, t into c
+            if c[4] == 0
+                wrapped = 1
+            end
+            recall sched zone t added c wrapped year_limit
+        end
+        while not wrapped and not sched["minute"][c[5] + 1]
+            if not added
+                added = 1
+                t = t - t % 60
+            end
+            t = t + 60
+            perform zone_civil with zone, t into c
+            if c[5] == 0
+                wrapped = 1
+            end
+            recall sched zone t added c wrapped year_limit
+        end
+        while not wrapped and not sched["second"][c[6] + 1]
+            added = 1
+            t = t + 1
+            perform zone_civil with zone, t into c
+            if c[6] == 0
+                wrapped = 1
+            end
+            recall sched zone t added c wrapped year_limit
+        end
+        if not wrapped
+            give back t
+        end
+        recall sched zone t added year_limit
+    end
+end
+
+ritual cron_contains text, piece
+    let n = length of piece
+    let i = 1
+    while i + n - 1 <= length of text
+        if part i (i + n - 1) of text == piece
+            give back 1
+        end
+        recall text piece n i
+        i = i + 1
     end
     give back 0
+end
+
+# The zone of spec.timeZone, UTC without one, or {"error": message} in the
+# words of kube-controller-manager's UnknownTimeZone event.
+ritual cron_spec_zone object
+    perform field with object["spec"], "timeZone", "" into name
+    if name == ""
+        perform zone_utc into utc
+        give back utc
+    end
+    perform lowered with name into low_
+    if low_ == "local"
+        give back {"error": "invalid timeZone: " + json of name + ": timeZone must be an explicit time zone as defined in https://www.iana.org/time-zones"}
+    end
+    perform cron_zone with name into zone
+    if place of "error" in zone > 0
+        give back {"error": "invalid timeZone: " + json of name + ": " + zone["error"]}
+    end
+    give back zone
 end
 
 ritual cron_clock
@@ -329,9 +731,19 @@ ritual reconcile_cronjob object, jobs
     if suspended
         give back 0
     end
-    perform cron_parse with object["spec"]["schedule"] into parsed
-    if length of parsed == 0
-        perform cron_event with object, "Warning", "InvalidSchedule", "Cannot parse cron schedule"
+    perform cron_spec_zone with object into zone
+    if place of "error" in zone > 0
+        perform cron_event with object, "Warning", "UnknownTimeZone", zone["error"]
+        give back 0
+    end
+    perform cron_contains with object["spec"]["schedule"], "TZ" into prefixed
+    if prefixed
+        perform cron_event with object, "Warning", "InvalidSchedule", "cannot use TZ or CRON_TZ in schedule, use timeZone field instead"
+        give back 0
+    end
+    perform cron_schedule with object["spec"]["schedule"], zone into parsed
+    if place of "error" in parsed > 0
+        perform cron_event with object, "Warning", "InvalidSchedule", "unparseable schedule: " + json of object["spec"]["schedule"] + " : " + parsed["error"]
         give back 0
     end
     perform cron_clock into at
@@ -344,8 +756,8 @@ ritual reconcile_cronjob object, jobs
         earliest = at - deadline
     end
     perform cron_next with parsed, at into upcoming
-    if upcoming == 0
-        perform cron_event with object, "Warning", "InvalidSchedule", "No matching time in the next eight years"
+    if upcoming <= at
+        perform cron_event with object, "Warning", "InvalidSchedule", "No matching time in the next five years"
         give back 0
     end
     if upcoming - at < note "sleep"
@@ -384,11 +796,656 @@ ritual reconcile_cronjob object, jobs
     perform create_job with object, missed
 end
 
+# ---------------------------------------------------------------- batch/v1
+#
+# The CronJob controller of kube-controller-manager (pkg/controller/cronjob,
+# ControllerV2 of Kubernetes 1.35), for batch/v1 CronJobs in the namespaces
+# CRONJOB_BATCH_NAMESPACES selects. Its status, events, Job names and
+# annotations are the built-in controller's, so it can take that
+# controller's place where kube-controller-manager runs without it.
+
+ritual batch_event object, kind_, reason, message
+    endure
+        perform tell_event with object, kind_, reason, message, "cronjob-controller"
+    when it hurts as pain
+        cry "cronjob event: " + pain
+    end
+end
+
+# The text of an API error as client-go gives it, without kubectl's prefix.
+ritual batch_error pain
+    let marker = "Error from server ("
+    let i = 1
+    while i + length of marker - 1 <= length of pain
+        if part i (i + length of marker - 1) of pain == marker
+            let j = i + length of marker
+            while j < length of pain and pain[j] != ")"
+                recall pain j
+                j = j + 1
+            end
+            if j + 3 <= length of pain
+                give back part (j + 3) (length of pain) of pain
+            end
+            give back pain
+        end
+        recall pain marker i
+        i = i + 1
+    end
+    give back pain
+end
+
+# The position of the reference with this uid in active, or 0.
+ritual batch_index active, uid
+    let i = 1
+    while i <= length of active
+        if active[i]["uid"] == uid
+            give back i
+        end
+        recall active uid i
+        i = i + 1
+    end
+    give back 0
+end
+
+ritual batch_without active, uid
+    let kept = []
+    let i = 1
+    while i <= length of active
+        if active[i]["uid"] != uid
+            put active[i] into kept
+        end
+        recall active uid kept i
+        i = i + 1
+    end
+    give back kept
+end
+
+# getFinishedStatus: the first Complete or Failed condition that is True.
+ritual batch_finished job
+    perform field with job, "status", {} into st
+    perform field with st, "conditions", [] into conditions
+    let i = 1
+    while i <= length of conditions
+        let c = conditions[i]
+        if (c["type"] == "Complete" or c["type"] == "Failed") and c["status"] == "True"
+            give back c["type"]
+        end
+        recall conditions i
+        i = i + 1
+    end
+    give back ""
+end
+
+ritual batch_controller job
+    perform field with job["metadata"], "ownerReferences", [] into owners
+    let i = 1
+    while i <= length of owners
+        perform field with owners[i], "controller", 0 into controller
+        if controller
+            give back owners[i]
+        end
+        recall owners i
+        i = i + 1
+    end
+    give back {}
+end
+
+ritual batch_seconds stamp
+    if stamp == ""
+        give back 0 - 62135596800
+    end
+    perform scheduled_seconds with stamp into at
+    give back at
+end
+
+ritual batch_two n
+    if n < 10
+        give back "0" + n
+    end
+    give back "" + n
+end
+
+# time.RFC1123Z of a time in UTC, as the MissSchedule event writes it.
+ritual batch_rfc1123z at
+    perform zone_utc into utc
+    perform zone_civil with utc, at into c
+    let days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+    let months_ = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    perform batch_two with c[3] into dd
+    perform batch_two with c[4] into hh
+    perform batch_two with c[5] into mm
+    perform batch_two with c[6] into ss
+    give back days[c[7] + 1] + ", " + dd + " " + months_[c[2]] + " " + c[1] + " " + hh + ":" + mm + ":" + ss + " +0000"
+end
+
+# time.RFC3339 of a time in its zone, as the scheduled-timestamp annotation
+# carries it: Z when the offset is zero, otherwise the offset in hours and
+# minutes.
+ritual batch_rfc3339 zone, at
+    perform zone_civil with zone, at into c
+    perform zone_lookup with zone, at into found
+    perform batch_two with c[2] into mo
+    perform batch_two with c[3] into dd
+    perform batch_two with c[4] into hh
+    perform batch_two with c[5] into mm
+    perform batch_two with c[6] into ss
+    let year_ = "" + c[1]
+    while length of year_ < 4
+        year_ = "0" + year_
+        recall year_ found mo dd hh mm ss
+    end
+    let offset = found[1]
+    let suffix = "Z"
+    if offset != 0
+        let sign = "+"
+        if offset < 0
+            sign = "-"
+            offset = 0 - offset
+        end
+        perform batch_two with offset / 3600 into oh
+        perform batch_two with offset % 3600 / 60 into om
+        suffix = sign + oh + ":" + om
+    end
+    give back year_ + "-" + mo + "-" + dd + "T" + hh + ":" + mm + ":" + ss + suffix
+end
+
+# mostRecentScheduleTime: the earliest time considered, the most recent
+# scheduled time not after at (or none), how many were missed (0 none, 1 one,
+# 2 a few, 3 more than a hundred), or an error.
+ritual batch_most_recent cj, last_schedule, sched, at, with_deadline
+    perform scheduled_seconds with cj["metadata"]["creationTimestamp"] into earliest
+    if last_schedule != ""
+        perform scheduled_seconds with last_schedule into earliest
+    end
+    perform field with cj["spec"], "startingDeadlineSeconds", -1 into deadline
+    if with_deadline and deadline >= 0 and at - deadline > earliest
+        earliest = at - deadline
+    end
+    perform cron_next with sched, earliest into t1
+    perform cron_next with sched, t1 into t2
+    if at < t1
+        give back {"earliest": earliest, "missed": 0}
+    end
+    if at < t2
+        give back {"earliest": earliest, "recent": t1, "missed": 1}
+    end
+    let between = t2 - t1
+    if between < 1
+        give back {"earliest": earliest, "missed": 0, "error": "time difference between two schedules is less than 1 second"}
+    end
+    let count_ = (at - t1) / between + 1
+    let potential = t1 + (count_ - 2) * between
+    let missed = 0
+    if count_ > 100
+        missed = 3
+    else
+        if count_ > 1
+            missed = 2
+        end
+    end
+    let made = {"earliest": earliest, "missed": missed}
+    perform cron_next with sched, potential into t
+    while t <= at
+        made["recent"] = t
+        perform cron_next with sched, t into t
+        recall sched at made t
+    end
+    give back made
+end
+
+# nextScheduleTimeDuration: wakes the controller in time for the next run.
+ritual batch_requeue cj, state, sched, at
+    perform batch_most_recent with cj, state["lastScheduleTime"], sched, at, 0 into found
+    let base = at
+    if place of "error" in found == 0
+        if place of "recent" in found > 0
+            base = found["recent"]
+        else
+            if found["missed"] == 0
+                base = found["earliest"]
+            end
+        end
+    end
+    perform cron_next with sched, base into upcoming
+    let wait_ = upcoming - at + 1
+    if wait_ > 0 and wait_ < note "sleep"
+        note "sleep" = wait_
+    end
+end
+
+ritual batch_delete cj, job, state
+    endure
+        perform kubectl with "delete jobs.batch " + job["metadata"]["name"] + " -n " + job["metadata"]["namespace"] + " --cascade=background --wait=false" into said
+    when it hurts as pain
+        perform batch_error with pain into why
+        perform batch_event with cj, "Warning", "FailedDelete", "Deleted job: " + why
+        state["failed"] = 1
+        give back state
+    end
+    perform batch_without with state["active"], job["metadata"]["uid"] into kept
+    state["active"] = kept
+    perform batch_event with cj, "Normal", "SuccessfulDelete", "Deleted job " + job["metadata"]["name"]
+    state["changed"] = 1
+    give back state
+end
+
+ritual batch_get_job ns, name
+    perform kubectl with "get jobs.batch " + name + " -n " + ns + " -o json --ignore-not-found" into raw
+    if raw == ""
+        give back {}
+    end
+    give back meaning of raw
+end
+
+ritual batch_ref job
+    perform field with job["metadata"], "resourceVersion", "" into version
+    give back {"kind": "Job", "namespace": job["metadata"]["namespace"], "name": job["metadata"]["name"], "uid": job["metadata"]["uid"], "apiVersion": "batch/v1", "resourceVersion": version}
+end
+
+# getJobFromTemplate2 and the creation that follows it.
+ritual batch_create cj, sched, scheduled, state
+    let meta = cj["metadata"]
+    let name = meta["name"] + "-" + scheduled / 60
+    perform batch_rfc3339 with sched["zone"], scheduled into stamp
+    let input_ = {"template": cj["spec"]["jobTemplate"], "parent": meta, "name": name, "stamp": stamp}
+    let filter_ = ". as $x | ($x.template | fromjson) as $t | "
+    filter_ = filter_ + "{apiVersion: \"batch/v1\", kind: \"Job\", metadata: {"
+    filter_ = filter_ + "name: $x.name, namespace: $x.parent.namespace, labels: ($t.metadata.labels // {}), "
+    filter_ = filter_ + "annotations: (($t.metadata.annotations // {}) + {\"batch.kubernetes.io/cronjob-scheduled-timestamp\": $x.stamp}), "
+    filter_ = filter_ + "ownerReferences: [{apiVersion: \"batch/v1\", kind: \"CronJob\", "
+    filter_ = filter_ + "name: $x.parent.name, uid: $x.parent.uid, controller: true, blockOwnerDeletion: true}]}, spec: $t.spec}"
+    ask world "jq -c '" + filter_ + "'" telling json of input_ into body
+    let created = {}
+    let exists = 0
+    endure
+        perform kubectl_telling with "create --raw /apis/batch/v1/namespaces/" + meta["namespace"] + "/jobs -f -", body into raw
+        created = meaning of raw
+    when it hurts as pain
+        perform batch_error with pain into why
+        perform cron_contains with pain, "(AlreadyExists)" into exists
+        perform cron_contains with pain, "because it is being terminated" into terminating
+        if terminating
+            state["failed"] = 1
+            give back state
+        end
+        if not exists
+            perform batch_event with cj, "Warning", "FailedCreate", "Error creating job: " + why
+            state["failed"] = 1
+            give back state
+        end
+    end
+    if exists
+        perform batch_get_job with meta["namespace"], name into created
+        if length of created == 0
+            state["failed"] = 1
+            give back state
+        end
+        perform batch_controller with created into owner
+        perform field with owner, "uid", "" into owner_uid
+        if owner_uid != meta["uid"]
+            state["done"] = 1
+            give back state
+        end
+        perform batch_index with state["active"], created["metadata"]["uid"] into found
+        if found > 0
+            state["done"] = 1
+            give back state
+        end
+    else
+        perform batch_event with cj, "Normal", "SuccessfulCreate", "Created job " + name
+    end
+    perform batch_ref with created into ref
+    let active = state["active"]
+    put ref into active
+    state["active"] = active
+    perform stamp_of with scheduled into last_
+    state["lastScheduleTime"] = last_
+    state["changed"] = 1
+    give back state
+end
+
+# syncCronJob after the Jobs are accounted for: whether and what to start.
+ritual batch_schedule cj, state, at
+    perform field with cj["spec"], "timeZone", "" into zone_name
+    perform zone_utc into zone
+    if zone_name != ""
+        perform cron_zone with zone_name into zone
+        if place of "error" in zone > 0
+            perform batch_event with cj, "Warning", "UnknownTimeZone", "invalid timeZone: " + json of zone_name + ": " + zone["error"]
+            give back state
+        end
+    end
+    perform field with cj["spec"], "suspend", 0 into suspended
+    if suspended
+        give back state
+    end
+    let schedule = cj["spec"]["schedule"]
+    perform cron_contains with schedule, "TZ" into prefixed
+    if prefixed
+        perform batch_event with cj, "Warning", "UnsupportedSchedule", "CRON_TZ or TZ used in schedule " + json of schedule + " is not officially supported, see https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/ for more details"
+        perform zone_utc into zone
+    end
+    perform cron_schedule with schedule, zone into sched
+    if place of "error" in sched > 0
+        perform batch_event with cj, "Warning", "UnparseableSchedule", "unparseable schedule: " + json of schedule + " : " + sched["error"]
+        give back state
+    end
+    perform batch_most_recent with cj, state["lastScheduleTime"], sched, at, 1 into found
+    if place of "error" in found > 0
+        perform batch_event with cj, "Warning", "InvalidSchedule", "invalid schedule: " + schedule + " : " + found["error"]
+        give back state
+    end
+    if place of "recent" in found == 0 or found["recent"] > at
+        perform batch_requeue with cj, state, sched, at
+        give back state
+    end
+    if found["missed"] == 3
+        perform batch_event with cj, "Warning", "TooManyMissedTimes", "too many missed start times. Set or decrease .spec.startingDeadlineSeconds or check clock skew"
+    end
+    let scheduled = found["recent"]
+    perform field with cj["spec"], "startingDeadlineSeconds", -1 into deadline
+    if deadline >= 0 and scheduled + deadline < at
+        perform batch_rfc1123z with scheduled into when_
+        perform batch_event with cj, "Warning", "MissSchedule", "Missed scheduled time to start a job: " + when_
+        perform batch_requeue with cj, state, sched, at
+        give back state
+    end
+    let name = cj["metadata"]["name"] + "-" + scheduled / 60
+    let active = state["active"]
+    let taken = 0
+    let i = 1
+    while i <= length of active
+        if active[i]["name"] == name and active[i]["namespace"] == cj["metadata"]["namespace"]
+            taken = 1
+        end
+        recall active name taken i cj state scheduled sched at
+        i = i + 1
+    end
+    perform batch_seconds with state["lastScheduleTime"] into last_
+    if taken or last_ == scheduled
+        perform batch_requeue with cj, state, sched, at
+        give back state
+    end
+    perform field with cj["spec"], "concurrencyPolicy", "Allow" into policy
+    if policy == "Forbid" and length of active > 0
+        perform batch_event with cj, "Normal", "JobAlreadyActive", "Not starting job because prior execution is running and concurrency policy is Forbid"
+        perform batch_requeue with cj, state, sched, at
+        give back state
+    end
+    if policy == "Replace"
+        i = 1
+        while i <= length of active
+            let job = {}
+            endure
+                perform kubectl with "get jobs.batch " + active[i]["name"] + " -n " + active[i]["namespace"] + " -o json" into raw
+                job = meaning of raw
+            when it hurts as pain
+                perform batch_error with pain into why
+                perform batch_event with cj, "Warning", "FailedGet", "Get job: " + why
+                state["failed"] = 1
+                give back state
+            end
+            perform batch_delete with cj, job, state into state
+            if state["failed"]
+                give back state
+            end
+            recall active cj state i sched scheduled at
+            i = i + 1
+        end
+    end
+    perform batch_create with cj, sched, scheduled, state into state
+    if state["failed"]
+        give back state
+    end
+    state["done"] = 0
+    perform batch_requeue with cj, state, sched, at
+    give back state
+end
+
+# removeOldestJobs: the oldest by status.startTime, those without one last,
+# equal times by name.
+ritual batch_trim cj, jobs, limit, state
+    let order = []
+    let i = 1
+    while i <= length of jobs
+        perform field with jobs[i], "status", {} into st
+        perform field with st, "startTime", "" into started
+        let key_ = [1, 0, jobs[i]["metadata"]["name"]]
+        if started != ""
+            perform scheduled_seconds with started into at
+            key_ = [0, at, jobs[i]["metadata"]["name"]]
+        end
+        put key_ into order
+        recall jobs limit order state i cj
+        i = i + 1
+    end
+    perform sorted with jobs, order into jobs
+    i = 1
+    while i <= length of jobs - limit
+        perform batch_delete with cj, jobs[i], state into state
+        state["failed"] = 0
+        recall cj jobs limit state i
+        i = i + 1
+    end
+    give back state
+end
+
+ritual batch_cleanup cj, jobs, state
+    let spec = cj["spec"]
+    if place of "successfulJobsHistoryLimit" in spec == 0 and place of "failedJobsHistoryLimit" in spec == 0
+        give back state
+    end
+    let successful = []
+    let failed = []
+    let i = 1
+    while i <= length of jobs
+        perform batch_finished with jobs[i] into finished
+        if finished == "Complete"
+            put jobs[i] into successful
+        end
+        if finished == "Failed"
+            put jobs[i] into failed
+        end
+        recall jobs successful failed i spec cj state
+        i = i + 1
+    end
+    if place of "successfulJobsHistoryLimit" in spec > 0
+        perform batch_trim with cj, successful, spec["successfulJobsHistoryLimit"], state into state
+    end
+    if place of "failedJobsHistoryLimit" in spec > 0
+        perform batch_trim with cj, failed, spec["failedJobsHistoryLimit"], state into state
+    end
+    give back state
+end
+
+ritual batch_publish cj, state
+    let body = {"active": state["active"], "lastScheduleTime": state["lastScheduleTime"], "lastSuccessfulTime": state["lastSuccessfulTime"]}
+    ask world "jq -c '{status: (. | with_entries(if .value == \"\" or .value == [] then .value = null else . end))}'" telling json of body into raw
+    perform kubectl_telling with "patch cronjobs.batch " + cj["metadata"]["name"] + " -n " + cj["metadata"]["namespace"] + " --subresource=status --type=merge --patch-file=/dev/stdin", raw
+end
+
+# syncCronJob and sync for one CronJob and the Jobs it controls.
+ritual batch_reconcile cj, jobs
+    perform cron_clock into at
+    perform field with cj, "status", {} into st
+    perform field with st, "active", [] into active
+    perform field with st, "lastScheduleTime", "" into last_schedule
+    perform field with st, "lastSuccessfulTime", "" into last_success
+    let state = {"active": active, "lastScheduleTime": last_schedule, "lastSuccessfulTime": last_success, "changed": 0, "failed": 0, "done": 0}
+    let uids = []
+    let i = 1
+    while i <= length of jobs
+        let job = jobs[i]
+        let uid = job["metadata"]["uid"]
+        put uid into uids
+        perform batch_index with state["active"], uid into found
+        perform batch_finished with job into finished
+        if found == 0 and finished == ""
+            # The list may be older than our last status write: read again.
+            let fresh = {}
+            endure
+                perform kubectl with "get cronjobs.batch " + cj["metadata"]["name"] + " -n " + cj["metadata"]["namespace"] + " -o json" into raw
+                fresh = meaning of raw
+            when it hurts as pain
+                cry "cronjob batch: " + pain
+                give back 0
+            end
+            perform field with fresh, "status", {} into fresh_st
+            perform field with fresh_st, "active", [] into fresh_active
+            perform batch_index with fresh_active, uid into again
+            if again > 0
+                state["active"] = fresh_active
+                perform field with fresh_st, "lastScheduleTime", "" into fresh_last
+                state["lastScheduleTime"] = fresh_last
+                perform field with fresh_st, "lastSuccessfulTime", "" into fresh_success
+                state["lastSuccessfulTime"] = fresh_success
+            else
+                perform batch_event with cj, "Warning", "UnexpectedJob", "Saw a job that the controller did not create or forgot: " + job["metadata"]["name"]
+            end
+        else
+            if found > 0 and finished != ""
+                perform batch_without with state["active"], uid into kept
+                state["active"] = kept
+                perform batch_event with cj, "Normal", "SawCompletedJob", "Saw completed job: " + job["metadata"]["name"] + ", condition: " + finished
+                state["changed"] = 1
+            else
+                if finished == "Complete"
+                    perform field with job["status"], "completionTime", "" into completion
+                    if state["lastSuccessfulTime"] == ""
+                        state["lastSuccessfulTime"] = completion
+                        state["changed"] = 1
+                    end
+                    if completion != ""
+                        perform batch_seconds with completion into done_at
+                        perform batch_seconds with state["lastSuccessfulTime"] into last_at
+                        if done_at > last_at
+                            state["lastSuccessfulTime"] = completion
+                            state["changed"] = 1
+                        end
+                    end
+                end
+            end
+        end
+        recall cj jobs state uids i at
+        i = i + 1
+    end
+    let active = state["active"]
+    i = 1
+    while i <= length of active
+        let ref = active[i]
+        if place of ref["uid"] in uids == 0
+            let job = {}
+            endure
+                perform batch_get_job with ref["namespace"], ref["name"] into job
+            when it hurts as pain
+                cry "cronjob batch: " + pain
+                if state["changed"]
+                    perform batch_publish with cj, state
+                end
+                give back 0
+            end
+            if length of job == 0
+                perform batch_event with cj, "Normal", "MissingJob", "Active job went missing: " + ref["name"]
+                perform batch_without with state["active"], ref["uid"] into kept
+                state["active"] = kept
+                state["changed"] = 1
+            end
+        end
+        recall cj jobs state uids active i at
+        i = i + 1
+    end
+    perform field with cj["metadata"], "deletionTimestamp", "" into deleting
+    if deleting == ""
+        perform batch_schedule with cj, state, at into state
+    end
+    if state["failed"]
+        if state["changed"]
+            perform batch_publish with cj, state
+        end
+        give back 0
+    end
+    perform batch_cleanup with cj, jobs, state into state
+    if state["changed"]
+        perform batch_publish with cj, state
+    end
+end
+
+# The namespaces whose batch/v1 CronJobs this controller owns: every one,
+# or those CRONJOB_BATCH_NAMESPACES selects by label.
+ritual batch_namespaces
+    let selector = world "CRONJOB_BATCH_NAMESPACES"
+    if selector == "" or selector == "*"
+        give back {"all": 1}
+    end
+    perform cron_contains with selector, "'" into quoted
+    if quoted
+        cry "cronjob batch: CRONJOB_BATCH_NAMESPACES cannot contain a single quote"
+        give back {}
+    end
+    perform get_all with "namespaces -l '" + selector + "'" into items
+    let names = {}
+    let i = 1
+    while i <= length of items
+        names[items[i]["metadata"]["name"]] = 1
+        recall items names i
+        i = i + 1
+    end
+    give back names
+end
+
+ritual batch_once jobs
+    perform batch_namespaces into allowed
+    if length of allowed == 0
+        give back 0
+    end
+    perform kubectl with "get cronjobs.batch -A -o json" into raw
+    ask world "jq -c '.items |= map(.spec.jobTemplate |= tojson)'" telling raw into protected
+    let objects = (meaning of protected)["items"]
+    # getJobsToBeReconciled: Jobs whose controller reference names the CronJob.
+    let grouped = {}
+    let i = 1
+    while i <= length of jobs
+        perform batch_controller with jobs[i] into owner
+        if length of owner > 0
+            let key_ = jobs[i]["metadata"]["namespace"] + "/" + owner["name"]
+            perform field with grouped, key_, [] into children
+            put jobs[i] into children
+            grouped[key_] = children
+        end
+        recall jobs grouped i objects allowed
+        i = i + 1
+    end
+    i = 1
+    while i <= length of objects
+        let cj = objects[i]
+        let ns = cj["metadata"]["namespace"]
+        if place of "all" in allowed > 0 or place of ns in allowed > 0
+            perform field with grouped, ns + "/" + cj["metadata"]["name"], [] into children
+            endure
+                perform batch_reconcile with cj, children
+            when it hurts as pain
+                cry "cronjob batch: " + pain
+            end
+        end
+        recall objects grouped allowed i
+        i = i + 1
+    end
+end
+
 ritual cronjob_once
+    note "zones" = {}
+    if world "CRONJOB_TUTORIAL" == "0"
+        if world "CRONJOB_BATCH" == "1"
+            perform get_all with "jobs.batch -A" into jobs
+            perform batch_once with jobs
+        end
+        give back 0
+    end
     perform kubectl with "get cronjobs.batch.tutorial.kubebuilder.io -A -o json" into raw
     ask world "jq -c '.items |= map(.spec.jobTemplate |= tojson)'" telling raw into protected
     note "cronjobs" = (meaning of protected)["items"]
     perform get_all with "jobs.batch -A" into jobs
+    note "jobs" = jobs
     note "grouped" = {}
     let i = 1
     while i <= length of jobs
@@ -426,6 +1483,9 @@ ritual cronjob_once
         recall objects
         i = i + 1
     end
+    if world "CRONJOB_BATCH" == "1"
+        perform batch_once with note "jobs"
+    end
 end
 
 soul cronjob
@@ -434,11 +1494,19 @@ soul cronjob
         note "every" = number of world "CRONJOB_INTERVAL"
     end
     note "look" = 0
+    # CRONJOB_LEASE names the Lease that elects the leader, namespace/name.
+    note "lease namespace" = "amaenetes"
+    note "lease name" = "cronjob"
+    if world "CRONJOB_LEASE" != ""
+        perform split_token with world "CRONJOB_LEASE", "/" into lease
+        note "lease namespace" = lease[1]
+        note "lease name" = lease[2]
+    end
     note "identity" = world "HOSTNAME" + "-" + whole of (now * 1000000)
     mark looking
     note "sleep" = note "every"
     endure
-        perform hold_lease with "amaenetes", "cronjob", note "identity", 30 into holder
+        perform hold_lease with note "lease namespace", note "lease name", note "identity", 30 into holder
         if holder == note "identity"
             perform cronjob_once
         end

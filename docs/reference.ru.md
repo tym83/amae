@@ -424,6 +424,7 @@ bytes of length 8`, а также строка, где это случилось
 | `ask world c telling t into x` | то же самое, а `t` команда получает на вход | пока она не кончится |
 | `listen to world c` | запускает команду `c`; каждая напечатанная ею строка приходит к `hear world` | нет |
 | `read file f into x` | читает в `x` весь файл `f` | нет |
+| `read bytes file f into x` | читает в `x` весь файл `f` как [байты](#байты-и-машинные-слова) | нет |
 | `write e to file f` | записывает `e` в файл `f` вместо того, что там было | нет |
 | `append e to file f` | дописывает `e` в конец файла `f` | нет |
 | `wait e seconds` | спит `e` секунд, пока остальные живут | пока спит |
@@ -948,6 +949,9 @@ hosted-платформе.
 
 `read file`, `write … to file` и `append … to file` читают и пишут файлы
 целиком; пути отсчитываются от того места, где запущена программа.
+`read bytes file f into x` читает тот же файл как байты, поэтому двоичный формат,
+например файлы TZif из `/usr/share/zoneinfo`, читают через `byte i of x` по
+одному байту; пустой файл даёт `bytes 0`.
 
 ### Тишина
 
@@ -1456,7 +1460,7 @@ end
 вместо первого `-serial` дают программе `in.txt` в качестве мира, и `in.txt`
 должен кончаться этим байтом.
 
-Пяти конструкциям нужна операционная система, поэтому на bare компилятор их
+Шести конструкциям нужна операционная система, поэтому на bare компилятор их
 отвергает:
 
 | Конструкция | Имя в сообщении |
@@ -1464,6 +1468,7 @@ end
 | `ask world command into x` | `ask world` |
 | `listen to world command` | `listen to world` |
 | `read file path into x` | `read file` |
+| `read bytes file path into x` | `read bytes file` |
 | `write value to file path` | `write ... to file` |
 | `append value to file path` | `append ... to file` |
 

@@ -35,6 +35,10 @@ spec:
               schedule:
                 minLength: 1
                 type: string
+                x-kubernetes-validations:
+                - message: cannot use TZ or CRON_TZ in schedule, use timeZone field
+                    instead
+                  rule: '!self.contains(''TZ'')'
               startingDeadlineSeconds:
                 format: int64
                 minimum: 0
@@ -46,6 +50,15 @@ spec:
                 type: integer
               suspend:
                 type: boolean
+              timeZone:
+                description: The IANA name of the time zone of the schedule, as in
+                  batch/v1; UTC when absent.
+                type: string
+                x-kubernetes-validations:
+                - message: timeZone must be nil or non-empty string
+                  rule: size(self) > 0
+                - message: timeZone must be an explicit time zone as defined in https://www.iana.org/time-zones
+                  rule: self.lowerAscii() != 'local'
             required:
             - schedule
             - jobTemplate

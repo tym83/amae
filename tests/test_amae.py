@@ -3158,8 +3158,12 @@ class LiveCronJob(unittest.TestCase):
             ('0 0 13 * fri', '2024-01-12T00:00:00Z', '2024-01-13T00:00:00Z'),
             ('0 0 31 * *', '2024-04-01T00:00:00Z', '2024-05-31T00:00:00Z'),
             ('0 0 29 feb *', '2023-03-01T00:00:00Z', '2024-02-29T00:00:00Z'),
-            ('0 0 29 feb *', '2096-02-29T00:00:00Z', '2104-02-29T00:00:00Z'),
-            ('0 0 */2 * mon', '2024-01-02T00:00:00Z', '2024-01-15T00:00:00Z'),
+            # robfig/cron gives up after five years and returns Go's zero time.
+            ('0 0 29 feb *', '2096-02-29T00:00:00Z', '1-01-01T00:00:00Z'),
+            ('@every 90m', '2024-01-01T00:07:00Z', '2024-01-01T01:37:00Z'),
+            ('1,,2 * * * *', '2024-01-01T00:01:00Z', '2024-01-01T00:02:00Z'),
+            # robfig/cron clears the star of */2, so either day field matches.
+            ('0 0 */2 * mon', '2024-01-02T00:00:00Z', '2024-01-03T00:00:00Z'),
         ]
         source = self.source().split('soul cronjob\n')[0] + '''soul check_cron
     hear world into text
@@ -3183,7 +3187,7 @@ end
     def test_invalid_parser(self):
         cases = ['* * * *', '60 * * * *', '*/0 * * * *', '0 24 * * *',
                  '0 0 0 * *', '0 0 * 13 *', '0 0 * * 7', '0 0 * * mo',
-                 '2-1 * * * *', '1,,2 * * * *', '*/-2 * * * *', '@every 1m']
+                 '2-1 * * * *', '*/-2 * * * *', '@every 1x', 'TZ=Europe/Berlin']
         source = self.source().split('soul cronjob\n')[0] + '''soul check_cron
     hear world into text
     let cases = meaning of text

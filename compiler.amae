@@ -2207,13 +2207,21 @@ ritual statement_of_world head, j
         give back 0
     end
     if head == "read"
-        perform needs_host with "read file"
+        # read bytes file f into x keeps every byte of f, as bytes.
+        perform is_word with "bytes" into as_bytes
+        let reader = "t_read"
+        if as_bytes
+            perform needs_host with "read bytes file"
+            reader = "t_read_bytes"
+        else
+            perform needs_host with "read file"
+        end
         perform expect_word with "file"
         perform expr_fn into e
         perform expect_word with "into"
         perform a_name into name
         perform slot_of with name into slot
-        perform add_ins with "OP_READ", ", .a=" + e + ", .var=" + slot + ", .var2=-1, .unit=-1", "return t_read(w, s, " + slot + ", " + e + "(w, s));"
+        perform add_ins with "OP_READ", ", .a=" + e + ", .var=" + slot + ", .var2=-1, .unit=-1", "return " + reader + "(w, s, " + slot + ", " + e + "(w, s));"
         perform line_done
         give back 0
     end

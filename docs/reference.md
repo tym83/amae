@@ -405,6 +405,7 @@ is the SHA-256 of the bytes themselves, so `hash of bytes 0` equals
 | `ask world c telling t into x` | the same, with `t` as the command's input | until it ends |
 | `listen to world c` | starts the command `c`; every line it prints comes to `hear world` | no |
 | `read file f into x` | the whole file `f` | no |
+| `read bytes file f into x` | the whole file `f`, as [bytes](#bytes-and-machine-words) | no |
 | `write e to file f` | writes `e` into the file `f`, replacing what was there | no |
 | `append e to file f` | adds `e` to the end of the file `f` | no |
 | `wait e seconds` | sleeps for `e` seconds while the others live | while it sleeps |
@@ -905,7 +906,10 @@ other than 0 is an error, which the soul can [endure](#enduring); the error
 says what the command printed on standard error.
 
 `read file`, `write … to file` and `append … to file` read and write whole
-files; paths are relative to where the program runs.
+files; paths are relative to where the program runs. `read bytes file f into x`
+reads the same file as bytes, so a binary format, such as the TZif files of
+`/usr/share/zoneinfo`, is read with `byte i of x` one byte at a time; an empty
+file gives `bytes 0`.
 
 ### Silence
 
@@ -1382,13 +1386,14 @@ program's [C functions](#c-functions). The test kernel grants no
 in place of the first `-serial` gives the program `in.txt` as its world, and
 `in.txt` should end with that byte.
 
-These five constructs require an operating system and are rejected on bare:
+These six constructs require an operating system and are rejected on bare:
 
 | Construct | Diagnostic name |
 |---|---|
 | `ask world command into x` | `ask world` |
 | `listen to world command` | `listen to world` |
 | `read file path into x` | `read file` |
+| `read bytes file path into x` | `read bytes file` |
 | `write value to file path` | `write ... to file` |
 | `append value to file path` | `append ... to file` |
 

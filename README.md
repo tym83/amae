@@ -114,7 +114,7 @@ program status (0–255) from `exit.txt` or use the runner.
 Bare hears the world on COM1, up to the byte `0x04`: with
 `-chardev file,id=world,path=out.txt,input-path=in.txt -serial chardev:world`
 in place of `-serial stdio`, `hear world` reads `in.txt`, which ends with that
-byte. Bare rejects `ask world`, `listen to world`, `read file`,
+byte. Bare rejects `ask world`, `listen to world`, `read file`, `read bytes file`,
 `write … to file`, and `append … to file`. It reports each occurrence:
 
 ```
@@ -484,15 +484,73 @@ control creation of the most recent missed Job. Its name and scheduled-at
 annotation identify the nominal run; an existing Job is harmless. API failures
 retry on later looks, and Kubernetes Events explain creation and skipped runs.
 
-The cron parser is written in Amae: five fields, lists, ranges, steps, month
-and weekday names, the hourly/daily/weekly/monthly/yearly aliases, and Vixie's
-day-of-month/day-of-week rule. Times are UTC. The controller uses `lib/kube.amae`,
-`kubectl` and `jq`; the Job template stays raw JSON so booleans and null survive.
-The `amaenetes/cronjob` Lease elects the leader. Polling is capped by
-`CRONJOB_INTERVAL` (10 seconds by default) and the next scheduled run; lease
-renewal also caps long intervals at 10 seconds. `KUBECTL` and `KUBE_CONTEXT`
-work as for the other components. For tests, `CRONJOB_NOW` names a file containing
-Unix seconds, reread at each reconciliation; `CRONJOB_LOOKS` limits the looks.
+The cron parser is a step-for-step port of `robfig/cron` v3.0.1, the library
+kube-controller-manager uses: five fields, lists, ranges, steps, month and
+weekday names, the `@yearly`, `@monthly`, `@weekly`, `@daily`, `@hourly` and
+`@every <duration>` descriptors, and Vixie's rule that a restricted
+day-of-month and day-of-week match when either matches. Its quirks are kept:
+empty list items are dropped (`1,,2`), and a schedule that cannot match in the
+next five years, such as `0 0 30 feb *`, never fires.
+
+#### Time zones
+
+`spec.timeZone` takes an IANA name such as `Europe/Berlin`; without it, or
+with `UTC`, schedules run in UTC. `lib/zoneinfo.amae` reads the zone's TZif
+file from `/usr/share/zoneinfo` (or `CRONJOB_ZONEINFO`) as bytes, parses
+version 1 to 3 data including the POSIX TZ footer for times past the last
+transition, and converts wall-clock times as Go's `time` package does, so runs
+around daylight-saving changes match the built-in controller. When clocks
+spring forward, a run in the skipped hour is skipped. When clocks fall back, a
+run in the repeated hour fires twice, once per offset: robfig/cron behaves so,
+and kube-controller-manager inherits it. An unknown zone produces a warning
+Event `UnknownTimeZone` and no runs. A `TZ=` or `CRON_TZ=` prefix in the
+schedule is refused, as batch/v1 validation refuses it; the tutorial CRD
+rejects it with the same message, and also rejects an empty `timeZone` and
+`Local`. The runtime image installs Alpine's `tzdata`.
+
+#### batch/v1 CronJobs
+
+With `CRONJOB_BATCH=1` the controller also runs `batch/v1` CronJobs, following
+kube-controller-manager's CronJob controller (version 2, Kubernetes 1.35). It
+creates each Job as `<cronjob>-<scheduled time in minutes since the epoch>`,
+with the annotation `batch.kubernetes.io/cronjob-scheduled-timestamp` in RFC
+3339 and the CronJob as controller owner. It maintains `status.active`,
+`status.lastScheduleTime` and `status.lastSuccessfulTime`, removes finished
+Jobs beyond `successfulJobsHistoryLimit` and `failedJobsHistoryLimit` (oldest
+start first), and honours `concurrencyPolicy`, `startingDeadlineSeconds`,
+`suspend` and `timeZone`. Its Events carry the upstream reasons and messages
+(`SuccessfulCreate`, `SawCompletedJob`, `SuccessfulDelete`, `MissingJob`,
+`JobAlreadyActive`, `TooManyMissedTimes`, `UnknownTimeZone` and the schedule
+errors) from the component `cronjob-controller`. A Job that already exists
+under the expected name and belongs to the CronJob is adopted, so two
+controllers that race on the same run produce one Job.
+
+kube-controller-manager's own CronJob controller acts on the same objects
+unless it runs with `--controllers=*,-cronjob-controller` (keep any other
+entries the cluster already lists). Where that flag cannot be set,
+`CRONJOB_BATCH_NAMESPACES` limits batch/v1 mode to the namespaces matching a
+label selector in `kubectl -l` syntax; an empty value or `*` selects every
+namespace. The `deploy/components/cronjob-batch` Kustomize component adds the
+RBAC for batch/v1 CronJobs and sets `CRONJOB_BATCH=1` with the selector
+`amae.io/cronjob=amae`:
+
+```sh
+kubectl --context <ctx> label namespace reports amae.io/cronjob=amae
+```
+
+`CRONJOB_TUTORIAL=0` turns off the tutorial CRD for a controller that should
+run only batch/v1 CronJobs. `CRONJOB_LEASE=<namespace>/<name>` names the
+Lease, so a second controller can run beside the first. `tests/cronjob_stand.py`
+runs the upstream `[sig-apps] CronJob` e2e specs of Kubernetes 1.35.6 in a
+vcluster whose kube-controller-manager has the CronJob controller disabled.
+
+The controller uses `lib/kube.amae`, `kubectl` and `jq`; the Job template stays
+raw JSON so booleans and null survive. The `amaenetes/cronjob` Lease elects the
+leader. Polling is capped by `CRONJOB_INTERVAL` (10 seconds by default) and the
+next scheduled run; lease renewal also caps long intervals at 10 seconds.
+`KUBECTL` and `KUBE_CONTEXT` work as for the other components. For tests,
+`CRONJOB_NOW` names a file containing Unix seconds, reread at each
+reconciliation; `CRONJOB_LOOKS` limits the looks.
 
 The [manifest](kube/operators/cronjob.yaml) supplies the namespaced CRD, status
 subresource, RBAC, ServiceAccount and `amaenetes-cronjob` Deployment. It uses the
@@ -511,7 +569,7 @@ Size comparison, excluding comments and blank lines, at kubebuilder revision
 
 | Source | Code lines |
 |---|---:|
-| `operators/cronjob.amae` | 433 |
+| `operators/cronjob.amae` (tutorial only, before time zones) | 433 |
 | Go `api/v1/cronjob_types.go` | 44 |
 | Go `internal/controller/cronjob_controller.go` | 430 |
 | Go total | 474 |
@@ -523,6 +581,8 @@ Amae's CRD schema is in YAML, outside its source count. The fetched Go revision
 also includes status conditions and extra status writes; this Amae API retains
 the tutorial's `active` and `lastScheduleTime` requested here. This is a source
 size comparison, not a claim of identical infrastructure or performance.
+With the robfig/cron port, time zones and batch/v1 mode the file now has
+1416 code lines, and `lib/zoneinfo.amae` lives beside it.
 
 ### external-dns
 

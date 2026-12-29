@@ -182,6 +182,7 @@ int t_remove(World *w, Soul *s, int slot, int n, const Value *path, Value key);
 int t_ask(World *w, Soul *s, int slot, Value command, int telling, Value input);
 int t_listen(World *w, Soul *s, Value command);
 int t_read(World *w, Soul *s, int slot, Value file);
+int t_read_bytes(World *w, Soul *s, int slot, Value file);
 int t_write(World *w, Soul *s, Value v, Value file, int append);
 int t_sleep(World *w, Soul *s, Value seconds);
 int t_endure(World *w, Soul *s, const Ins *ins);

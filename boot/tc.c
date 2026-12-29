@@ -316,30 +316,32 @@
 #define J109_7e 36
 #define J109_5e 42
 #define J109_8e 49
-#define J109_9e 59
-#define J109_11e 70
-#define J109_10e 73
-#define J109_12e 80
-#define J109_14e 87
-#define J109_14x 89
-#define J109_16e 98
-#define J109_15e 98
-#define J109_13e 102
-#define J109_17e 107
+#define J109_10e 56
+#define J109_10x 57
+#define J109_9e 65
+#define J109_12e 76
+#define J109_11e 79
+#define J109_13e 86
+#define J109_15e 93
+#define J109_15x 95
+#define J109_17e 104
+#define J109_16e 104
+#define J109_14e 108
 #define J109_18e 113
-#define J109_19e 117
-#define J109_21e 135
-#define J109_20e 138
-#define J109_22e 142
-#define J109_23e 147
+#define J109_19e 119
+#define J109_20e 123
+#define J109_22e 141
+#define J109_21e 144
+#define J109_23e 148
 #define J109_24e 153
-#define J109_25e 161
-#define J109_27e 167
-#define J109_26e 173
-#define J109_30e 187
-#define J109_29e 191
-#define J109_28e 210
-#define J109_31e 213
+#define J109_25e 159
+#define J109_26e 167
+#define J109_28e 173
+#define J109_27e 179
+#define J109_31e 193
+#define J109_30e 197
+#define J109_29e 216
+#define J109_32e 219
 #define J111_1e 2
 #define J111_2e 4
 #define J112_3e 7
@@ -15518,34 +15520,61 @@ static Value E1413(World *w, Soul *s) {
 }
 static Value E1414(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("read file");
+    Value t1 = t_cstr("bytes");
     return t1;
 }
 static const Expr A109_50[] = {E1414};
 static Value E1415(World *w, Soul *s) {
     (void)w; (void)s;
+    Value t1 = t_cstr("t_read");
+    return t1;
+}
+static Value E1416(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_var(w, s, 16);
+    return t1;
+}
+static Value E1417(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_cstr("read bytes file");
+    return t1;
+}
+static const Expr A109_53[] = {E1417};
+static Value E1418(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_cstr("t_read_bytes");
+    return t1;
+}
+static Value E1419(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_cstr("read file");
+    return t1;
+}
+static const Expr A109_56[] = {E1419};
+static Value E1420(World *w, Soul *s) {
+    (void)w; (void)s;
     Value t1 = t_cstr("file");
     return t1;
 }
-static const Expr A109_51[] = {E1415};
-static Value E1416(World *w, Soul *s) {
+static const Expr A109_57[] = {E1420};
+static Value E1421(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("into");
     return t1;
 }
-static const Expr A109_53[] = {E1416};
-static Value E1417(World *w, Soul *s) {
+static const Expr A109_59[] = {E1421};
+static Value E1422(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 6);
     return t1;
 }
-static const Expr A109_55[] = {E1417};
-static Value E1418(World *w, Soul *s) {
+static const Expr A109_61[] = {E1422};
+static Value E1423(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("OP_READ");
     return t1;
 }
-static Value E1419(World *w, Soul *s) {
+static Value E1424(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr(", .a=");
     Value t2 = t_var(w, s, 3);
@@ -15558,26 +15587,30 @@ static Value E1419(World *w, Soul *s) {
     Value t9 = t_bin(w, B_ADD, t7, t8);
     return t9;
 }
-static Value E1420(World *w, Soul *s) {
+static Value E1425(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("return t_read(w, s, ");
-    Value t2 = t_var(w, s, 7);
+    Value t1 = t_cstr("return ");
+    Value t2 = t_var(w, s, 17);
     Value t3 = t_bin(w, B_ADD, t1, t2);
-    Value t4 = t_cstr(", ");
+    Value t4 = t_cstr("(w, s, ");
     Value t5 = t_bin(w, B_ADD, t3, t4);
-    Value t6 = t_var(w, s, 3);
+    Value t6 = t_var(w, s, 7);
     Value t7 = t_bin(w, B_ADD, t5, t6);
-    Value t8 = t_cstr("(w, s));");
+    Value t8 = t_cstr(", ");
     Value t9 = t_bin(w, B_ADD, t7, t8);
-    return t9;
+    Value t10 = t_var(w, s, 3);
+    Value t11 = t_bin(w, B_ADD, t9, t10);
+    Value t12 = t_cstr("(w, s));");
+    Value t13 = t_bin(w, B_ADD, t11, t12);
+    return t13;
 }
-static const Expr A109_56[] = {E1418, E1419, E1420};
-static Value E1421(World *w, Soul *s) {
+static const Expr A109_62[] = {E1423, E1424, E1425};
+static Value E1426(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E1422(World *w, Soul *s) {
+static Value E1427(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     Value t2 = t_cstr("write");
@@ -15591,111 +15624,111 @@ static Value E1422(World *w, Soul *s) {
     }
     return t4;
 }
-static Value E1423(World *w, Soul *s) {
+static Value E1428(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     Value t2 = t_cstr(" ... to file");
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static const Expr A109_60[] = {E1423};
-static Value E1424(World *w, Soul *s) {
+static const Expr A109_66[] = {E1428};
+static Value E1429(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("to");
     return t1;
 }
-static const Expr A109_62[] = {E1424};
-static Value E1425(World *w, Soul *s) {
+static const Expr A109_68[] = {E1429};
+static Value E1430(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("file");
     return t1;
 }
-static const Expr A109_63[] = {E1425};
-static Value E1426(World *w, Soul *s) {
+static const Expr A109_69[] = {E1430};
+static Value E1431(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E1427(World *w, Soul *s) {
+static Value E1432(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("OP_WRITE");
     return t1;
 }
-static Value E1428(World *w, Soul *s) {
+static Value E1433(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     Value t2 = t_cstr("append");
     Value t3 = t_bin(w, B_EQ, t1, t2);
     return t3;
 }
-static Value E1429(World *w, Soul *s) {
+static Value E1434(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     return t1;
 }
-static Value E1430(World *w, Soul *s) {
+static Value E1435(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("OP_APPEND");
     return t1;
 }
-static Value E1431(World *w, Soul *s) {
+static Value E1436(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 5);
     return t1;
 }
-static Value E1432(World *w, Soul *s) {
+static Value E1437(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr(", .a=");
     Value t2 = t_var(w, s, 3);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     Value t4 = t_cstr(", .b=");
     Value t5 = t_bin(w, B_ADD, t3, t4);
-    Value t6 = t_var(w, s, 16);
+    Value t6 = t_var(w, s, 18);
     Value t7 = t_bin(w, B_ADD, t5, t6);
     Value t8 = t_cstr("none");
     Value t9 = t_note_get(w, s, t8);
     Value t10 = t_bin(w, B_ADD, t7, t9);
     return t10;
 }
-static Value E1433(World *w, Soul *s) {
+static Value E1438(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("{ Value v = ");
     Value t2 = t_var(w, s, 3);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     Value t4 = t_cstr("(w, s); Value f = ");
     Value t5 = t_bin(w, B_ADD, t3, t4);
-    Value t6 = t_var(w, s, 16);
+    Value t6 = t_var(w, s, 18);
     Value t7 = t_bin(w, B_ADD, t5, t6);
     Value t8 = t_cstr("(w, s); return t_write(w, s, v, f, ");
     Value t9 = t_bin(w, B_ADD, t7, t8);
-    Value t10 = t_var(w, s, 17);
+    Value t10 = t_var(w, s, 19);
     Value t11 = t_bin(w, B_ADD, t9, t10);
     Value t12 = t_cstr("); }");
     Value t13 = t_bin(w, B_ADD, t11, t12);
     return t13;
 }
-static const Expr A109_70[] = {E1431, E1432, E1433};
-static Value E1434(World *w, Soul *s) {
+static const Expr A109_76[] = {E1436, E1437, E1438};
+static Value E1439(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E1435(World *w, Soul *s) {
+static Value E1440(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     Value t2 = t_cstr("send");
     Value t3 = t_bin(w, B_EQ, t1, t2);
     return t3;
 }
-static Value E1436(World *w, Soul *s) {
+static Value E1441(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("OP_SEND");
     return t1;
 }
-static Value E1437(World *w, Soul *s) {
+static Value E1442(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr(", .mode=TO_NAMED, .target=");
-    Value t2 = t_var(w, s, 18);
+    Value t2 = t_var(w, s, 20);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     Value t4 = t_cstr(", .a=");
     Value t5 = t_bin(w, B_ADD, t3, t4);
@@ -15706,81 +15739,52 @@ static Value E1437(World *w, Soul *s) {
     Value t10 = t_bin(w, B_ADD, t7, t9);
     return t10;
 }
-static Value E1438(World *w, Soul *s) {
+static Value E1443(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("return t_send(w, s, ");
-    Value t2 = t_var(w, s, 19);
+    Value t2 = t_var(w, s, 21);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     Value t4 = t_cstr(");");
     Value t5 = t_bin(w, B_ADD, t3, t4);
     return t5;
 }
-static const Expr A109_77[] = {E1436, E1437, E1438};
-static Value E1439(World *w, Soul *s) {
+static const Expr A109_83[] = {E1441, E1442, E1443};
+static Value E1444(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E1440(World *w, Soul *s) {
+static Value E1445(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     Value t2 = t_cstr("receive");
     Value t3 = t_bin(w, B_EQ, t1, t2);
     return t3;
 }
-static Value E1441(World *w, Soul *s) {
+static Value E1446(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("TO_NAMED");
     return t1;
 }
-static Value E1442(World *w, Soul *s) {
+static Value E1447(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("0");
     return t1;
 }
-static Value E1443(World *w, Soul *s) {
+static Value E1448(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("anyone");
     return t1;
 }
-static const Expr A109_83[] = {E1443};
-static Value E1444(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_var(w, s, 21);
-    return t1;
-}
-static Value E1445(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_cstr("TO_ANYONE");
-    return t1;
-}
-static Value E1446(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_cstr("from");
-    return t1;
-}
-static const Expr A109_87[] = {E1446};
-static Value E1447(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_cstr("into");
-    return t1;
-}
-static const Expr A109_89[] = {E1447};
-static Value E1448(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_var(w, s, 6);
-    return t1;
-}
-static const Expr A109_91[] = {E1448};
+static const Expr A109_89[] = {E1448};
 static Value E1449(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_int(1LL);
-    Value t2 = t_neg(w, t1);
-    return t2;
+    Value t1 = t_var(w, s, 23);
+    return t1;
 }
 static Value E1450(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_var(w, s, 21);
+    Value t1 = t_cstr("TO_ANYONE");
     return t1;
 }
 static Value E1451(World *w, Soul *s) {
@@ -15788,31 +15792,60 @@ static Value E1451(World *w, Soul *s) {
     Value t1 = t_cstr("from");
     return t1;
 }
-static const Expr A109_94[] = {E1451};
+static const Expr A109_93[] = {E1451};
 static Value E1452(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_var(w, s, 23);
+    Value t1 = t_cstr("into");
     return t1;
 }
+static const Expr A109_95[] = {E1452};
 static Value E1453(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_var(w, s, 24);
+    Value t1 = t_var(w, s, 6);
     return t1;
 }
 static const Expr A109_97[] = {E1453};
 static Value E1454(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("OP_RECEIVE");
-    return t1;
+    Value t1 = t_int(1LL);
+    Value t2 = t_neg(w, t1);
+    return t2;
 }
 static Value E1455(World *w, Soul *s) {
     (void)w; (void)s;
+    Value t1 = t_var(w, s, 23);
+    return t1;
+}
+static Value E1456(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_cstr("from");
+    return t1;
+}
+static const Expr A109_100[] = {E1456};
+static Value E1457(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_var(w, s, 25);
+    return t1;
+}
+static Value E1458(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_var(w, s, 26);
+    return t1;
+}
+static const Expr A109_103[] = {E1458};
+static Value E1459(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_cstr("OP_RECEIVE");
+    return t1;
+}
+static Value E1460(World *w, Soul *s) {
+    (void)w; (void)s;
     Value t1 = t_cstr(", .mode=");
-    Value t2 = t_var(w, s, 20);
+    Value t2 = t_var(w, s, 22);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     Value t4 = t_cstr(", .target=");
     Value t5 = t_bin(w, B_ADD, t3, t4);
-    Value t6 = t_var(w, s, 18);
+    Value t6 = t_var(w, s, 20);
     Value t7 = t_bin(w, B_ADD, t5, t6);
     Value t8 = t_cstr(", .var=");
     Value t9 = t_bin(w, B_ADD, t7, t8);
@@ -15820,73 +15853,43 @@ static Value E1455(World *w, Soul *s) {
     Value t11 = t_bin(w, B_ADD, t9, t10);
     Value t12 = t_cstr(", .var2=");
     Value t13 = t_bin(w, B_ADD, t11, t12);
-    Value t14 = t_var(w, s, 22);
+    Value t14 = t_var(w, s, 24);
     Value t15 = t_bin(w, B_ADD, t13, t14);
     Value t16 = t_cstr(", .unit=-1");
     Value t17 = t_bin(w, B_ADD, t15, t16);
     return t17;
 }
-static Value E1456(World *w, Soul *s) {
+static Value E1461(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("return t_receive(w, s, ");
-    Value t2 = t_var(w, s, 19);
+    Value t2 = t_var(w, s, 21);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     Value t4 = t_cstr(");");
     Value t5 = t_bin(w, B_ADD, t3, t4);
     return t5;
 }
-static const Expr A109_99[] = {E1454, E1455, E1456};
-static Value E1457(World *w, Soul *s) {
+static const Expr A109_105[] = {E1459, E1460, E1461};
+static Value E1462(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E1458(World *w, Soul *s) {
+static Value E1463(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     Value t2 = t_cstr("consent");
     Value t3 = t_bin(w, B_EQ, t1, t2);
     return t3;
 }
-static Value E1459(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_cstr("to");
-    return t1;
-}
-static const Expr A109_103[] = {E1459};
-static Value E1460(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_cstr("OP_CONSENT");
-    return t1;
-}
-static const Expr A109_104[] = {E1460};
-static Value E1461(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_int(0LL);
-    return t1;
-}
-static Value E1462(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_var(w, s, 0);
-    Value t2 = t_cstr("withdraw");
-    Value t3 = t_bin(w, B_EQ, t1, t2);
-    return t3;
-}
-static Value E1463(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_cstr("consent");
-    return t1;
-}
-static const Expr A109_108[] = {E1463};
 static Value E1464(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("from");
+    Value t1 = t_cstr("to");
     return t1;
 }
 static const Expr A109_109[] = {E1464};
 static Value E1465(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("OP_WITHDRAW");
+    Value t1 = t_cstr("OP_CONSENT");
     return t1;
 }
 static const Expr A109_110[] = {E1465};
@@ -15898,67 +15901,97 @@ static Value E1466(World *w, Soul *s) {
 static Value E1467(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
-    Value t2 = t_cstr("guard");
+    Value t2 = t_cstr("withdraw");
     Value t3 = t_bin(w, B_EQ, t1, t2);
     return t3;
 }
 static Value E1468(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("OP_GUARD");
+    Value t1 = t_cstr("consent");
     return t1;
 }
+static const Expr A109_114[] = {E1468};
 static Value E1469(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("t_guard");
+    Value t1 = t_cstr("from");
     return t1;
 }
-static const Expr A109_114[] = {E1468, E1469};
+static const Expr A109_115[] = {E1469};
 static Value E1470(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_cstr("OP_WITHDRAW");
+    return t1;
+}
+static const Expr A109_116[] = {E1470};
+static Value E1471(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E1471(World *w, Soul *s) {
+static Value E1472(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_var(w, s, 0);
+    Value t2 = t_cstr("guard");
+    Value t3 = t_bin(w, B_EQ, t1, t2);
+    return t3;
+}
+static Value E1473(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_cstr("OP_GUARD");
+    return t1;
+}
+static Value E1474(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_cstr("t_guard");
+    return t1;
+}
+static const Expr A109_120[] = {E1473, E1474};
+static Value E1475(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_int(0LL);
+    return t1;
+}
+static Value E1476(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     Value t2 = t_cstr("together");
     Value t3 = t_bin(w, B_EQ, t1, t2);
     return t3;
 }
-static Value E1472(World *w, Soul *s) {
+static Value E1477(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("with");
     return t1;
 }
-static const Expr A109_118[] = {E1472};
-static Value E1473(World *w, Soul *s) {
+static const Expr A109_124[] = {E1477};
+static Value E1478(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("together");
     return t1;
 }
-static const Expr A109_120[] = {E1473};
-static Value E1474(World *w, Soul *s) {
+static const Expr A109_126[] = {E1478};
+static Value E1479(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E1475(World *w, Soul *s) {
+static Value E1480(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("OP_TOGETHER");
     return t1;
 }
-static Value E1476(World *w, Soul *s) {
+static Value E1481(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr(", .mode=TO_NAMED, .target=");
-    Value t2 = t_var(w, s, 18);
+    Value t2 = t_var(w, s, 20);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     Value t4 = t_cstr(", .jump=");
     Value t5 = t_bin(w, B_ADD, t3, t4);
-    Value t6 = t_var(w, s, 25);
+    Value t6 = t_var(w, s, 27);
     Value t7 = t_bin(w, B_ADD, t5, t6);
     Value t8 = t_cstr("a, .until=");
     Value t9 = t_bin(w, B_ADD, t7, t8);
-    Value t10 = t_var(w, s, 25);
+    Value t10 = t_var(w, s, 27);
     Value t11 = t_bin(w, B_ADD, t9, t10);
     Value t12 = t_cstr("u");
     Value t13 = t_bin(w, B_ADD, t11, t12);
@@ -15967,67 +16000,26 @@ static Value E1476(World *w, Soul *s) {
     Value t16 = t_bin(w, B_ADD, t13, t15);
     return t16;
 }
-static Value E1477(World *w, Soul *s) {
+static Value E1482(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("return t_together(w, s, ");
-    Value t2 = t_var(w, s, 19);
+    Value t2 = t_var(w, s, 21);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     Value t4 = t_cstr(");");
     Value t5 = t_bin(w, B_ADD, t3, t4);
     return t5;
 }
-static const Expr A109_125[] = {E1475, E1476, E1477};
-static Value E1478(World *w, Soul *s) {
+static const Expr A109_131[] = {E1480, E1481, E1482};
+static Value E1483(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("apart end");
     return t1;
 }
-static const Expr A109_126[] = {E1478};
-static Value E1479(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_var(w, s, 25);
-    Value t2 = t_cstr("u");
-    Value t3 = t_bin(w, B_ADD, t1, t2);
-    return t3;
-}
-static Value E1480(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_cstr("pc");
-    Value t2 = t_note_get(w, s, t1);
-    return t2;
-}
-static const Expr A109_127[] = {E1479, E1480};
-static Value E1481(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_cstr("OP_TOGETHER_END");
-    return t1;
-}
-static Value E1482(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_cstr(", .jump=");
-    Value t2 = t_var(w, s, 25);
-    Value t3 = t_bin(w, B_ADD, t1, t2);
-    Value t4 = t_cstr("x");
-    Value t5 = t_bin(w, B_ADD, t3, t4);
-    Value t6 = t_cstr("none");
-    Value t7 = t_note_get(w, s, t6);
-    Value t8 = t_bin(w, B_ADD, t5, t7);
-    return t8;
-}
-static Value E1483(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_cstr("return t_together_end(w, s, ");
-    Value t2 = t_var(w, s, 19);
-    Value t3 = t_bin(w, B_ADD, t1, t2);
-    Value t4 = t_cstr(");");
-    Value t5 = t_bin(w, B_ADD, t3, t4);
-    return t5;
-}
-static const Expr A109_129[] = {E1481, E1482, E1483};
+static const Expr A109_132[] = {E1483};
 static Value E1484(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_var(w, s, 25);
-    Value t2 = t_cstr("a");
+    Value t1 = t_var(w, s, 27);
+    Value t2 = t_cstr("u");
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
@@ -16037,51 +16029,59 @@ static Value E1485(World *w, Soul *s) {
     Value t2 = t_note_get(w, s, t1);
     return t2;
 }
-static const Expr A109_130[] = {E1484, E1485};
+static const Expr A109_133[] = {E1484, E1485};
 static Value E1486(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("apart");
+    Value t1 = t_cstr("OP_TOGETHER_END");
     return t1;
 }
-static const Expr A109_131[] = {E1486};
 static Value E1487(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_var(w, s, 26);
-    return t1;
+    Value t1 = t_cstr(", .jump=");
+    Value t2 = t_var(w, s, 27);
+    Value t3 = t_bin(w, B_ADD, t1, t2);
+    Value t4 = t_cstr("x");
+    Value t5 = t_bin(w, B_ADD, t3, t4);
+    Value t6 = t_cstr("none");
+    Value t7 = t_note_get(w, s, t6);
+    Value t8 = t_bin(w, B_ADD, t5, t7);
+    return t8;
 }
 static Value E1488(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("j");
-    return t1;
+    Value t1 = t_cstr("return t_together_end(w, s, ");
+    Value t2 = t_var(w, s, 21);
+    Value t3 = t_bin(w, B_ADD, t1, t2);
+    Value t4 = t_cstr(");");
+    Value t5 = t_bin(w, B_ADD, t3, t4);
+    return t5;
 }
+static const Expr A109_135[] = {E1486, E1487, E1488};
 static Value E1489(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("j");
-    Value t2 = t_note_get(w, s, t1);
-    Value t3 = t_int(1LL);
-    Value t4 = t_bin(w, B_ADD, t2, t3);
-    return t4;
-}
-static Value E1490(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_cstr("end");
-    return t1;
-}
-static const Expr A109_134[] = {E1490};
-static Value E1491(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_var(w, s, 25);
-    Value t2 = t_cstr("x");
+    Value t1 = t_var(w, s, 27);
+    Value t2 = t_cstr("a");
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E1492(World *w, Soul *s) {
+static Value E1490(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("pc");
     Value t2 = t_note_get(w, s, t1);
     return t2;
 }
-static const Expr A109_135[] = {E1491, E1492};
+static const Expr A109_136[] = {E1489, E1490};
+static Value E1491(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_cstr("apart");
+    return t1;
+}
+static const Expr A109_137[] = {E1491};
+static Value E1492(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_var(w, s, 28);
+    return t1;
+}
 static Value E1493(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("j");
@@ -16097,73 +16097,76 @@ static Value E1494(World *w, Soul *s) {
 }
 static Value E1495(World *w, Soul *s) {
     (void)w; (void)s;
+    Value t1 = t_cstr("end");
+    return t1;
+}
+static const Expr A109_140[] = {E1495};
+static Value E1496(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_var(w, s, 27);
+    Value t2 = t_cstr("x");
+    Value t3 = t_bin(w, B_ADD, t1, t2);
+    return t3;
+}
+static Value E1497(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_cstr("pc");
+    Value t2 = t_note_get(w, s, t1);
+    return t2;
+}
+static const Expr A109_141[] = {E1496, E1497};
+static Value E1498(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_cstr("j");
+    return t1;
+}
+static Value E1499(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_cstr("j");
+    Value t2 = t_note_get(w, s, t1);
+    Value t3 = t_int(1LL);
+    Value t4 = t_bin(w, B_ADD, t2, t3);
+    return t4;
+}
+static Value E1500(World *w, Soul *s) {
+    (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E1496(World *w, Soul *s) {
+static Value E1501(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     Value t2 = t_cstr("thank");
     Value t3 = t_bin(w, B_EQ, t1, t2);
     return t3;
 }
-static Value E1497(World *w, Soul *s) {
+static Value E1502(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("OP_THANK");
     return t1;
 }
-static const Expr A109_139[] = {E1497};
-static Value E1498(World *w, Soul *s) {
+static const Expr A109_145[] = {E1502};
+static Value E1503(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E1499(World *w, Soul *s) {
+static Value E1504(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     Value t2 = t_cstr("hope");
     Value t3 = t_bin(w, B_EQ, t1, t2);
     return t3;
 }
-static Value E1500(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_cstr("for");
-    return t1;
-}
-static const Expr A109_143[] = {E1500};
-static Value E1501(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_cstr("OP_HOPE");
-    return t1;
-}
-static const Expr A109_144[] = {E1501};
-static Value E1502(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_int(0LL);
-    return t1;
-}
-static Value E1503(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_var(w, s, 0);
-    Value t2 = t_cstr("admit");
-    Value t3 = t_bin(w, B_EQ, t1, t2);
-    return t3;
-}
-static Value E1504(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_cstr("resentment");
-    return t1;
-}
-static const Expr A109_148[] = {E1504};
 static Value E1505(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("toward");
+    Value t1 = t_cstr("for");
     return t1;
 }
 static const Expr A109_149[] = {E1505};
 static Value E1506(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("OP_ADMIT");
+    Value t1 = t_cstr("OP_HOPE");
     return t1;
 }
 static const Expr A109_150[] = {E1506};
@@ -16175,11 +16178,41 @@ static Value E1507(World *w, Soul *s) {
 static Value E1508(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
-    Value t2 = t_cstr("take");
+    Value t2 = t_cstr("admit");
     Value t3 = t_bin(w, B_EQ, t1, t2);
     return t3;
 }
 static Value E1509(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_cstr("resentment");
+    return t1;
+}
+static const Expr A109_154[] = {E1509};
+static Value E1510(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_cstr("toward");
+    return t1;
+}
+static const Expr A109_155[] = {E1510};
+static Value E1511(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_cstr("OP_ADMIT");
+    return t1;
+}
+static const Expr A109_156[] = {E1511};
+static Value E1512(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_int(0LL);
+    return t1;
+}
+static Value E1513(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_var(w, s, 0);
+    Value t2 = t_cstr("take");
+    Value t3 = t_bin(w, B_EQ, t1, t2);
+    return t3;
+}
+static Value E1514(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("takes back ");
     Value t2 = t_cstr("u");
@@ -16187,86 +16220,86 @@ static Value E1509(World *w, Soul *s) {
     Value t4 = t_bin(w, B_ADD, t1, t3);
     return t4;
 }
-static Value E1510(World *w, Soul *s) {
+static Value E1515(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     return t1;
 }
-static Value E1511(World *w, Soul *s) {
+static Value E1516(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("back");
     return t1;
 }
-static const Expr A109_155[] = {E1511};
-static Value E1512(World *w, Soul *s) {
+static const Expr A109_161[] = {E1516};
+static Value E1517(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("heart");
     return t1;
 }
-static const Expr A109_156[] = {E1512};
-static Value E1513(World *w, Soul *s) {
+static const Expr A109_162[] = {E1517};
+static Value E1518(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("from");
     return t1;
 }
-static const Expr A109_157[] = {E1513};
-static Value E1514(World *w, Soul *s) {
+static const Expr A109_163[] = {E1518};
+static Value E1519(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("OP_TAKE_BACK");
     return t1;
 }
-static const Expr A109_158[] = {E1514};
-static Value E1515(World *w, Soul *s) {
+static const Expr A109_164[] = {E1519};
+static Value E1520(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E1516(World *w, Soul *s) {
+static Value E1521(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     Value t2 = t_cstr("apologize");
     Value t3 = t_bin(w, B_EQ, t1, t2);
     return t3;
 }
-static Value E1517(World *w, Soul *s) {
+static Value E1522(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("to");
     return t1;
 }
-static const Expr A109_162[] = {E1517};
-static Value E1518(World *w, Soul *s) {
+static const Expr A109_168[] = {E1522};
+static Value E1523(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("for");
     return t1;
 }
-static const Expr A109_164[] = {E1518};
-static Value E1519(World *w, Soul *s) {
+static const Expr A109_170[] = {E1523};
+static Value E1524(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_var(w, s, 27);
+    Value t1 = t_var(w, s, 29);
     Value t2 = t_not(t1);
     return t2;
 }
-static Value E1520(World *w, Soul *s) {
+static Value E1525(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("an apology names the wound it is for: apologize to someone for scar n");
     return t1;
 }
-static const Expr A109_166[] = {E1520};
-static Value E1521(World *w, Soul *s) {
+static const Expr A109_172[] = {E1525};
+static Value E1526(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("scar");
     return t1;
 }
-static const Expr A109_167[] = {E1521};
-static Value E1522(World *w, Soul *s) {
+static const Expr A109_173[] = {E1526};
+static Value E1527(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("OP_APOLOGIZE");
     return t1;
 }
-static Value E1523(World *w, Soul *s) {
+static Value E1528(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr(", .mode=TO_NAMED, .target=");
-    Value t2 = t_var(w, s, 18);
+    Value t2 = t_var(w, s, 20);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     Value t4 = t_cstr(", .a=");
     Value t5 = t_bin(w, B_ADD, t3, t4);
@@ -16277,80 +16310,80 @@ static Value E1523(World *w, Soul *s) {
     Value t10 = t_bin(w, B_ADD, t7, t9);
     return t10;
 }
-static Value E1524(World *w, Soul *s) {
+static Value E1529(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("{ Value n = ");
     Value t2 = t_var(w, s, 3);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     Value t4 = t_cstr("(w, s); return t_apologize(w, s, ");
     Value t5 = t_bin(w, B_ADD, t3, t4);
-    Value t6 = t_var(w, s, 19);
+    Value t6 = t_var(w, s, 21);
     Value t7 = t_bin(w, B_ADD, t5, t6);
     Value t8 = t_cstr(", n); }");
     Value t9 = t_bin(w, B_ADD, t7, t8);
     return t9;
 }
-static const Expr A109_170[] = {E1522, E1523, E1524};
-static Value E1525(World *w, Soul *s) {
+static const Expr A109_176[] = {E1527, E1528, E1529};
+static Value E1530(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E1526(World *w, Soul *s) {
+static Value E1531(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     Value t2 = t_cstr("endure");
     Value t3 = t_bin(w, B_EQ, t1, t2);
     return t3;
 }
-static Value E1527(World *w, Soul *s) {
+static Value E1532(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 1);
     return t1;
 }
-static Value E1528(World *w, Soul *s) {
+static Value E1533(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E1529(World *w, Soul *s) {
+static Value E1534(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("OP_ENDURE");
     return t1;
 }
-static Value E1530(World *w, Soul *s) {
+static Value E1535(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr(", .var=");
-    Value t2 = t_var(w, s, 25);
+    Value t2 = t_var(w, s, 27);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     Value t4 = t_cstr("s, .var2=-1, .unit=-1, .jump=");
     Value t5 = t_bin(w, B_ADD, t3, t4);
-    Value t6 = t_var(w, s, 25);
+    Value t6 = t_var(w, s, 27);
     Value t7 = t_bin(w, B_ADD, t5, t6);
     Value t8 = t_cstr("h, .until=");
     Value t9 = t_bin(w, B_ADD, t7, t8);
-    Value t10 = t_var(w, s, 25);
+    Value t10 = t_var(w, s, 27);
     Value t11 = t_bin(w, B_ADD, t9, t10);
     Value t12 = t_cstr("u");
     Value t13 = t_bin(w, B_ADD, t11, t12);
     return t13;
 }
-static Value E1531(World *w, Soul *s) {
+static Value E1536(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("return t_endure(w, s, ");
-    Value t2 = t_var(w, s, 19);
+    Value t2 = t_var(w, s, 21);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     Value t4 = t_cstr(");");
     Value t5 = t_bin(w, B_ADD, t3, t4);
     return t5;
 }
-static const Expr A109_179[] = {E1529, E1530, E1531};
-static Value E1532(World *w, Soul *s) {
+static const Expr A109_185[] = {E1534, E1535, E1536};
+static Value E1537(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("depth");
     return t1;
 }
-static Value E1533(World *w, Soul *s) {
+static Value E1538(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("depth");
     Value t2 = t_note_get(w, s, t1);
@@ -16358,43 +16391,43 @@ static Value E1533(World *w, Soul *s) {
     Value t4 = t_bin(w, B_ADD, t2, t3);
     return t4;
 }
-static Value E1534(World *w, Soul *s) {
+static Value E1539(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_var(w, s, 29);
+    Value t1 = t_var(w, s, 31);
     Value t2 = t_not(t1);
     return t2;
 }
-static Value E1535(World *w, Soul *s) {
+static Value E1540(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("end");
     return t1;
 }
-static const Expr A109_183[] = {E1535};
-static Value E1536(World *w, Soul *s) {
+static const Expr A109_189[] = {E1540};
+static Value E1541(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_var(w, s, 30);
+    Value t1 = t_var(w, s, 32);
     return t1;
 }
-static Value E1537(World *w, Soul *s) {
+static Value E1542(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("j");
     Value t2 = t_note_get(w, s, t1);
     return t2;
 }
-static const Expr A109_185[] = {E1537};
-static Value E1538(World *w, Soul *s) {
+static const Expr A109_191[] = {E1542};
+static Value E1543(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("an endure needs 'when it hurts as' and a name");
     return t1;
 }
-static const Expr A109_186[] = {E1538};
-static const int V109_189[] = {25, 19, 28, 29};
-static Value E1539(World *w, Soul *s) {
+static const Expr A109_192[] = {E1543};
+static const int V109_195[] = {27, 21, 30, 31};
+static Value E1544(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("depth");
     return t1;
 }
-static Value E1540(World *w, Soul *s) {
+static Value E1545(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("depth");
     Value t2 = t_note_get(w, s, t1);
@@ -16402,19 +16435,19 @@ static Value E1540(World *w, Soul *s) {
     Value t4 = t_bin(w, B_SUB, t2, t3);
     return t4;
 }
-static Value E1541(World *w, Soul *s) {
+static Value E1546(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("j");
     Value t2 = t_note_get(w, s, t1);
     return t2;
 }
-static const Expr A109_192[] = {E1541};
-static Value E1542(World *w, Soul *s) {
+static const Expr A109_198[] = {E1546};
+static Value E1547(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("hl");
     return t1;
 }
-static Value E1543(World *w, Soul *s) {
+static Value E1548(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("ln ");
     Value t2 = t_cstr("j");
@@ -16423,88 +16456,53 @@ static Value E1543(World *w, Soul *s) {
     Value t5 = t_note_get(w, s, t4);
     return t5;
 }
-static Value E1544(World *w, Soul *s) {
+static Value E1549(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("when");
     return t1;
 }
-static const Expr A109_194[] = {E1544};
-static Value E1545(World *w, Soul *s) {
+static const Expr A109_200[] = {E1549};
+static Value E1550(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("it");
     return t1;
 }
-static const Expr A109_195[] = {E1545};
-static Value E1546(World *w, Soul *s) {
+static const Expr A109_201[] = {E1550};
+static Value E1551(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("hurts");
     return t1;
 }
-static const Expr A109_196[] = {E1546};
-static Value E1547(World *w, Soul *s) {
+static const Expr A109_202[] = {E1551};
+static Value E1552(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("as");
     return t1;
 }
-static const Expr A109_197[] = {E1547};
-static Value E1548(World *w, Soul *s) {
+static const Expr A109_203[] = {E1552};
+static Value E1553(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_var(w, s, 31);
+    Value t1 = t_var(w, s, 33);
     return t1;
 }
-static const Expr A109_200[] = {E1548};
-static Value E1549(World *w, Soul *s) {
+static const Expr A109_206[] = {E1553};
+static Value E1554(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_var(w, s, 25);
+    Value t1 = t_var(w, s, 27);
     Value t2 = t_cstr("s");
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E1550(World *w, Soul *s) {
+static Value E1555(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 7);
     return t1;
 }
-static const Expr A109_201[] = {E1549, E1550};
-static Value E1551(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_var(w, s, 25);
-    Value t2 = t_cstr("u");
-    Value t3 = t_bin(w, B_ADD, t1, t2);
-    return t3;
-}
-static Value E1552(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_cstr("pc");
-    Value t2 = t_note_get(w, s, t1);
-    return t2;
-}
-static const Expr A109_202[] = {E1551, E1552};
-static Value E1553(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_cstr("OP_ENDURED");
-    return t1;
-}
-static Value E1554(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_cstr("none");
-    Value t2 = t_note_get(w, s, t1);
-    return t2;
-}
-static Value E1555(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_cstr("return t_endured(w, s, ");
-    Value t2 = t_var(w, s, 25);
-    Value t3 = t_bin(w, B_ADD, t1, t2);
-    Value t4 = t_cstr("x);");
-    Value t5 = t_bin(w, B_ADD, t3, t4);
-    return t5;
-}
-static const Expr A109_203[] = {E1553, E1554, E1555};
+static const Expr A109_207[] = {E1554, E1555};
 static Value E1556(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_var(w, s, 25);
-    Value t2 = t_cstr("h");
+    Value t1 = t_var(w, s, 27);
+    Value t2 = t_cstr("u");
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
@@ -16514,30 +16512,32 @@ static Value E1557(World *w, Soul *s) {
     Value t2 = t_note_get(w, s, t1);
     return t2;
 }
-static const Expr A109_204[] = {E1556, E1557};
+static const Expr A109_208[] = {E1556, E1557};
 static Value E1558(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("j");
+    Value t1 = t_cstr("OP_ENDURED");
     return t1;
 }
 static Value E1559(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("j");
+    Value t1 = t_cstr("none");
     Value t2 = t_note_get(w, s, t1);
-    Value t3 = t_int(1LL);
-    Value t4 = t_bin(w, B_ADD, t2, t3);
-    return t4;
+    return t2;
 }
 static Value E1560(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("end");
-    return t1;
+    Value t1 = t_cstr("return t_endured(w, s, ");
+    Value t2 = t_var(w, s, 27);
+    Value t3 = t_bin(w, B_ADD, t1, t2);
+    Value t4 = t_cstr("x);");
+    Value t5 = t_bin(w, B_ADD, t3, t4);
+    return t5;
 }
-static const Expr A109_206[] = {E1560};
+static const Expr A109_209[] = {E1558, E1559, E1560};
 static Value E1561(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_var(w, s, 25);
-    Value t2 = t_cstr("x");
+    Value t1 = t_var(w, s, 27);
+    Value t2 = t_cstr("h");
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
@@ -16547,7 +16547,7 @@ static Value E1562(World *w, Soul *s) {
     Value t2 = t_note_get(w, s, t1);
     return t2;
 }
-static const Expr A109_207[] = {E1561, E1562};
+static const Expr A109_210[] = {E1561, E1562};
 static Value E1563(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("j");
@@ -16563,22 +16563,55 @@ static Value E1564(World *w, Soul *s) {
 }
 static Value E1565(World *w, Soul *s) {
     (void)w; (void)s;
+    Value t1 = t_cstr("end");
+    return t1;
+}
+static const Expr A109_212[] = {E1565};
+static Value E1566(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_var(w, s, 27);
+    Value t2 = t_cstr("x");
+    Value t3 = t_bin(w, B_ADD, t1, t2);
+    return t3;
+}
+static Value E1567(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_cstr("pc");
+    Value t2 = t_note_get(w, s, t1);
+    return t2;
+}
+static const Expr A109_213[] = {E1566, E1567};
+static Value E1568(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_cstr("j");
+    return t1;
+}
+static Value E1569(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_cstr("j");
+    Value t2 = t_note_get(w, s, t1);
+    Value t3 = t_int(1LL);
+    Value t4 = t_bin(w, B_ADD, t2, t3);
+    return t4;
+}
+static Value E1570(World *w, Soul *s) {
+    (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E1566(World *w, Soul *s) {
+static Value E1571(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     Value t2 = t_cstr("when");
     Value t3 = t_bin(w, B_EQ, t1, t2);
     return t3;
 }
-static Value E1567(World *w, Soul *s) {
+static Value E1572(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E1568(World *w, Soul *s) {
+static Value E1573(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("'");
     Value t2 = t_var(w, s, 0);
@@ -16587,8 +16620,8 @@ static Value E1568(World *w, Soul *s) {
     Value t5 = t_bin(w, B_ADD, t3, t4);
     return t5;
 }
-static const Expr A109_213[] = {E1568};
-static const char *const N109[] = {"head", "j", "stored", "e", "call", "op", "name", "slot", "path", "n", "kernel", "command", "given", "tells", "says", "input", "f", "adding", "t", "at", "mode", "stranger", "writer", "asks", "who", "id", "parted", "naming", "line", "found", "ended", "pain", 0};
+static const Expr A109_219[] = {E1573};
+static const char *const N109[] = {"head", "j", "stored", "e", "call", "op", "name", "slot", "path", "n", "kernel", "command", "given", "tells", "says", "input", "as_bytes", "reader", "f", "adding", "t", "at", "mode", "stranger", "writer", "asks", "who", "id", "parted", "naming", "line", "found", "ended", "pain", 0};
 static const int P109[] = {0, 1, -1};
 static const Ins I109[] = {
     {.op=OP_JZ, .line=2152, .a=E1371, .var=-1, .var2=-1, .unit=-1},
@@ -16641,170 +16674,176 @@ static const Ins I109[] = {
     {.op=OP_PERFORM, .line=2206, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
     {.op=OP_GIVEBACK, .line=2207, .a=E1412, .var=-1, .var2=-1, .unit=-1},
     {.op=OP_JZ, .line=2209, .a=E1413, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2210, .var=-1, .var2=-1, .unit=RT_needs_host, .name="needs_host", .nargs=1, .args=A109_50},
-    {.op=OP_PERFORM, .line=2211, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_51},
-    {.op=OP_PERFORM, .line=2212, .var=3, .var2=-1, .unit=RT_expr_fn, .name="expr_fn"},
-    {.op=OP_PERFORM, .line=2213, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_53},
-    {.op=OP_PERFORM, .line=2214, .var=6, .var2=-1, .unit=RT_a_name, .name="a_name"},
-    {.op=OP_PERFORM, .line=2215, .var=7, .var2=-1, .unit=RT_slot_of, .name="slot_of", .nargs=1, .args=A109_55},
-    {.op=OP_PERFORM, .line=2216, .var=-1, .var2=-1, .unit=RT_add_ins, .name="add_ins", .nargs=3, .args=A109_56},
-    {.op=OP_PERFORM, .line=2217, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
-    {.op=OP_GIVEBACK, .line=2218, .a=E1421, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2220, .a=E1422, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2221, .var=-1, .var2=-1, .unit=RT_needs_host, .name="needs_host", .nargs=1, .args=A109_60},
-    {.op=OP_PERFORM, .line=2222, .var=3, .var2=-1, .unit=RT_expr_fn, .name="expr_fn"},
-    {.op=OP_PERFORM, .line=2223, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_62},
-    {.op=OP_PERFORM, .line=2224, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_63},
-    {.op=OP_PERFORM, .line=2225, .var=16, .var2=-1, .unit=RT_expr_fn, .name="expr_fn"},
-    {.op=OP_LET, .line=2226, .a=E1426, .var=17, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2227, .a=E1427, .var=5, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2228, .a=E1428, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2229, .a=E1429, .var=17, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2230, .a=E1430, .var=5, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2232, .var=-1, .var2=-1, .unit=RT_add_ins, .name="add_ins", .nargs=3, .args=A109_70},
-    {.op=OP_PERFORM, .line=2233, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
-    {.op=OP_GIVEBACK, .line=2234, .a=E1434, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2236, .a=E1435, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2237, .var=18, .var2=-1, .unit=RT_target_fn, .name="target_fn"},
-    {.op=OP_PERFORM, .line=2238, .var=3, .var2=-1, .unit=RT_expr_fn, .name="expr_fn"},
-    {.op=OP_PERFORM, .line=2239, .var=19, .var2=-1, .unit=RT_here, .name="here"},
-    {.op=OP_PERFORM, .line=2240, .var=-1, .var2=-1, .unit=RT_add_ins, .name="add_ins", .nargs=3, .args=A109_77},
+    {.op=OP_PERFORM, .line=2211, .var=16, .var2=-1, .unit=RT_is_word, .name="is_word", .nargs=1, .args=A109_50},
+    {.op=OP_LET, .line=2212, .a=E1415, .var=17, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2213, .a=E1416, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2214, .var=-1, .var2=-1, .unit=RT_needs_host, .name="needs_host", .nargs=1, .args=A109_53},
+    {.op=OP_LET, .line=2215, .a=E1418, .var=17, .var2=-1, .unit=-1},
+    {.op=OP_JMP, .line=2213, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2217, .var=-1, .var2=-1, .unit=RT_needs_host, .name="needs_host", .nargs=1, .args=A109_56},
+    {.op=OP_PERFORM, .line=2219, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_57},
+    {.op=OP_PERFORM, .line=2220, .var=3, .var2=-1, .unit=RT_expr_fn, .name="expr_fn"},
+    {.op=OP_PERFORM, .line=2221, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_59},
+    {.op=OP_PERFORM, .line=2222, .var=6, .var2=-1, .unit=RT_a_name, .name="a_name"},
+    {.op=OP_PERFORM, .line=2223, .var=7, .var2=-1, .unit=RT_slot_of, .name="slot_of", .nargs=1, .args=A109_61},
+    {.op=OP_PERFORM, .line=2224, .var=-1, .var2=-1, .unit=RT_add_ins, .name="add_ins", .nargs=3, .args=A109_62},
+    {.op=OP_PERFORM, .line=2225, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
+    {.op=OP_GIVEBACK, .line=2226, .a=E1426, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2228, .a=E1427, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2229, .var=-1, .var2=-1, .unit=RT_needs_host, .name="needs_host", .nargs=1, .args=A109_66},
+    {.op=OP_PERFORM, .line=2230, .var=3, .var2=-1, .unit=RT_expr_fn, .name="expr_fn"},
+    {.op=OP_PERFORM, .line=2231, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_68},
+    {.op=OP_PERFORM, .line=2232, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_69},
+    {.op=OP_PERFORM, .line=2233, .var=18, .var2=-1, .unit=RT_expr_fn, .name="expr_fn"},
+    {.op=OP_LET, .line=2234, .a=E1431, .var=19, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2235, .a=E1432, .var=5, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2236, .a=E1433, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2237, .a=E1434, .var=19, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2238, .a=E1435, .var=5, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2240, .var=-1, .var2=-1, .unit=RT_add_ins, .name="add_ins", .nargs=3, .args=A109_76},
     {.op=OP_PERFORM, .line=2241, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
     {.op=OP_GIVEBACK, .line=2242, .a=E1439, .var=-1, .var2=-1, .unit=-1},
     {.op=OP_JZ, .line=2244, .a=E1440, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2245, .a=E1441, .var=20, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2246, .a=E1442, .var=18, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2247, .var=21, .var2=-1, .unit=RT_is_word, .name="is_word", .nargs=1, .args=A109_83},
-    {.op=OP_JZ, .line=2248, .a=E1444, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2249, .a=E1445, .var=20, .var2=-1, .unit=-1},
-    {.op=OP_JMP, .line=2248, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2251, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_87},
-    {.op=OP_PERFORM, .line=2252, .var=18, .var2=-1, .unit=RT_target_fn, .name="target_fn"},
-    {.op=OP_PERFORM, .line=2254, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_89},
-    {.op=OP_PERFORM, .line=2255, .var=6, .var2=-1, .unit=RT_a_name, .name="a_name"},
-    {.op=OP_PERFORM, .line=2256, .var=7, .var2=-1, .unit=RT_slot_of, .name="slot_of", .nargs=1, .args=A109_91},
-    {.op=OP_LET, .line=2257, .a=E1449, .var=22, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2258, .a=E1450, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2259, .var=23, .var2=-1, .unit=RT_is_word, .name="is_word", .nargs=1, .args=A109_94},
-    {.op=OP_JZ, .line=2260, .a=E1452, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2261, .var=24, .var2=-1, .unit=RT_a_name, .name="a_name"},
-    {.op=OP_PERFORM, .line=2262, .var=22, .var2=-1, .unit=RT_slot_of, .name="slot_of", .nargs=1, .args=A109_97},
-    {.op=OP_PERFORM, .line=2265, .var=19, .var2=-1, .unit=RT_here, .name="here"},
-    {.op=OP_PERFORM, .line=2266, .var=-1, .var2=-1, .unit=RT_add_ins, .name="add_ins", .nargs=3, .args=A109_99},
-    {.op=OP_PERFORM, .line=2267, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
-    {.op=OP_GIVEBACK, .line=2268, .a=E1457, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2270, .a=E1458, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2271, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_103},
-    {.op=OP_PERFORM, .line=2272, .var=-1, .var2=-1, .unit=RT_feeling, .name="feeling", .nargs=1, .args=A109_104},
-    {.op=OP_PERFORM, .line=2273, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
-    {.op=OP_GIVEBACK, .line=2274, .a=E1461, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2276, .a=E1462, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2277, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_108},
-    {.op=OP_PERFORM, .line=2278, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_109},
-    {.op=OP_PERFORM, .line=2279, .var=-1, .var2=-1, .unit=RT_feeling, .name="feeling", .nargs=1, .args=A109_110},
-    {.op=OP_PERFORM, .line=2280, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
-    {.op=OP_GIVEBACK, .line=2281, .a=E1466, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2283, .a=E1467, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2284, .var=-1, .var2=-1, .unit=RT_with_value, .name="with_value", .nargs=2, .args=A109_114},
-    {.op=OP_PERFORM, .line=2285, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
-    {.op=OP_GIVEBACK, .line=2286, .a=E1470, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2288, .a=E1471, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2289, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_118},
-    {.op=OP_PERFORM, .line=2290, .var=18, .var2=-1, .unit=RT_target_fn, .name="target_fn"},
-    {.op=OP_PERFORM, .line=2291, .var=-1, .var2=-1, .unit=RT_happen, .name="happen", .nargs=1, .args=A109_120},
-    {.op=OP_PERFORM, .line=2292, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
-    {.op=OP_LET, .line=2293, .a=E1474, .var=25, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2294, .var=25, .var2=-1, .unit=RT_label, .name="label"},
-    {.op=OP_PERFORM, .line=2295, .var=19, .var2=-1, .unit=RT_here, .name="here"},
-    {.op=OP_PERFORM, .line=2296, .var=-1, .var2=-1, .unit=RT_add_ins, .name="add_ins", .nargs=3, .args=A109_125},
-    {.op=OP_PERFORM, .line=2297, .var=-1, .var2=-1, .unit=RT_inner_block, .name="inner_block", .nargs=1, .args=A109_126},
-    {.op=OP_PERFORM, .line=2298, .var=-1, .var2=-1, .unit=RT_define, .name="define", .nargs=2, .args=A109_127},
-    {.op=OP_PERFORM, .line=2299, .var=19, .var2=-1, .unit=RT_here, .name="here"},
-    {.op=OP_PERFORM, .line=2300, .var=-1, .var2=-1, .unit=RT_add_ins, .name="add_ins", .nargs=3, .args=A109_129},
-    {.op=OP_PERFORM, .line=2301, .var=-1, .var2=-1, .unit=RT_define, .name="define", .nargs=2, .args=A109_130},
-    {.op=OP_PERFORM, .line=2302, .var=26, .var2=-1, .unit=RT_at, .name="at", .nargs=1, .args=A109_131},
-    {.op=OP_JZ, .line=2303, .a=E1487, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2304, .a=E1489, .b=E1488, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2305, .var=-1, .var2=-1, .unit=RT_inner_block, .name="inner_block", .nargs=1, .args=A109_134},
-    {.op=OP_PERFORM, .line=2307, .var=-1, .var2=-1, .unit=RT_define, .name="define", .nargs=2, .args=A109_135},
-    {.op=OP_NOTE, .line=2308, .a=E1494, .b=E1493, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_GIVEBACK, .line=2309, .a=E1495, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2311, .a=E1496, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2312, .var=-1, .var2=-1, .unit=RT_feeling, .name="feeling", .nargs=1, .args=A109_139},
-    {.op=OP_PERFORM, .line=2313, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
-    {.op=OP_GIVEBACK, .line=2314, .a=E1498, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2316, .a=E1499, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2317, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_143},
-    {.op=OP_PERFORM, .line=2318, .var=-1, .var2=-1, .unit=RT_feeling, .name="feeling", .nargs=1, .args=A109_144},
-    {.op=OP_PERFORM, .line=2319, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
-    {.op=OP_GIVEBACK, .line=2320, .a=E1502, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2322, .a=E1503, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2323, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_148},
-    {.op=OP_PERFORM, .line=2324, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_149},
-    {.op=OP_PERFORM, .line=2325, .var=-1, .var2=-1, .unit=RT_feeling, .name="feeling", .nargs=1, .args=A109_150},
-    {.op=OP_PERFORM, .line=2326, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
-    {.op=OP_GIVEBACK, .line=2327, .a=E1507, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2329, .a=E1508, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2330, .a=E1510, .b=E1509, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2331, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_155},
-    {.op=OP_PERFORM, .line=2332, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_156},
-    {.op=OP_PERFORM, .line=2333, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_157},
-    {.op=OP_PERFORM, .line=2334, .var=-1, .var2=-1, .unit=RT_feeling, .name="feeling", .nargs=1, .args=A109_158},
-    {.op=OP_PERFORM, .line=2335, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
-    {.op=OP_GIVEBACK, .line=2336, .a=E1515, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2338, .a=E1516, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2339, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_162},
-    {.op=OP_PERFORM, .line=2340, .var=18, .var2=-1, .unit=RT_target_fn, .name="target_fn"},
-    {.op=OP_PERFORM, .line=2341, .var=27, .var2=-1, .unit=RT_is_word, .name="is_word", .nargs=1, .args=A109_164},
-    {.op=OP_JZ, .line=2342, .a=E1519, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2343, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A109_166},
-    {.op=OP_PERFORM, .line=2345, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_167},
-    {.op=OP_PERFORM, .line=2346, .var=3, .var2=-1, .unit=RT_expr_fn, .name="expr_fn"},
-    {.op=OP_PERFORM, .line=2347, .var=19, .var2=-1, .unit=RT_here, .name="here"},
-    {.op=OP_PERFORM, .line=2348, .var=-1, .var2=-1, .unit=RT_add_ins, .name="add_ins", .nargs=3, .args=A109_170},
-    {.op=OP_PERFORM, .line=2349, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
-    {.op=OP_GIVEBACK, .line=2350, .a=E1525, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2352, .a=E1526, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2353, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
-    {.op=OP_LET, .line=2354, .a=E1527, .var=28, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2355, .a=E1528, .var=25, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2356, .var=25, .var2=-1, .unit=RT_label, .name="label"},
-    {.op=OP_PERFORM, .line=2357, .var=19, .var2=-1, .unit=RT_here, .name="here"},
-    {.op=OP_PERFORM, .line=2358, .var=-1, .var2=-1, .unit=RT_add_ins, .name="add_ins", .nargs=3, .args=A109_179},
-    {.op=OP_NOTE, .line=2359, .a=E1533, .b=E1532, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2360, .var=29, .var2=-1, .unit=RT_at_when, .name="at_when"},
-    {.op=OP_JZ, .line=2361, .a=E1534, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2362, .var=30, .var2=-1, .unit=RT_at, .name="at", .nargs=1, .args=A109_183},
-    {.op=OP_JZ, .line=2363, .a=E1536, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2364, .var=-1, .var2=-1, .unit=RT_open_line, .name="open_line", .nargs=1, .args=A109_185},
-    {.op=OP_PERFORM, .line=2365, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A109_186},
-    {.op=OP_PERFORM, .line=2367, .var=-1, .var2=-1, .unit=RT_statement, .name="statement"},
-    {.op=OP_PERFORM, .line=2368, .var=29, .var2=-1, .unit=RT_at_when, .name="at_when"},
-    {.op=OP_RECALL, .line=2369, .var=-1, .var2=-1, .unit=-1, .nvars=4, .vars=V109_189},
-    {.op=OP_JMP, .line=2361, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2371, .a=E1540, .b=E1539, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2372, .var=-1, .var2=-1, .unit=RT_open_line, .name="open_line", .nargs=1, .args=A109_192},
-    {.op=OP_NOTE, .line=2373, .a=E1543, .b=E1542, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2374, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_194},
-    {.op=OP_PERFORM, .line=2375, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_195},
-    {.op=OP_PERFORM, .line=2376, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_196},
-    {.op=OP_PERFORM, .line=2377, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_197},
-    {.op=OP_PERFORM, .line=2378, .var=31, .var2=-1, .unit=RT_a_name, .name="a_name"},
-    {.op=OP_PERFORM, .line=2379, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
-    {.op=OP_PERFORM, .line=2380, .var=7, .var2=-1, .unit=RT_slot_of, .name="slot_of", .nargs=1, .args=A109_200},
-    {.op=OP_PERFORM, .line=2381, .var=-1, .var2=-1, .unit=RT_define, .name="define", .nargs=2, .args=A109_201},
-    {.op=OP_PERFORM, .line=2382, .var=-1, .var2=-1, .unit=RT_define, .name="define", .nargs=2, .args=A109_202},
-    {.op=OP_PERFORM, .line=2383, .var=-1, .var2=-1, .unit=RT_add_ins, .name="add_ins", .nargs=3, .args=A109_203},
-    {.op=OP_PERFORM, .line=2384, .var=-1, .var2=-1, .unit=RT_define, .name="define", .nargs=2, .args=A109_204},
-    {.op=OP_NOTE, .line=2385, .a=E1559, .b=E1558, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2386, .var=-1, .var2=-1, .unit=RT_inner_block, .name="inner_block", .nargs=1, .args=A109_206},
-    {.op=OP_PERFORM, .line=2387, .var=-1, .var2=-1, .unit=RT_define, .name="define", .nargs=2, .args=A109_207},
-    {.op=OP_NOTE, .line=2388, .a=E1564, .b=E1563, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_GIVEBACK, .line=2389, .a=E1565, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2391, .a=E1566, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2392, .var=-1, .var2=-1, .unit=RT_when_interrupt, .name="when_interrupt"},
-    {.op=OP_GIVEBACK, .line=2393, .a=E1567, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2395, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A109_213},
+    {.op=OP_PERFORM, .line=2245, .var=20, .var2=-1, .unit=RT_target_fn, .name="target_fn"},
+    {.op=OP_PERFORM, .line=2246, .var=3, .var2=-1, .unit=RT_expr_fn, .name="expr_fn"},
+    {.op=OP_PERFORM, .line=2247, .var=21, .var2=-1, .unit=RT_here, .name="here"},
+    {.op=OP_PERFORM, .line=2248, .var=-1, .var2=-1, .unit=RT_add_ins, .name="add_ins", .nargs=3, .args=A109_83},
+    {.op=OP_PERFORM, .line=2249, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
+    {.op=OP_GIVEBACK, .line=2250, .a=E1444, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2252, .a=E1445, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2253, .a=E1446, .var=22, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2254, .a=E1447, .var=20, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2255, .var=23, .var2=-1, .unit=RT_is_word, .name="is_word", .nargs=1, .args=A109_89},
+    {.op=OP_JZ, .line=2256, .a=E1449, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2257, .a=E1450, .var=22, .var2=-1, .unit=-1},
+    {.op=OP_JMP, .line=2256, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2259, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_93},
+    {.op=OP_PERFORM, .line=2260, .var=20, .var2=-1, .unit=RT_target_fn, .name="target_fn"},
+    {.op=OP_PERFORM, .line=2262, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_95},
+    {.op=OP_PERFORM, .line=2263, .var=6, .var2=-1, .unit=RT_a_name, .name="a_name"},
+    {.op=OP_PERFORM, .line=2264, .var=7, .var2=-1, .unit=RT_slot_of, .name="slot_of", .nargs=1, .args=A109_97},
+    {.op=OP_LET, .line=2265, .a=E1454, .var=24, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2266, .a=E1455, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2267, .var=25, .var2=-1, .unit=RT_is_word, .name="is_word", .nargs=1, .args=A109_100},
+    {.op=OP_JZ, .line=2268, .a=E1457, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2269, .var=26, .var2=-1, .unit=RT_a_name, .name="a_name"},
+    {.op=OP_PERFORM, .line=2270, .var=24, .var2=-1, .unit=RT_slot_of, .name="slot_of", .nargs=1, .args=A109_103},
+    {.op=OP_PERFORM, .line=2273, .var=21, .var2=-1, .unit=RT_here, .name="here"},
+    {.op=OP_PERFORM, .line=2274, .var=-1, .var2=-1, .unit=RT_add_ins, .name="add_ins", .nargs=3, .args=A109_105},
+    {.op=OP_PERFORM, .line=2275, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
+    {.op=OP_GIVEBACK, .line=2276, .a=E1462, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2278, .a=E1463, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2279, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_109},
+    {.op=OP_PERFORM, .line=2280, .var=-1, .var2=-1, .unit=RT_feeling, .name="feeling", .nargs=1, .args=A109_110},
+    {.op=OP_PERFORM, .line=2281, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
+    {.op=OP_GIVEBACK, .line=2282, .a=E1466, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2284, .a=E1467, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2285, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_114},
+    {.op=OP_PERFORM, .line=2286, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_115},
+    {.op=OP_PERFORM, .line=2287, .var=-1, .var2=-1, .unit=RT_feeling, .name="feeling", .nargs=1, .args=A109_116},
+    {.op=OP_PERFORM, .line=2288, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
+    {.op=OP_GIVEBACK, .line=2289, .a=E1471, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2291, .a=E1472, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2292, .var=-1, .var2=-1, .unit=RT_with_value, .name="with_value", .nargs=2, .args=A109_120},
+    {.op=OP_PERFORM, .line=2293, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
+    {.op=OP_GIVEBACK, .line=2294, .a=E1475, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2296, .a=E1476, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2297, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_124},
+    {.op=OP_PERFORM, .line=2298, .var=20, .var2=-1, .unit=RT_target_fn, .name="target_fn"},
+    {.op=OP_PERFORM, .line=2299, .var=-1, .var2=-1, .unit=RT_happen, .name="happen", .nargs=1, .args=A109_126},
+    {.op=OP_PERFORM, .line=2300, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
+    {.op=OP_LET, .line=2301, .a=E1479, .var=27, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2302, .var=27, .var2=-1, .unit=RT_label, .name="label"},
+    {.op=OP_PERFORM, .line=2303, .var=21, .var2=-1, .unit=RT_here, .name="here"},
+    {.op=OP_PERFORM, .line=2304, .var=-1, .var2=-1, .unit=RT_add_ins, .name="add_ins", .nargs=3, .args=A109_131},
+    {.op=OP_PERFORM, .line=2305, .var=-1, .var2=-1, .unit=RT_inner_block, .name="inner_block", .nargs=1, .args=A109_132},
+    {.op=OP_PERFORM, .line=2306, .var=-1, .var2=-1, .unit=RT_define, .name="define", .nargs=2, .args=A109_133},
+    {.op=OP_PERFORM, .line=2307, .var=21, .var2=-1, .unit=RT_here, .name="here"},
+    {.op=OP_PERFORM, .line=2308, .var=-1, .var2=-1, .unit=RT_add_ins, .name="add_ins", .nargs=3, .args=A109_135},
+    {.op=OP_PERFORM, .line=2309, .var=-1, .var2=-1, .unit=RT_define, .name="define", .nargs=2, .args=A109_136},
+    {.op=OP_PERFORM, .line=2310, .var=28, .var2=-1, .unit=RT_at, .name="at", .nargs=1, .args=A109_137},
+    {.op=OP_JZ, .line=2311, .a=E1492, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2312, .a=E1494, .b=E1493, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2313, .var=-1, .var2=-1, .unit=RT_inner_block, .name="inner_block", .nargs=1, .args=A109_140},
+    {.op=OP_PERFORM, .line=2315, .var=-1, .var2=-1, .unit=RT_define, .name="define", .nargs=2, .args=A109_141},
+    {.op=OP_NOTE, .line=2316, .a=E1499, .b=E1498, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_GIVEBACK, .line=2317, .a=E1500, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2319, .a=E1501, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2320, .var=-1, .var2=-1, .unit=RT_feeling, .name="feeling", .nargs=1, .args=A109_145},
+    {.op=OP_PERFORM, .line=2321, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
+    {.op=OP_GIVEBACK, .line=2322, .a=E1503, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2324, .a=E1504, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2325, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_149},
+    {.op=OP_PERFORM, .line=2326, .var=-1, .var2=-1, .unit=RT_feeling, .name="feeling", .nargs=1, .args=A109_150},
+    {.op=OP_PERFORM, .line=2327, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
+    {.op=OP_GIVEBACK, .line=2328, .a=E1507, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2330, .a=E1508, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2331, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_154},
+    {.op=OP_PERFORM, .line=2332, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_155},
+    {.op=OP_PERFORM, .line=2333, .var=-1, .var2=-1, .unit=RT_feeling, .name="feeling", .nargs=1, .args=A109_156},
+    {.op=OP_PERFORM, .line=2334, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
+    {.op=OP_GIVEBACK, .line=2335, .a=E1512, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2337, .a=E1513, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2338, .a=E1515, .b=E1514, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2339, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_161},
+    {.op=OP_PERFORM, .line=2340, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_162},
+    {.op=OP_PERFORM, .line=2341, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_163},
+    {.op=OP_PERFORM, .line=2342, .var=-1, .var2=-1, .unit=RT_feeling, .name="feeling", .nargs=1, .args=A109_164},
+    {.op=OP_PERFORM, .line=2343, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
+    {.op=OP_GIVEBACK, .line=2344, .a=E1520, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2346, .a=E1521, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2347, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_168},
+    {.op=OP_PERFORM, .line=2348, .var=20, .var2=-1, .unit=RT_target_fn, .name="target_fn"},
+    {.op=OP_PERFORM, .line=2349, .var=29, .var2=-1, .unit=RT_is_word, .name="is_word", .nargs=1, .args=A109_170},
+    {.op=OP_JZ, .line=2350, .a=E1524, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2351, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A109_172},
+    {.op=OP_PERFORM, .line=2353, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_173},
+    {.op=OP_PERFORM, .line=2354, .var=3, .var2=-1, .unit=RT_expr_fn, .name="expr_fn"},
+    {.op=OP_PERFORM, .line=2355, .var=21, .var2=-1, .unit=RT_here, .name="here"},
+    {.op=OP_PERFORM, .line=2356, .var=-1, .var2=-1, .unit=RT_add_ins, .name="add_ins", .nargs=3, .args=A109_176},
+    {.op=OP_PERFORM, .line=2357, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
+    {.op=OP_GIVEBACK, .line=2358, .a=E1530, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2360, .a=E1531, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2361, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
+    {.op=OP_LET, .line=2362, .a=E1532, .var=30, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2363, .a=E1533, .var=27, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2364, .var=27, .var2=-1, .unit=RT_label, .name="label"},
+    {.op=OP_PERFORM, .line=2365, .var=21, .var2=-1, .unit=RT_here, .name="here"},
+    {.op=OP_PERFORM, .line=2366, .var=-1, .var2=-1, .unit=RT_add_ins, .name="add_ins", .nargs=3, .args=A109_185},
+    {.op=OP_NOTE, .line=2367, .a=E1538, .b=E1537, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2368, .var=31, .var2=-1, .unit=RT_at_when, .name="at_when"},
+    {.op=OP_JZ, .line=2369, .a=E1539, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2370, .var=32, .var2=-1, .unit=RT_at, .name="at", .nargs=1, .args=A109_189},
+    {.op=OP_JZ, .line=2371, .a=E1541, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2372, .var=-1, .var2=-1, .unit=RT_open_line, .name="open_line", .nargs=1, .args=A109_191},
+    {.op=OP_PERFORM, .line=2373, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A109_192},
+    {.op=OP_PERFORM, .line=2375, .var=-1, .var2=-1, .unit=RT_statement, .name="statement"},
+    {.op=OP_PERFORM, .line=2376, .var=31, .var2=-1, .unit=RT_at_when, .name="at_when"},
+    {.op=OP_RECALL, .line=2377, .var=-1, .var2=-1, .unit=-1, .nvars=4, .vars=V109_195},
+    {.op=OP_JMP, .line=2369, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2379, .a=E1545, .b=E1544, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2380, .var=-1, .var2=-1, .unit=RT_open_line, .name="open_line", .nargs=1, .args=A109_198},
+    {.op=OP_NOTE, .line=2381, .a=E1548, .b=E1547, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2382, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_200},
+    {.op=OP_PERFORM, .line=2383, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_201},
+    {.op=OP_PERFORM, .line=2384, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_202},
+    {.op=OP_PERFORM, .line=2385, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A109_203},
+    {.op=OP_PERFORM, .line=2386, .var=33, .var2=-1, .unit=RT_a_name, .name="a_name"},
+    {.op=OP_PERFORM, .line=2387, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
+    {.op=OP_PERFORM, .line=2388, .var=7, .var2=-1, .unit=RT_slot_of, .name="slot_of", .nargs=1, .args=A109_206},
+    {.op=OP_PERFORM, .line=2389, .var=-1, .var2=-1, .unit=RT_define, .name="define", .nargs=2, .args=A109_207},
+    {.op=OP_PERFORM, .line=2390, .var=-1, .var2=-1, .unit=RT_define, .name="define", .nargs=2, .args=A109_208},
+    {.op=OP_PERFORM, .line=2391, .var=-1, .var2=-1, .unit=RT_add_ins, .name="add_ins", .nargs=3, .args=A109_209},
+    {.op=OP_PERFORM, .line=2392, .var=-1, .var2=-1, .unit=RT_define, .name="define", .nargs=2, .args=A109_210},
+    {.op=OP_NOTE, .line=2393, .a=E1564, .b=E1563, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2394, .var=-1, .var2=-1, .unit=RT_inner_block, .name="inner_block", .nargs=1, .args=A109_212},
+    {.op=OP_PERFORM, .line=2395, .var=-1, .var2=-1, .unit=RT_define, .name="define", .nargs=2, .args=A109_213},
+    {.op=OP_NOTE, .line=2396, .a=E1569, .b=E1568, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_GIVEBACK, .line=2397, .a=E1570, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2399, .a=E1571, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2400, .var=-1, .var2=-1, .unit=RT_when_interrupt, .name="when_interrupt"},
+    {.op=OP_GIVEBACK, .line=2401, .a=E1572, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2403, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A109_219},
     {.op=OP_WAIT, .var=-1, .var2=-1, .unit=-1}
 };
 static int S109(World *w, Soul *s) {
@@ -16861,64 +16900,64 @@ static int S109(World *w, Soul *s) {
     case 48: return t_giveback(w, s, E1412(w, s));
     case 49: return t_jz(w, s, E1413(w, s), J109_9e);
     case 50: return t_perform(w, s, &I109[50]);
-    case 51: return t_perform(w, s, &I109[51]);
-    case 52: return t_perform(w, s, &I109[52]);
+    case 51: return t_let(w, s, 17, E1415(w, s));
+    case 52: return t_jz(w, s, E1416(w, s), J109_10e);
     case 53: return t_perform(w, s, &I109[53]);
-    case 54: return t_perform(w, s, &I109[54]);
-    case 55: return t_perform(w, s, &I109[55]);
+    case 54: return t_let(w, s, 17, E1418(w, s));
+    case 55: return t_jmp(w, s, J109_10x);
     case 56: return t_perform(w, s, &I109[56]);
     case 57: return t_perform(w, s, &I109[57]);
-    case 58: return t_giveback(w, s, E1421(w, s));
-    case 59: return t_jz(w, s, E1422(w, s), J109_10e);
+    case 58: return t_perform(w, s, &I109[58]);
+    case 59: return t_perform(w, s, &I109[59]);
     case 60: return t_perform(w, s, &I109[60]);
     case 61: return t_perform(w, s, &I109[61]);
     case 62: return t_perform(w, s, &I109[62]);
     case 63: return t_perform(w, s, &I109[63]);
-    case 64: return t_perform(w, s, &I109[64]);
-    case 65: return t_let(w, s, 17, E1426(w, s));
-    case 66: return t_let(w, s, 5, E1427(w, s));
-    case 67: return t_jz(w, s, E1428(w, s), J109_11e);
-    case 68: return t_let(w, s, 17, E1429(w, s));
-    case 69: return t_let(w, s, 5, E1430(w, s));
+    case 64: return t_giveback(w, s, E1426(w, s));
+    case 65: return t_jz(w, s, E1427(w, s), J109_11e);
+    case 66: return t_perform(w, s, &I109[66]);
+    case 67: return t_perform(w, s, &I109[67]);
+    case 68: return t_perform(w, s, &I109[68]);
+    case 69: return t_perform(w, s, &I109[69]);
     case 70: return t_perform(w, s, &I109[70]);
-    case 71: return t_perform(w, s, &I109[71]);
-    case 72: return t_giveback(w, s, E1434(w, s));
-    case 73: return t_jz(w, s, E1435(w, s), J109_12e);
-    case 74: return t_perform(w, s, &I109[74]);
-    case 75: return t_perform(w, s, &I109[75]);
+    case 71: return t_let(w, s, 19, E1431(w, s));
+    case 72: return t_let(w, s, 5, E1432(w, s));
+    case 73: return t_jz(w, s, E1433(w, s), J109_12e);
+    case 74: return t_let(w, s, 19, E1434(w, s));
+    case 75: return t_let(w, s, 5, E1435(w, s));
     case 76: return t_perform(w, s, &I109[76]);
     case 77: return t_perform(w, s, &I109[77]);
-    case 78: return t_perform(w, s, &I109[78]);
-    case 79: return t_giveback(w, s, E1439(w, s));
-    case 80: return t_jz(w, s, E1440(w, s), J109_13e);
-    case 81: return t_let(w, s, 20, E1441(w, s));
-    case 82: return t_let(w, s, 18, E1442(w, s));
+    case 78: return t_giveback(w, s, E1439(w, s));
+    case 79: return t_jz(w, s, E1440(w, s), J109_13e);
+    case 80: return t_perform(w, s, &I109[80]);
+    case 81: return t_perform(w, s, &I109[81]);
+    case 82: return t_perform(w, s, &I109[82]);
     case 83: return t_perform(w, s, &I109[83]);
-    case 84: return t_jz(w, s, E1444(w, s), J109_14e);
-    case 85: return t_let(w, s, 20, E1445(w, s));
-    case 86: return t_jmp(w, s, J109_14x);
-    case 87: return t_perform(w, s, &I109[87]);
-    case 88: return t_perform(w, s, &I109[88]);
+    case 84: return t_perform(w, s, &I109[84]);
+    case 85: return t_giveback(w, s, E1444(w, s));
+    case 86: return t_jz(w, s, E1445(w, s), J109_14e);
+    case 87: return t_let(w, s, 22, E1446(w, s));
+    case 88: return t_let(w, s, 20, E1447(w, s));
     case 89: return t_perform(w, s, &I109[89]);
-    case 90: return t_perform(w, s, &I109[90]);
-    case 91: return t_perform(w, s, &I109[91]);
-    case 92: return t_let(w, s, 22, E1449(w, s));
-    case 93: return t_jz(w, s, E1450(w, s), J109_15e);
+    case 90: return t_jz(w, s, E1449(w, s), J109_15e);
+    case 91: return t_let(w, s, 22, E1450(w, s));
+    case 92: return t_jmp(w, s, J109_15x);
+    case 93: return t_perform(w, s, &I109[93]);
     case 94: return t_perform(w, s, &I109[94]);
-    case 95: return t_jz(w, s, E1452(w, s), J109_16e);
+    case 95: return t_perform(w, s, &I109[95]);
     case 96: return t_perform(w, s, &I109[96]);
     case 97: return t_perform(w, s, &I109[97]);
-    case 98: return t_perform(w, s, &I109[98]);
-    case 99: return t_perform(w, s, &I109[99]);
+    case 98: return t_let(w, s, 24, E1454(w, s));
+    case 99: return t_jz(w, s, E1455(w, s), J109_16e);
     case 100: return t_perform(w, s, &I109[100]);
-    case 101: return t_giveback(w, s, E1457(w, s));
-    case 102: return t_jz(w, s, E1458(w, s), J109_17e);
+    case 101: return t_jz(w, s, E1457(w, s), J109_17e);
+    case 102: return t_perform(w, s, &I109[102]);
     case 103: return t_perform(w, s, &I109[103]);
     case 104: return t_perform(w, s, &I109[104]);
     case 105: return t_perform(w, s, &I109[105]);
-    case 106: return t_giveback(w, s, E1461(w, s));
-    case 107: return t_jz(w, s, E1462(w, s), J109_18e);
-    case 108: return t_perform(w, s, &I109[108]);
+    case 106: return t_perform(w, s, &I109[106]);
+    case 107: return t_giveback(w, s, E1462(w, s));
+    case 108: return t_jz(w, s, E1463(w, s), J109_18e);
     case 109: return t_perform(w, s, &I109[109]);
     case 110: return t_perform(w, s, &I109[110]);
     case 111: return t_perform(w, s, &I109[111]);
@@ -16926,131 +16965,137 @@ static int S109(World *w, Soul *s) {
     case 113: return t_jz(w, s, E1467(w, s), J109_19e);
     case 114: return t_perform(w, s, &I109[114]);
     case 115: return t_perform(w, s, &I109[115]);
-    case 116: return t_giveback(w, s, E1470(w, s));
-    case 117: return t_jz(w, s, E1471(w, s), J109_20e);
-    case 118: return t_perform(w, s, &I109[118]);
-    case 119: return t_perform(w, s, &I109[119]);
+    case 116: return t_perform(w, s, &I109[116]);
+    case 117: return t_perform(w, s, &I109[117]);
+    case 118: return t_giveback(w, s, E1471(w, s));
+    case 119: return t_jz(w, s, E1472(w, s), J109_20e);
     case 120: return t_perform(w, s, &I109[120]);
     case 121: return t_perform(w, s, &I109[121]);
-    case 122: return t_let(w, s, 25, E1474(w, s));
-    case 123: return t_perform(w, s, &I109[123]);
+    case 122: return t_giveback(w, s, E1475(w, s));
+    case 123: return t_jz(w, s, E1476(w, s), J109_21e);
     case 124: return t_perform(w, s, &I109[124]);
     case 125: return t_perform(w, s, &I109[125]);
     case 126: return t_perform(w, s, &I109[126]);
     case 127: return t_perform(w, s, &I109[127]);
-    case 128: return t_perform(w, s, &I109[128]);
+    case 128: return t_let(w, s, 27, E1479(w, s));
     case 129: return t_perform(w, s, &I109[129]);
     case 130: return t_perform(w, s, &I109[130]);
     case 131: return t_perform(w, s, &I109[131]);
-    case 132: return t_jz(w, s, E1487(w, s), J109_21e);
-    case 133: { Value v = E1489(w, s); Value k = E1488(w, s); return t_note(w, s, k, v); }
+    case 132: return t_perform(w, s, &I109[132]);
+    case 133: return t_perform(w, s, &I109[133]);
     case 134: return t_perform(w, s, &I109[134]);
     case 135: return t_perform(w, s, &I109[135]);
-    case 136: { Value v = E1494(w, s); Value k = E1493(w, s); return t_note(w, s, k, v); }
-    case 137: return t_giveback(w, s, E1495(w, s));
-    case 138: return t_jz(w, s, E1496(w, s), J109_22e);
-    case 139: return t_perform(w, s, &I109[139]);
+    case 136: return t_perform(w, s, &I109[136]);
+    case 137: return t_perform(w, s, &I109[137]);
+    case 138: return t_jz(w, s, E1492(w, s), J109_22e);
+    case 139: { Value v = E1494(w, s); Value k = E1493(w, s); return t_note(w, s, k, v); }
     case 140: return t_perform(w, s, &I109[140]);
-    case 141: return t_giveback(w, s, E1498(w, s));
-    case 142: return t_jz(w, s, E1499(w, s), J109_23e);
-    case 143: return t_perform(w, s, &I109[143]);
-    case 144: return t_perform(w, s, &I109[144]);
+    case 141: return t_perform(w, s, &I109[141]);
+    case 142: { Value v = E1499(w, s); Value k = E1498(w, s); return t_note(w, s, k, v); }
+    case 143: return t_giveback(w, s, E1500(w, s));
+    case 144: return t_jz(w, s, E1501(w, s), J109_23e);
     case 145: return t_perform(w, s, &I109[145]);
-    case 146: return t_giveback(w, s, E1502(w, s));
-    case 147: return t_jz(w, s, E1503(w, s), J109_24e);
-    case 148: return t_perform(w, s, &I109[148]);
+    case 146: return t_perform(w, s, &I109[146]);
+    case 147: return t_giveback(w, s, E1503(w, s));
+    case 148: return t_jz(w, s, E1504(w, s), J109_24e);
     case 149: return t_perform(w, s, &I109[149]);
     case 150: return t_perform(w, s, &I109[150]);
     case 151: return t_perform(w, s, &I109[151]);
     case 152: return t_giveback(w, s, E1507(w, s));
     case 153: return t_jz(w, s, E1508(w, s), J109_25e);
-    case 154: { Value v = E1510(w, s); Value k = E1509(w, s); return t_note(w, s, k, v); }
+    case 154: return t_perform(w, s, &I109[154]);
     case 155: return t_perform(w, s, &I109[155]);
     case 156: return t_perform(w, s, &I109[156]);
     case 157: return t_perform(w, s, &I109[157]);
-    case 158: return t_perform(w, s, &I109[158]);
-    case 159: return t_perform(w, s, &I109[159]);
-    case 160: return t_giveback(w, s, E1515(w, s));
-    case 161: return t_jz(w, s, E1516(w, s), J109_26e);
+    case 158: return t_giveback(w, s, E1512(w, s));
+    case 159: return t_jz(w, s, E1513(w, s), J109_26e);
+    case 160: { Value v = E1515(w, s); Value k = E1514(w, s); return t_note(w, s, k, v); }
+    case 161: return t_perform(w, s, &I109[161]);
     case 162: return t_perform(w, s, &I109[162]);
     case 163: return t_perform(w, s, &I109[163]);
     case 164: return t_perform(w, s, &I109[164]);
-    case 165: return t_jz(w, s, E1519(w, s), J109_27e);
-    case 166: return t_perform(w, s, &I109[166]);
-    case 167: return t_perform(w, s, &I109[167]);
+    case 165: return t_perform(w, s, &I109[165]);
+    case 166: return t_giveback(w, s, E1520(w, s));
+    case 167: return t_jz(w, s, E1521(w, s), J109_27e);
     case 168: return t_perform(w, s, &I109[168]);
     case 169: return t_perform(w, s, &I109[169]);
     case 170: return t_perform(w, s, &I109[170]);
-    case 171: return t_perform(w, s, &I109[171]);
-    case 172: return t_giveback(w, s, E1525(w, s));
-    case 173: return t_jz(w, s, E1526(w, s), J109_28e);
+    case 171: return t_jz(w, s, E1524(w, s), J109_28e);
+    case 172: return t_perform(w, s, &I109[172]);
+    case 173: return t_perform(w, s, &I109[173]);
     case 174: return t_perform(w, s, &I109[174]);
-    case 175: return t_let(w, s, 28, E1527(w, s));
-    case 176: return t_let(w, s, 25, E1528(w, s));
+    case 175: return t_perform(w, s, &I109[175]);
+    case 176: return t_perform(w, s, &I109[176]);
     case 177: return t_perform(w, s, &I109[177]);
-    case 178: return t_perform(w, s, &I109[178]);
-    case 179: return t_perform(w, s, &I109[179]);
-    case 180: { Value v = E1533(w, s); Value k = E1532(w, s); return t_note(w, s, k, v); }
-    case 181: return t_perform(w, s, &I109[181]);
-    case 182: return t_jz(w, s, E1534(w, s), J109_29e);
+    case 178: return t_giveback(w, s, E1530(w, s));
+    case 179: return t_jz(w, s, E1531(w, s), J109_29e);
+    case 180: return t_perform(w, s, &I109[180]);
+    case 181: return t_let(w, s, 30, E1532(w, s));
+    case 182: return t_let(w, s, 27, E1533(w, s));
     case 183: return t_perform(w, s, &I109[183]);
-    case 184: return t_jz(w, s, E1536(w, s), J109_30e);
+    case 184: return t_perform(w, s, &I109[184]);
     case 185: return t_perform(w, s, &I109[185]);
-    case 186: return t_perform(w, s, &I109[186]);
+    case 186: { Value v = E1538(w, s); Value k = E1537(w, s); return t_note(w, s, k, v); }
     case 187: return t_perform(w, s, &I109[187]);
-    case 188: return t_perform(w, s, &I109[188]);
-    case 189: return t_recall(w, s, &I109[189]);
-    case 190: return t_jmp(w, s, 182);
-    case 191: { Value v = E1540(w, s); Value k = E1539(w, s); return t_note(w, s, k, v); }
+    case 188: return t_jz(w, s, E1539(w, s), J109_30e);
+    case 189: return t_perform(w, s, &I109[189]);
+    case 190: return t_jz(w, s, E1541(w, s), J109_31e);
+    case 191: return t_perform(w, s, &I109[191]);
     case 192: return t_perform(w, s, &I109[192]);
-    case 193: { Value v = E1543(w, s); Value k = E1542(w, s); return t_note(w, s, k, v); }
+    case 193: return t_perform(w, s, &I109[193]);
     case 194: return t_perform(w, s, &I109[194]);
-    case 195: return t_perform(w, s, &I109[195]);
-    case 196: return t_perform(w, s, &I109[196]);
-    case 197: return t_perform(w, s, &I109[197]);
+    case 195: return t_recall(w, s, &I109[195]);
+    case 196: return t_jmp(w, s, 188);
+    case 197: { Value v = E1545(w, s); Value k = E1544(w, s); return t_note(w, s, k, v); }
     case 198: return t_perform(w, s, &I109[198]);
-    case 199: return t_perform(w, s, &I109[199]);
+    case 199: { Value v = E1548(w, s); Value k = E1547(w, s); return t_note(w, s, k, v); }
     case 200: return t_perform(w, s, &I109[200]);
     case 201: return t_perform(w, s, &I109[201]);
     case 202: return t_perform(w, s, &I109[202]);
     case 203: return t_perform(w, s, &I109[203]);
     case 204: return t_perform(w, s, &I109[204]);
-    case 205: { Value v = E1559(w, s); Value k = E1558(w, s); return t_note(w, s, k, v); }
+    case 205: return t_perform(w, s, &I109[205]);
     case 206: return t_perform(w, s, &I109[206]);
     case 207: return t_perform(w, s, &I109[207]);
-    case 208: { Value v = E1564(w, s); Value k = E1563(w, s); return t_note(w, s, k, v); }
-    case 209: return t_giveback(w, s, E1565(w, s));
-    case 210: return t_jz(w, s, E1566(w, s), J109_31e);
-    case 211: return t_perform(w, s, &I109[211]);
-    case 212: return t_giveback(w, s, E1567(w, s));
+    case 208: return t_perform(w, s, &I109[208]);
+    case 209: return t_perform(w, s, &I109[209]);
+    case 210: return t_perform(w, s, &I109[210]);
+    case 211: { Value v = E1564(w, s); Value k = E1563(w, s); return t_note(w, s, k, v); }
+    case 212: return t_perform(w, s, &I109[212]);
     case 213: return t_perform(w, s, &I109[213]);
+    case 214: { Value v = E1569(w, s); Value k = E1568(w, s); return t_note(w, s, k, v); }
+    case 215: return t_giveback(w, s, E1570(w, s));
+    case 216: return t_jz(w, s, E1571(w, s), J109_32e);
+    case 217: return t_perform(w, s, &I109[217]);
+    case 218: return t_giveback(w, s, E1572(w, s));
+    case 219: return t_perform(w, s, &I109[219]);
     }
     return 0;
 }
-static Value E1569(World *w, Soul *s) {
+static Value E1574(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("interrupt");
     return t1;
 }
-static const Expr A110_0[] = {E1569};
-static Value E1570(World *w, Soul *s) {
+static const Expr A110_0[] = {E1574};
+static Value E1575(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("when interrupt");
     return t1;
 }
-static Value E1571(World *w, Soul *s) {
+static Value E1576(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("the interrupts of a processor");
     return t1;
 }
-static const Expr A110_1[] = {E1570, E1571};
-static Value E1572(World *w, Soul *s) {
+static const Expr A110_1[] = {E1575, E1576};
+static Value E1577(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("pc");
     Value t2 = t_note_get(w, s, t1);
     return t2;
 }
-static Value E1573(World *w, Soul *s) {
+static Value E1578(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("%");
     Value t2 = t_var(w, s, 1);
@@ -17059,13 +17104,13 @@ static Value E1573(World *w, Soul *s) {
     Value t5 = t_bin(w, B_ADD, t3, t4);
     return t5;
 }
-static Value E1574(World *w, Soul *s) {
+static Value E1579(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 2);
     return t1;
 }
-static const Expr A110_6[] = {E1574};
-static Value E1575(World *w, Soul *s) {
+static const Expr A110_6[] = {E1579};
+static Value E1580(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("dur ");
     Value t2 = t_cstr("u");
@@ -17073,7 +17118,7 @@ static Value E1575(World *w, Soul *s) {
     Value t4 = t_bin(w, B_ADD, t1, t3);
     return t4;
 }
-static Value E1576(World *w, Soul *s) {
+static Value E1581(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("dur ");
     Value t2 = t_cstr("u");
@@ -17086,12 +17131,12 @@ static Value E1576(World *w, Soul *s) {
     Value t9 = t_bin(w, B_ADD, t7, t8);
     return t9;
 }
-static Value E1577(World *w, Soul *s) {
+static Value E1582(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("OP_INTERRUPT");
     return t1;
 }
-static Value E1578(World *w, Soul *s) {
+static Value E1583(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr(", .a=");
     Value t2 = t_var(w, s, 0);
@@ -17104,7 +17149,7 @@ static Value E1578(World *w, Soul *s) {
     Value t9 = t_bin(w, B_ADD, t7, t8);
     return t9;
 }
-static Value E1579(World *w, Soul *s) {
+static Value E1584(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("return t_interrupt(w, s, ");
     Value t2 = t_var(w, s, 4);
@@ -17113,25 +17158,25 @@ static Value E1579(World *w, Soul *s) {
     Value t5 = t_bin(w, B_ADD, t3, t4);
     return t5;
 }
-static const Expr A110_9[] = {E1577, E1578, E1579};
-static Value E1580(World *w, Soul *s) {
+static const Expr A110_9[] = {E1582, E1583, E1584};
+static Value E1585(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("end");
     return t1;
 }
-static const Expr A110_10[] = {E1580};
-static Value E1581(World *w, Soul *s) {
+static const Expr A110_10[] = {E1585};
+static Value E1586(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 1);
     return t1;
 }
-static const Expr A110_11[] = {E1581};
-static Value E1582(World *w, Soul *s) {
+static const Expr A110_11[] = {E1586};
+static Value E1587(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("j");
     return t1;
 }
-static Value E1583(World *w, Soul *s) {
+static Value E1588(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("j");
     Value t2 = t_note_get(w, s, t1);
@@ -17142,19 +17187,19 @@ static Value E1583(World *w, Soul *s) {
 static const char *const N110[] = {"e", "top", "seen", "slot", "at", 0};
 static const int P110[] = {-1};
 static const Ins I110[] = {
-    {.op=OP_PERFORM, .line=2404, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A110_0},
-    {.op=OP_PERFORM, .line=2405, .var=-1, .var2=-1, .unit=RT_needs_machine, .name="needs_machine", .nargs=2, .args=A110_1},
-    {.op=OP_PERFORM, .line=2406, .var=0, .var2=-1, .unit=RT_expr_fn, .name="expr_fn"},
-    {.op=OP_PERFORM, .line=2407, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
-    {.op=OP_LET, .line=2408, .a=E1572, .var=1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2409, .a=E1573, .var=2, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2410, .var=3, .var2=-1, .unit=RT_slot_of, .name="slot_of", .nargs=1, .args=A110_6},
-    {.op=OP_NOTE, .line=2411, .a=E1576, .b=E1575, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2412, .var=4, .var2=-1, .unit=RT_here, .name="here"},
-    {.op=OP_PERFORM, .line=2413, .var=-1, .var2=-1, .unit=RT_add_ins, .name="add_ins", .nargs=3, .args=A110_9},
-    {.op=OP_PERFORM, .line=2414, .var=-1, .var2=-1, .unit=RT_inner_block, .name="inner_block", .nargs=1, .args=A110_10},
-    {.op=OP_PERFORM, .line=2415, .var=-1, .var2=-1, .unit=RT_jmp_to, .name="jmp_to", .nargs=1, .args=A110_11},
-    {.op=OP_NOTE, .line=2416, .a=E1583, .b=E1582, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2412, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A110_0},
+    {.op=OP_PERFORM, .line=2413, .var=-1, .var2=-1, .unit=RT_needs_machine, .name="needs_machine", .nargs=2, .args=A110_1},
+    {.op=OP_PERFORM, .line=2414, .var=0, .var2=-1, .unit=RT_expr_fn, .name="expr_fn"},
+    {.op=OP_PERFORM, .line=2415, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
+    {.op=OP_LET, .line=2416, .a=E1577, .var=1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2417, .a=E1578, .var=2, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2418, .var=3, .var2=-1, .unit=RT_slot_of, .name="slot_of", .nargs=1, .args=A110_6},
+    {.op=OP_NOTE, .line=2419, .a=E1581, .b=E1580, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2420, .var=4, .var2=-1, .unit=RT_here, .name="here"},
+    {.op=OP_PERFORM, .line=2421, .var=-1, .var2=-1, .unit=RT_add_ins, .name="add_ins", .nargs=3, .args=A110_9},
+    {.op=OP_PERFORM, .line=2422, .var=-1, .var2=-1, .unit=RT_inner_block, .name="inner_block", .nargs=1, .args=A110_10},
+    {.op=OP_PERFORM, .line=2423, .var=-1, .var2=-1, .unit=RT_jmp_to, .name="jmp_to", .nargs=1, .args=A110_11},
+    {.op=OP_NOTE, .line=2424, .a=E1588, .b=E1587, .var=-1, .var2=-1, .unit=-1},
     {.op=OP_WAIT, .var=-1, .var2=-1, .unit=-1}
 };
 static int S110(World *w, Soul *s) {
@@ -17164,19 +17209,19 @@ static int S110(World *w, Soul *s) {
     case 1: return t_perform(w, s, &I110[1]);
     case 2: return t_perform(w, s, &I110[2]);
     case 3: return t_perform(w, s, &I110[3]);
-    case 4: return t_let(w, s, 1, E1572(w, s));
-    case 5: return t_let(w, s, 2, E1573(w, s));
+    case 4: return t_let(w, s, 1, E1577(w, s));
+    case 5: return t_let(w, s, 2, E1578(w, s));
     case 6: return t_perform(w, s, &I110[6]);
-    case 7: { Value v = E1576(w, s); Value k = E1575(w, s); return t_note(w, s, k, v); }
+    case 7: { Value v = E1581(w, s); Value k = E1580(w, s); return t_note(w, s, k, v); }
     case 8: return t_perform(w, s, &I110[8]);
     case 9: return t_perform(w, s, &I110[9]);
     case 10: return t_perform(w, s, &I110[10]);
     case 11: return t_perform(w, s, &I110[11]);
-    case 12: { Value v = E1583(w, s); Value k = E1582(w, s); return t_note(w, s, k, v); }
+    case 12: { Value v = E1588(w, s); Value k = E1587(w, s); return t_note(w, s, k, v); }
     }
     return 0;
 }
-static Value E1584(World *w, Soul *s) {
+static Value E1589(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("j");
     Value t2 = t_note_get(w, s, t1);
@@ -17185,13 +17230,13 @@ static Value E1584(World *w, Soul *s) {
     Value t5 = t_bin(w, B_GT, t2, t4);
     return t5;
 }
-static Value E1585(World *w, Soul *s) {
+static Value E1590(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("the program ends before an 'end'");
     return t1;
 }
-static const Expr A111_1[] = {E1585};
-static Value E1586(World *w, Soul *s) {
+static const Expr A111_1[] = {E1590};
+static Value E1591(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("tk ");
     Value t2 = t_cstr("j");
@@ -17217,12 +17262,12 @@ static Value E1586(World *w, Soul *s) {
     }
     return t10;
 }
-static Value E1587(World *w, Soul *s) {
+static Value E1592(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E1588(World *w, Soul *s) {
+static Value E1593(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("tv ");
     Value t2 = t_cstr("j");
@@ -17238,36 +17283,36 @@ static Value E1588(World *w, Soul *s) {
 static const char *const N111[] = {0};
 static const int P111[] = {-1};
 static const Ins I111[] = {
-    {.op=OP_JZ, .line=2420, .a=E1584, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2421, .var=-1, .var2=-1, .unit=RT_fail_plain, .name="fail_plain", .nargs=1, .args=A111_1},
-    {.op=OP_JZ, .line=2423, .a=E1586, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_GIVEBACK, .line=2424, .a=E1587, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_GIVEBACK, .line=2426, .a=E1588, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2428, .a=E1589, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2429, .var=-1, .var2=-1, .unit=RT_fail_plain, .name="fail_plain", .nargs=1, .args=A111_1},
+    {.op=OP_JZ, .line=2431, .a=E1591, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_GIVEBACK, .line=2432, .a=E1592, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_GIVEBACK, .line=2434, .a=E1593, .var=-1, .var2=-1, .unit=-1},
     {.op=OP_WAIT, .var=-1, .var2=-1, .unit=-1}
 };
 static int S111(World *w, Soul *s) {
     (void)w;
     switch (t_pc(s)) {
-    case 0: return t_jz(w, s, E1584(w, s), J111_1e);
+    case 0: return t_jz(w, s, E1589(w, s), J111_1e);
     case 1: return t_perform(w, s, &I111[1]);
-    case 2: return t_jz(w, s, E1586(w, s), J111_2e);
-    case 3: return t_giveback(w, s, E1587(w, s));
-    case 4: return t_giveback(w, s, E1588(w, s));
+    case 2: return t_jz(w, s, E1591(w, s), J111_2e);
+    case 3: return t_giveback(w, s, E1592(w, s));
+    case 4: return t_giveback(w, s, E1593(w, s));
     }
     return 0;
 }
-static Value E1589(World *w, Soul *s) {
+static Value E1594(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("u");
     Value t2 = t_note_get(w, s, t1);
     return t2;
 }
-static Value E1590(World *w, Soul *s) {
+static Value E1595(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     return t1;
 }
-static Value E1591(World *w, Soul *s) {
+static Value E1596(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 1);
     Value t2 = t_cstr("rn ");
@@ -17277,7 +17322,7 @@ static Value E1591(World *w, Soul *s) {
     Value t6 = t_bin(w, B_LE, t1, t5);
     return t6;
 }
-static Value E1592(World *w, Soul *s) {
+static Value E1597(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("rname ");
     Value t2 = t_var(w, s, 0);
@@ -17289,7 +17334,7 @@ static Value E1592(World *w, Soul *s) {
     Value t8 = t_note_get(w, s, t7);
     return t8;
 }
-static Value E1593(World *w, Soul *s) {
+static Value E1598(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 2);
     Value t2 = t_cstr("marks ");
@@ -17301,7 +17346,7 @@ static Value E1593(World *w, Soul *s) {
     Value t8 = t_bin(w, B_EQ, t6, t7);
     return t8;
 }
-static Value E1594(World *w, Soul *s) {
+static Value E1599(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("merr ");
     Value t2 = t_var(w, s, 0);
@@ -17311,14 +17356,14 @@ static Value E1594(World *w, Soul *s) {
     Value t6 = t_bin(w, B_EQ, t4, t5);
     return t6;
 }
-static Value E1595(World *w, Soul *s) {
+static Value E1600(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("merr ");
     Value t2 = t_var(w, s, 0);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E1596(World *w, Soul *s) {
+static Value E1601(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("rline ");
     Value t2 = t_var(w, s, 0);
@@ -17341,7 +17386,7 @@ static Value E1596(World *w, Soul *s) {
     Value t19 = t_bin(w, B_ADD, t17, t18);
     return t19;
 }
-static Value E1597(World *w, Soul *s) {
+static Value E1602(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("M");
     Value t2 = t_var(w, s, 0);
@@ -17352,20 +17397,20 @@ static Value E1597(World *w, Soul *s) {
     Value t7 = t_bin(w, B_ADD, t5, t6);
     return t7;
 }
-static Value E1598(World *w, Soul *s) {
+static Value E1603(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static const Expr A112_7[] = {E1597, E1598};
-static Value E1599(World *w, Soul *s) {
+static const Expr A112_7[] = {E1602, E1603};
+static Value E1604(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("marks ");
     Value t2 = t_var(w, s, 0);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E1600(World *w, Soul *s) {
+static Value E1605(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("marks ");
     Value t2 = t_var(w, s, 0);
@@ -17377,19 +17422,19 @@ static Value E1600(World *w, Soul *s) {
     Value t8 = t_bin(w, B_ADD, t6, t7);
     return t8;
 }
-static Value E1601(World *w, Soul *s) {
+static Value E1606(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 1);
     Value t2 = t_int(1LL);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E1602(World *w, Soul *s) {
+static Value E1607(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("");
     return t1;
 }
-static Value E1603(World *w, Soul *s) {
+static Value E1608(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("sl ");
     Value t2 = t_cstr("u");
@@ -17398,12 +17443,12 @@ static Value E1603(World *w, Soul *s) {
     Value t5 = t_note_get(w, s, t4);
     return t5;
 }
-static Value E1604(World *w, Soul *s) {
+static Value E1609(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     return t1;
 }
-static Value E1605(World *w, Soul *s) {
+static Value E1610(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 1);
     Value t2 = t_var(w, s, 4);
@@ -17411,7 +17456,7 @@ static Value E1605(World *w, Soul *s) {
     Value t4 = t_bin(w, B_LE, t1, t3);
     return t4;
 }
-static Value E1606(World *w, Soul *s) {
+static Value E1611(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 3);
     Value t2 = t_cstr("\"");
@@ -17424,14 +17469,14 @@ static Value E1606(World *w, Soul *s) {
     Value t9 = t_bin(w, B_ADD, t7, t8);
     return t9;
 }
-static Value E1607(World *w, Soul *s) {
+static Value E1612(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 1);
     Value t2 = t_int(1LL);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E1608(World *w, Soul *s) {
+static Value E1613(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("static const char *const N");
     Value t2 = t_cstr("u");
@@ -17445,8 +17490,8 @@ static Value E1608(World *w, Soul *s) {
     Value t10 = t_bin(w, B_ADD, t8, t9);
     return t10;
 }
-static const Expr A112_18[] = {E1608};
-static Value E1609(World *w, Soul *s) {
+static const Expr A112_18[] = {E1613};
+static Value E1614(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("static const int P");
     Value t2 = t_cstr("u");
@@ -17461,8 +17506,8 @@ static Value E1609(World *w, Soul *s) {
     Value t11 = t_bin(w, B_ADD, t9, t10);
     return t11;
 }
-static const Expr A112_21[] = {E1609};
-static Value E1610(World *w, Soul *s) {
+static const Expr A112_21[] = {E1614};
+static Value E1615(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("static const Ins I");
     Value t2 = t_cstr("u");
@@ -17472,13 +17517,13 @@ static Value E1610(World *w, Soul *s) {
     Value t6 = t_bin(w, B_ADD, t4, t5);
     return t6;
 }
-static const Expr A112_22[] = {E1610};
-static Value E1611(World *w, Soul *s) {
+static const Expr A112_22[] = {E1615};
+static Value E1616(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     return t1;
 }
-static Value E1612(World *w, Soul *s) {
+static Value E1617(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 1);
     Value t2 = t_cstr("in");
@@ -17486,7 +17531,7 @@ static Value E1612(World *w, Soul *s) {
     Value t4 = t_bin(w, B_LE, t1, t3);
     return t4;
 }
-static Value E1613(World *w, Soul *s) {
+static Value E1618(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("i ");
     Value t2 = t_var(w, s, 1);
@@ -17494,27 +17539,27 @@ static Value E1613(World *w, Soul *s) {
     Value t4 = t_note_get(w, s, t3);
     return t4;
 }
-static const Expr A112_25[] = {E1613};
-static Value E1614(World *w, Soul *s) {
+static const Expr A112_25[] = {E1618};
+static Value E1619(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 1);
     Value t2 = t_int(1LL);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E1615(World *w, Soul *s) {
+static Value E1620(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("    {.op=OP_WAIT, .var=-1, .var2=-1, .unit=-1}");
     return t1;
 }
-static const Expr A112_28[] = {E1615};
-static Value E1616(World *w, Soul *s) {
+static const Expr A112_28[] = {E1620};
+static Value E1621(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("};");
     return t1;
 }
-static const Expr A112_29[] = {E1616};
-static Value E1617(World *w, Soul *s) {
+static const Expr A112_29[] = {E1621};
+static Value E1622(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("static int S");
     Value t2 = t_cstr("u");
@@ -17524,25 +17569,25 @@ static Value E1617(World *w, Soul *s) {
     Value t6 = t_bin(w, B_ADD, t4, t5);
     return t6;
 }
-static const Expr A112_30[] = {E1617};
-static Value E1618(World *w, Soul *s) {
+static const Expr A112_30[] = {E1622};
+static Value E1623(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("    (void)w;");
     return t1;
 }
-static const Expr A112_31[] = {E1618};
-static Value E1619(World *w, Soul *s) {
+static const Expr A112_31[] = {E1623};
+static Value E1624(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("    switch (t_pc(s)) {");
     return t1;
 }
-static const Expr A112_32[] = {E1619};
-static Value E1620(World *w, Soul *s) {
+static const Expr A112_32[] = {E1624};
+static Value E1625(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     return t1;
 }
-static Value E1621(World *w, Soul *s) {
+static Value E1626(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 1);
     Value t2 = t_cstr("csn");
@@ -17550,7 +17595,7 @@ static Value E1621(World *w, Soul *s) {
     Value t4 = t_bin(w, B_LE, t1, t3);
     return t4;
 }
-static Value E1622(World *w, Soul *s) {
+static Value E1627(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("c ");
     Value t2 = t_var(w, s, 1);
@@ -17558,38 +17603,38 @@ static Value E1622(World *w, Soul *s) {
     Value t4 = t_note_get(w, s, t3);
     return t4;
 }
-static const Expr A112_35[] = {E1622};
-static Value E1623(World *w, Soul *s) {
+static const Expr A112_35[] = {E1627};
+static Value E1628(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 1);
     Value t2 = t_int(1LL);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E1624(World *w, Soul *s) {
+static Value E1629(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("    }");
     return t1;
 }
-static const Expr A112_38[] = {E1624};
-static Value E1625(World *w, Soul *s) {
+static const Expr A112_38[] = {E1629};
+static Value E1630(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("    return 0;");
     return t1;
 }
-static const Expr A112_39[] = {E1625};
-static Value E1626(World *w, Soul *s) {
+static const Expr A112_39[] = {E1630};
+static Value E1631(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("}");
     return t1;
 }
-static const Expr A112_40[] = {E1626};
-static Value E1627(World *w, Soul *s) {
+static const Expr A112_40[] = {E1631};
+static Value E1632(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("D_SOUL");
     return t1;
 }
-static Value E1628(World *w, Soul *s) {
+static Value E1633(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("udecl");
     Value t2 = t_note_get(w, s, t1);
@@ -17597,12 +17642,12 @@ static Value E1628(World *w, Soul *s) {
     Value t4 = t_bin(w, B_EQ, t2, t3);
     return t4;
 }
-static Value E1629(World *w, Soul *s) {
+static Value E1634(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("D_KIND");
     return t1;
 }
-static Value E1630(World *w, Soul *s) {
+static Value E1635(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("udecl");
     Value t2 = t_note_get(w, s, t1);
@@ -17610,36 +17655,36 @@ static Value E1630(World *w, Soul *s) {
     Value t4 = t_bin(w, B_EQ, t2, t3);
     return t4;
 }
-static Value E1631(World *w, Soul *s) {
+static Value E1636(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("D_RITUAL");
     return t1;
 }
-static Value E1632(World *w, Soul *s) {
+static Value E1637(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("u");
     Value t2 = t_note_get(w, s, t1);
     return t2;
 }
-static Value E1633(World *w, Soul *s) {
+static Value E1638(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("file of ");
     Value t2 = t_var(w, s, 6);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E1634(World *w, Soul *s) {
+static Value E1639(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("ufile");
     Value t2 = t_note_get(w, s, t1);
     return t2;
 }
-static Value E1635(World *w, Soul *s) {
+static Value E1640(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("0");
     return t1;
 }
-static Value E1636(World *w, Soul *s) {
+static Value E1641(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("ufile");
     Value t2 = t_note_get(w, s, t1);
@@ -17647,14 +17692,14 @@ static Value E1636(World *w, Soul *s) {
     Value t4 = t_bin(w, B_NE, t2, t3);
     return t4;
 }
-static Value E1637(World *w, Soul *s) {
+static Value E1642(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("ufile");
     Value t2 = t_note_get(w, s, t1);
     return t2;
 }
-static const Expr A112_50[] = {E1637};
-static Value E1638(World *w, Soul *s) {
+static const Expr A112_50[] = {E1642};
+static Value E1643(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("\"");
     Value t2 = t_var(w, s, 8);
@@ -17663,14 +17708,14 @@ static Value E1638(World *w, Soul *s) {
     Value t5 = t_bin(w, B_ADD, t3, t4);
     return t5;
 }
-static Value E1639(World *w, Soul *s) {
+static Value E1644(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("unit ");
     Value t2 = t_var(w, s, 6);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E1640(World *w, Soul *s) {
+static Value E1645(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("    {.decl=");
     Value t2 = t_var(w, s, 5);
@@ -17735,159 +17780,124 @@ static Value E1640(World *w, Soul *s) {
 static const char *const N112[] = {"u", "i", "moment", "names", "list", "decl", "u2", "origin", "quoted", 0};
 static const int P112[] = {-1};
 static const Ins I112[] = {
-    {.op=OP_LET, .line=2432, .a=E1589, .var=0, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2433, .a=E1590, .var=1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2434, .a=E1591, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2435, .a=E1592, .var=2, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2436, .a=E1593, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2437, .a=E1594, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2438, .a=E1596, .b=E1595, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2440, .var=-1, .var2=-1, .unit=RT_define, .name="define", .nargs=2, .args=A112_7},
-    {.op=OP_NOTE, .line=2441, .a=E1600, .b=E1599, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2443, .a=E1601, .var=1, .var2=-1, .unit=-1},
-    {.op=OP_JMP, .line=2434, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2445, .a=E1602, .var=3, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2446, .a=E1603, .var=4, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2447, .a=E1604, .var=1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2448, .a=E1605, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2449, .a=E1606, .var=3, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2450, .a=E1607, .var=1, .var2=-1, .unit=-1},
-    {.op=OP_JMP, .line=2448, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2452, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A112_18},
-    {.op=OP_PERFORM, .line=2453, .var=-1, .var2=-1, .unit=RT_durable_slots, .name="durable_slots"},
-    {.op=OP_PERFORM, .line=2454, .var=-1, .var2=-1, .unit=RT_fade_keep, .name="fade_keep"},
-    {.op=OP_PERFORM, .line=2455, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A112_21},
-    {.op=OP_PERFORM, .line=2456, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A112_22},
-    {.op=OP_LET, .line=2457, .a=E1611, .var=1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2458, .a=E1612, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2459, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A112_25},
-    {.op=OP_LET, .line=2460, .a=E1614, .var=1, .var2=-1, .unit=-1},
-    {.op=OP_JMP, .line=2458, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2462, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A112_28},
-    {.op=OP_PERFORM, .line=2463, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A112_29},
-    {.op=OP_PERFORM, .line=2464, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A112_30},
-    {.op=OP_PERFORM, .line=2465, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A112_31},
-    {.op=OP_PERFORM, .line=2466, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A112_32},
-    {.op=OP_LET, .line=2467, .a=E1620, .var=1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2468, .a=E1621, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2469, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A112_35},
-    {.op=OP_LET, .line=2470, .a=E1623, .var=1, .var2=-1, .unit=-1},
-    {.op=OP_JMP, .line=2468, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2472, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A112_38},
-    {.op=OP_PERFORM, .line=2473, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A112_39},
-    {.op=OP_PERFORM, .line=2474, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A112_40},
-    {.op=OP_LET, .line=2475, .a=E1627, .var=5, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2476, .a=E1628, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2477, .a=E1629, .var=5, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2479, .a=E1630, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2480, .a=E1631, .var=5, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2482, .a=E1632, .var=6, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2483, .a=E1634, .b=E1633, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2484, .a=E1635, .var=7, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2485, .a=E1636, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2486, .var=8, .var2=-1, .unit=RT_cquote, .name="cquote", .nargs=1, .args=A112_50},
-    {.op=OP_LET, .line=2487, .a=E1638, .var=7, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2489, .a=E1640, .b=E1639, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2440, .a=E1594, .var=0, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2441, .a=E1595, .var=1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2442, .a=E1596, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2443, .a=E1597, .var=2, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2444, .a=E1598, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2445, .a=E1599, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2446, .a=E1601, .b=E1600, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2448, .var=-1, .var2=-1, .unit=RT_define, .name="define", .nargs=2, .args=A112_7},
+    {.op=OP_NOTE, .line=2449, .a=E1605, .b=E1604, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2451, .a=E1606, .var=1, .var2=-1, .unit=-1},
+    {.op=OP_JMP, .line=2442, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2453, .a=E1607, .var=3, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2454, .a=E1608, .var=4, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2455, .a=E1609, .var=1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2456, .a=E1610, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2457, .a=E1611, .var=3, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2458, .a=E1612, .var=1, .var2=-1, .unit=-1},
+    {.op=OP_JMP, .line=2456, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2460, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A112_18},
+    {.op=OP_PERFORM, .line=2461, .var=-1, .var2=-1, .unit=RT_durable_slots, .name="durable_slots"},
+    {.op=OP_PERFORM, .line=2462, .var=-1, .var2=-1, .unit=RT_fade_keep, .name="fade_keep"},
+    {.op=OP_PERFORM, .line=2463, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A112_21},
+    {.op=OP_PERFORM, .line=2464, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A112_22},
+    {.op=OP_LET, .line=2465, .a=E1616, .var=1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2466, .a=E1617, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2467, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A112_25},
+    {.op=OP_LET, .line=2468, .a=E1619, .var=1, .var2=-1, .unit=-1},
+    {.op=OP_JMP, .line=2466, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2470, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A112_28},
+    {.op=OP_PERFORM, .line=2471, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A112_29},
+    {.op=OP_PERFORM, .line=2472, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A112_30},
+    {.op=OP_PERFORM, .line=2473, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A112_31},
+    {.op=OP_PERFORM, .line=2474, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A112_32},
+    {.op=OP_LET, .line=2475, .a=E1625, .var=1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2476, .a=E1626, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2477, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A112_35},
+    {.op=OP_LET, .line=2478, .a=E1628, .var=1, .var2=-1, .unit=-1},
+    {.op=OP_JMP, .line=2476, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2480, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A112_38},
+    {.op=OP_PERFORM, .line=2481, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A112_39},
+    {.op=OP_PERFORM, .line=2482, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A112_40},
+    {.op=OP_LET, .line=2483, .a=E1632, .var=5, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2484, .a=E1633, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2485, .a=E1634, .var=5, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2487, .a=E1635, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2488, .a=E1636, .var=5, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2490, .a=E1637, .var=6, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2491, .a=E1639, .b=E1638, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2492, .a=E1640, .var=7, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2493, .a=E1641, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2494, .var=8, .var2=-1, .unit=RT_cquote, .name="cquote", .nargs=1, .args=A112_50},
+    {.op=OP_LET, .line=2495, .a=E1643, .var=7, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2497, .a=E1645, .b=E1644, .var=-1, .var2=-1, .unit=-1},
     {.op=OP_WAIT, .var=-1, .var2=-1, .unit=-1}
 };
 static int S112(World *w, Soul *s) {
     (void)w;
     switch (t_pc(s)) {
-    case 0: return t_let(w, s, 0, E1589(w, s));
-    case 1: return t_let(w, s, 1, E1590(w, s));
-    case 2: return t_jz(w, s, E1591(w, s), J112_1e);
-    case 3: return t_let(w, s, 2, E1592(w, s));
-    case 4: return t_jz(w, s, E1593(w, s), J112_2e);
-    case 5: return t_jz(w, s, E1594(w, s), J112_3e);
-    case 6: { Value v = E1596(w, s); Value k = E1595(w, s); return t_note(w, s, k, v); }
+    case 0: return t_let(w, s, 0, E1594(w, s));
+    case 1: return t_let(w, s, 1, E1595(w, s));
+    case 2: return t_jz(w, s, E1596(w, s), J112_1e);
+    case 3: return t_let(w, s, 2, E1597(w, s));
+    case 4: return t_jz(w, s, E1598(w, s), J112_2e);
+    case 5: return t_jz(w, s, E1599(w, s), J112_3e);
+    case 6: { Value v = E1601(w, s); Value k = E1600(w, s); return t_note(w, s, k, v); }
     case 7: return t_perform(w, s, &I112[7]);
-    case 8: { Value v = E1600(w, s); Value k = E1599(w, s); return t_note(w, s, k, v); }
-    case 9: return t_let(w, s, 1, E1601(w, s));
+    case 8: { Value v = E1605(w, s); Value k = E1604(w, s); return t_note(w, s, k, v); }
+    case 9: return t_let(w, s, 1, E1606(w, s));
     case 10: return t_jmp(w, s, 2);
-    case 11: return t_let(w, s, 3, E1602(w, s));
-    case 12: return t_let(w, s, 4, E1603(w, s));
-    case 13: return t_let(w, s, 1, E1604(w, s));
-    case 14: return t_jz(w, s, E1605(w, s), J112_4e);
-    case 15: return t_let(w, s, 3, E1606(w, s));
-    case 16: return t_let(w, s, 1, E1607(w, s));
+    case 11: return t_let(w, s, 3, E1607(w, s));
+    case 12: return t_let(w, s, 4, E1608(w, s));
+    case 13: return t_let(w, s, 1, E1609(w, s));
+    case 14: return t_jz(w, s, E1610(w, s), J112_4e);
+    case 15: return t_let(w, s, 3, E1611(w, s));
+    case 16: return t_let(w, s, 1, E1612(w, s));
     case 17: return t_jmp(w, s, 14);
     case 18: return t_perform(w, s, &I112[18]);
     case 19: return t_perform(w, s, &I112[19]);
     case 20: return t_perform(w, s, &I112[20]);
     case 21: return t_perform(w, s, &I112[21]);
     case 22: return t_perform(w, s, &I112[22]);
-    case 23: return t_let(w, s, 1, E1611(w, s));
-    case 24: return t_jz(w, s, E1612(w, s), J112_5e);
+    case 23: return t_let(w, s, 1, E1616(w, s));
+    case 24: return t_jz(w, s, E1617(w, s), J112_5e);
     case 25: return t_perform(w, s, &I112[25]);
-    case 26: return t_let(w, s, 1, E1614(w, s));
+    case 26: return t_let(w, s, 1, E1619(w, s));
     case 27: return t_jmp(w, s, 24);
     case 28: return t_perform(w, s, &I112[28]);
     case 29: return t_perform(w, s, &I112[29]);
     case 30: return t_perform(w, s, &I112[30]);
     case 31: return t_perform(w, s, &I112[31]);
     case 32: return t_perform(w, s, &I112[32]);
-    case 33: return t_let(w, s, 1, E1620(w, s));
-    case 34: return t_jz(w, s, E1621(w, s), J112_6e);
+    case 33: return t_let(w, s, 1, E1625(w, s));
+    case 34: return t_jz(w, s, E1626(w, s), J112_6e);
     case 35: return t_perform(w, s, &I112[35]);
-    case 36: return t_let(w, s, 1, E1623(w, s));
+    case 36: return t_let(w, s, 1, E1628(w, s));
     case 37: return t_jmp(w, s, 34);
     case 38: return t_perform(w, s, &I112[38]);
     case 39: return t_perform(w, s, &I112[39]);
     case 40: return t_perform(w, s, &I112[40]);
-    case 41: return t_let(w, s, 5, E1627(w, s));
-    case 42: return t_jz(w, s, E1628(w, s), J112_7e);
-    case 43: return t_let(w, s, 5, E1629(w, s));
-    case 44: return t_jz(w, s, E1630(w, s), J112_8e);
-    case 45: return t_let(w, s, 5, E1631(w, s));
-    case 46: return t_let(w, s, 6, E1632(w, s));
-    case 47: { Value v = E1634(w, s); Value k = E1633(w, s); return t_note(w, s, k, v); }
-    case 48: return t_let(w, s, 7, E1635(w, s));
-    case 49: return t_jz(w, s, E1636(w, s), J112_9e);
+    case 41: return t_let(w, s, 5, E1632(w, s));
+    case 42: return t_jz(w, s, E1633(w, s), J112_7e);
+    case 43: return t_let(w, s, 5, E1634(w, s));
+    case 44: return t_jz(w, s, E1635(w, s), J112_8e);
+    case 45: return t_let(w, s, 5, E1636(w, s));
+    case 46: return t_let(w, s, 6, E1637(w, s));
+    case 47: { Value v = E1639(w, s); Value k = E1638(w, s); return t_note(w, s, k, v); }
+    case 48: return t_let(w, s, 7, E1640(w, s));
+    case 49: return t_jz(w, s, E1641(w, s), J112_9e);
     case 50: return t_perform(w, s, &I112[50]);
-    case 51: return t_let(w, s, 7, E1638(w, s));
-    case 52: { Value v = E1640(w, s); Value k = E1639(w, s); return t_note(w, s, k, v); }
+    case 51: return t_let(w, s, 7, E1643(w, s));
+    case 52: { Value v = E1645(w, s); Value k = E1644(w, s); return t_note(w, s, k, v); }
     }
     return 0;
 }
-static Value E1641(World *w, Soul *s) {
+static Value E1646(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("durable field");
     return t1;
-}
-static Value E1642(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_cstr("");
-    return t1;
-}
-static Value E1643(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_cstr("dur ");
-    Value t2 = t_cstr("u");
-    Value t3 = t_note_get(w, s, t2);
-    Value t4 = t_bin(w, B_ADD, t1, t3);
-    Value t5 = t_note_get(w, s, t4);
-    return t5;
-}
-static Value E1644(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_var(w, s, 0);
-    Value t2 = t_cstr("");
-    Value t3 = t_bin(w, B_EQ, t1, t2);
-    return t3;
-}
-static Value E1645(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_int(0LL);
-    return t1;
-}
-static Value E1646(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_cstr("sl ");
-    Value t2 = t_cstr("u");
-    Value t3 = t_note_get(w, s, t2);
-    Value t4 = t_bin(w, B_ADD, t1, t3);
-    Value t5 = t_note_get(w, s, t4);
-    return t5;
 }
 static Value E1647(World *w, Soul *s) {
     (void)w; (void)s;
@@ -17896,10 +17906,45 @@ static Value E1647(World *w, Soul *s) {
 }
 static Value E1648(World *w, Soul *s) {
     (void)w; (void)s;
+    Value t1 = t_cstr("dur ");
+    Value t2 = t_cstr("u");
+    Value t3 = t_note_get(w, s, t2);
+    Value t4 = t_bin(w, B_ADD, t1, t3);
+    Value t5 = t_note_get(w, s, t4);
+    return t5;
+}
+static Value E1649(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_var(w, s, 0);
+    Value t2 = t_cstr("");
+    Value t3 = t_bin(w, B_EQ, t1, t2);
+    return t3;
+}
+static Value E1650(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_int(0LL);
+    return t1;
+}
+static Value E1651(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_cstr("sl ");
+    Value t2 = t_cstr("u");
+    Value t3 = t_note_get(w, s, t2);
+    Value t4 = t_bin(w, B_ADD, t1, t3);
+    Value t5 = t_note_get(w, s, t4);
+    return t5;
+}
+static Value E1652(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_cstr("");
+    return t1;
+}
+static Value E1653(World *w, Soul *s) {
+    (void)w; (void)s;
     Value t1 = t_int(1LL);
     return t1;
 }
-static Value E1649(World *w, Soul *s) {
+static Value E1654(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 3);
     Value t2 = t_var(w, s, 1);
@@ -17907,12 +17952,12 @@ static Value E1649(World *w, Soul *s) {
     Value t4 = t_bin(w, B_LE, t1, t3);
     return t4;
 }
-static Value E1650(World *w, Soul *s) {
+static Value E1655(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("0, ");
     return t1;
 }
-static Value E1651(World *w, Soul *s) {
+static Value E1656(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 3);
     Value t2 = t_var(w, s, 1);
@@ -17923,19 +17968,19 @@ static Value E1651(World *w, Soul *s) {
     Value t7 = t_bin(w, B_GT, t5, t6);
     return t7;
 }
-static Value E1652(World *w, Soul *s) {
+static Value E1657(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("1, ");
     return t1;
 }
-static Value E1653(World *w, Soul *s) {
+static Value E1658(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 2);
     Value t2 = t_var(w, s, 4);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E1654(World *w, Soul *s) {
+static Value E1659(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 3);
     Value t2 = t_int(1LL);
@@ -17943,7 +17988,7 @@ static Value E1654(World *w, Soul *s) {
     return t3;
 }
 static const int V113_13[] = {0, 1, 2};
-static Value E1655(World *w, Soul *s) {
+static Value E1660(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("static const unsigned char DU");
     Value t2 = t_cstr("u");
@@ -17957,13 +18002,13 @@ static Value E1655(World *w, Soul *s) {
     Value t10 = t_bin(w, B_ADD, t8, t9);
     return t10;
 }
-static const Expr A113_15[] = {E1655};
-static Value E1656(World *w, Soul *s) {
+static const Expr A113_15[] = {E1660};
+static Value E1661(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("durable field");
     return t1;
 }
-static Value E1657(World *w, Soul *s) {
+static Value E1662(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr(", .durable=DU");
     Value t2 = t_cstr("u");
@@ -17974,66 +18019,66 @@ static Value E1657(World *w, Soul *s) {
 static const char *const N113[] = {"kept", "list", "flags", "i", "flag", 0};
 static const int P113[] = {-1};
 static const Ins I113[] = {
-    {.op=OP_NOTE, .line=2495, .a=E1642, .b=E1641, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2496, .a=E1643, .var=0, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2497, .a=E1644, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_GIVEBACK, .line=2498, .a=E1645, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2500, .a=E1646, .var=1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2501, .a=E1647, .var=2, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2502, .a=E1648, .var=3, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2503, .a=E1649, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2504, .a=E1650, .var=4, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2505, .a=E1651, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2506, .a=E1652, .var=4, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2508, .a=E1653, .var=2, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2509, .a=E1654, .var=3, .var2=-1, .unit=-1},
-    {.op=OP_RECALL, .line=2510, .var=-1, .var2=-1, .unit=-1, .nvars=3, .vars=V113_13},
-    {.op=OP_JMP, .line=2503, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2512, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A113_15},
-    {.op=OP_NOTE, .line=2513, .a=E1657, .b=E1656, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2503, .a=E1647, .b=E1646, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2504, .a=E1648, .var=0, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2505, .a=E1649, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_GIVEBACK, .line=2506, .a=E1650, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2508, .a=E1651, .var=1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2509, .a=E1652, .var=2, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2510, .a=E1653, .var=3, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2511, .a=E1654, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2512, .a=E1655, .var=4, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2513, .a=E1656, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2514, .a=E1657, .var=4, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2516, .a=E1658, .var=2, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2517, .a=E1659, .var=3, .var2=-1, .unit=-1},
+    {.op=OP_RECALL, .line=2518, .var=-1, .var2=-1, .unit=-1, .nvars=3, .vars=V113_13},
+    {.op=OP_JMP, .line=2511, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2520, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A113_15},
+    {.op=OP_NOTE, .line=2521, .a=E1662, .b=E1661, .var=-1, .var2=-1, .unit=-1},
     {.op=OP_WAIT, .var=-1, .var2=-1, .unit=-1}
 };
 static int S113(World *w, Soul *s) {
     (void)w;
     switch (t_pc(s)) {
-    case 0: { Value v = E1642(w, s); Value k = E1641(w, s); return t_note(w, s, k, v); }
-    case 1: return t_let(w, s, 0, E1643(w, s));
-    case 2: return t_jz(w, s, E1644(w, s), J113_1e);
-    case 3: return t_giveback(w, s, E1645(w, s));
-    case 4: return t_let(w, s, 1, E1646(w, s));
-    case 5: return t_let(w, s, 2, E1647(w, s));
-    case 6: return t_let(w, s, 3, E1648(w, s));
-    case 7: return t_jz(w, s, E1649(w, s), J113_2e);
-    case 8: return t_let(w, s, 4, E1650(w, s));
-    case 9: return t_jz(w, s, E1651(w, s), J113_3e);
-    case 10: return t_let(w, s, 4, E1652(w, s));
-    case 11: return t_let(w, s, 2, E1653(w, s));
-    case 12: return t_let(w, s, 3, E1654(w, s));
+    case 0: { Value v = E1647(w, s); Value k = E1646(w, s); return t_note(w, s, k, v); }
+    case 1: return t_let(w, s, 0, E1648(w, s));
+    case 2: return t_jz(w, s, E1649(w, s), J113_1e);
+    case 3: return t_giveback(w, s, E1650(w, s));
+    case 4: return t_let(w, s, 1, E1651(w, s));
+    case 5: return t_let(w, s, 2, E1652(w, s));
+    case 6: return t_let(w, s, 3, E1653(w, s));
+    case 7: return t_jz(w, s, E1654(w, s), J113_2e);
+    case 8: return t_let(w, s, 4, E1655(w, s));
+    case 9: return t_jz(w, s, E1656(w, s), J113_3e);
+    case 10: return t_let(w, s, 4, E1657(w, s));
+    case 11: return t_let(w, s, 2, E1658(w, s));
+    case 12: return t_let(w, s, 3, E1659(w, s));
     case 13: return t_recall(w, s, &I113[13]);
     case 14: return t_jmp(w, s, 7);
     case 15: return t_perform(w, s, &I113[15]);
-    case 16: { Value v = E1657(w, s); Value k = E1656(w, s); return t_note(w, s, k, v); }
+    case 16: { Value v = E1662(w, s); Value k = E1661(w, s); return t_note(w, s, k, v); }
     }
     return 0;
 }
-static Value E1658(World *w, Soul *s) {
+static Value E1663(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("j");
     Value t2 = t_note_get(w, s, t1);
     return t2;
 }
-static Value E1659(World *w, Soul *s) {
+static Value E1664(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     return t1;
 }
-static const Expr A114_1[] = {E1659};
-static Value E1660(World *w, Soul *s) {
+static const Expr A114_1[] = {E1664};
+static Value E1665(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("hl");
     return t1;
 }
-static Value E1661(World *w, Soul *s) {
+static Value E1666(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("ln ");
     Value t2 = t_var(w, s, 0);
@@ -18041,49 +18086,49 @@ static Value E1661(World *w, Soul *s) {
     Value t4 = t_note_get(w, s, t3);
     return t4;
 }
-static Value E1662(World *w, Soul *s) {
+static Value E1667(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("written");
     return t1;
 }
-static const Expr A114_3[] = {E1662};
-static Value E1663(World *w, Soul *s) {
+static const Expr A114_3[] = {E1667};
+static Value E1668(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 1);
     return t1;
 }
-static Value E1664(World *w, Soul *s) {
+static Value E1669(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("by");
     return t1;
 }
-static const Expr A114_5[] = {E1664};
-static Value E1665(World *w, Soul *s) {
+static const Expr A114_5[] = {E1669};
+static Value E1670(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 2);
     return t1;
 }
-static const Expr A114_7[] = {E1665};
-static Value E1666(World *w, Soul *s) {
+static const Expr A114_7[] = {E1670};
+static Value E1671(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 3);
     Value t2 = t_cstr("str");
     Value t3 = t_bin(w, B_NE, t1, t2);
     return t3;
 }
-static Value E1667(World *w, Soul *s) {
+static Value E1672(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("written by needs a name, in quotes");
     return t1;
 }
-static const Expr A114_9[] = {E1667};
-static Value E1668(World *w, Soul *s) {
+static const Expr A114_9[] = {E1672};
+static Value E1673(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 2);
     return t1;
 }
-static const Expr A114_10[] = {E1668};
-static Value E1669(World *w, Soul *s) {
+static const Expr A114_10[] = {E1673};
+static Value E1674(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("lf ");
     Value t2 = t_var(w, s, 0);
@@ -18093,7 +18138,7 @@ static Value E1669(World *w, Soul *s) {
     Value t6 = t_bin(w, B_EQ, t4, t5);
     return t6;
 }
-static Value E1670(World *w, Soul *s) {
+static Value E1675(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("author");
     Value t2 = t_note_get(w, s, t1);
@@ -18101,197 +18146,169 @@ static Value E1670(World *w, Soul *s) {
     Value t4 = t_bin(w, B_NE, t2, t3);
     return t4;
 }
-static Value E1671(World *w, Soul *s) {
+static Value E1676(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("a program says who wrote it once");
     return t1;
 }
-static const Expr A114_13[] = {E1671};
-static Value E1672(World *w, Soul *s) {
+static const Expr A114_13[] = {E1676};
+static Value E1677(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("author");
     return t1;
 }
-static Value E1673(World *w, Soul *s) {
+static Value E1678(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 4);
     return t1;
 }
-static Value E1674(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_cstr("j");
-    return t1;
-}
-static Value E1675(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_var(w, s, 0);
-    Value t2 = t_int(1LL);
-    Value t3 = t_bin(w, B_ADD, t1, t2);
-    return t3;
-}
-static Value E1676(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_int(0LL);
-    return t1;
-}
-static Value E1677(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_cstr("core");
-    return t1;
-}
-static const Expr A114_18[] = {E1677};
-static Value E1678(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_var(w, s, 5);
-    return t1;
-}
 static Value E1679(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("core");
+    Value t1 = t_cstr("j");
     return t1;
 }
 static Value E1680(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_int(1LL);
-    return t1;
+    Value t1 = t_var(w, s, 0);
+    Value t2 = t_int(1LL);
+    Value t3 = t_bin(w, B_ADD, t1, t2);
+    return t3;
 }
 static Value E1681(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("j");
+    Value t1 = t_int(0LL);
     return t1;
 }
 static Value E1682(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_var(w, s, 0);
-    Value t2 = t_int(1LL);
-    Value t3 = t_bin(w, B_ADD, t1, t2);
-    return t3;
+    Value t1 = t_cstr("core");
+    return t1;
 }
+static const Expr A114_18[] = {E1682};
 static Value E1683(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_int(0LL);
+    Value t1 = t_var(w, s, 5);
     return t1;
 }
 static Value E1684(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("deterministic");
+    Value t1 = t_cstr("core");
     return t1;
 }
-static const Expr A114_24[] = {E1684};
 static Value E1685(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_var(w, s, 6);
-    return t1;
-}
-static Value E1686(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_cstr("deterministic");
-    return t1;
-}
-static Value E1687(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     return t1;
 }
-static Value E1688(World *w, Soul *s) {
+static Value E1686(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("j");
     return t1;
 }
-static Value E1689(World *w, Soul *s) {
+static Value E1687(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     Value t2 = t_int(1LL);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E1690(World *w, Soul *s) {
+static Value E1688(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E1691(World *w, Soul *s) {
+static Value E1689(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("learn");
+    Value t1 = t_cstr("deterministic");
     return t1;
 }
-static const Expr A114_30[] = {E1691};
+static const Expr A114_24[] = {E1689};
+static Value E1690(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_var(w, s, 6);
+    return t1;
+}
+static Value E1691(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_cstr("deterministic");
+    return t1;
+}
 static Value E1692(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_var(w, s, 7);
+    Value t1 = t_int(1LL);
     return t1;
 }
 static Value E1693(World *w, Soul *s) {
     (void)w; (void)s;
+    Value t1 = t_cstr("j");
+    return t1;
+}
+static Value E1694(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_var(w, s, 0);
+    Value t2 = t_int(1LL);
+    Value t3 = t_bin(w, B_ADD, t1, t2);
+    return t3;
+}
+static Value E1695(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_int(0LL);
+    return t1;
+}
+static Value E1696(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_cstr("learn");
+    return t1;
+}
+static const Expr A114_30[] = {E1696};
+static Value E1697(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_var(w, s, 7);
+    return t1;
+}
+static Value E1698(World *w, Soul *s) {
+    (void)w; (void)s;
     Value t1 = t_var(w, s, 2);
     return t1;
 }
-static const Expr A114_33[] = {E1693};
-static Value E1694(World *w, Soul *s) {
+static const Expr A114_33[] = {E1698};
+static Value E1699(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 3);
     Value t2 = t_cstr("str");
     Value t3 = t_bin(w, B_NE, t1, t2);
     return t3;
 }
-static Value E1695(World *w, Soul *s) {
+static Value E1700(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("learn needs the name of a file, in quotes");
     return t1;
 }
-static const Expr A114_35[] = {E1695};
-static Value E1696(World *w, Soul *s) {
+static const Expr A114_35[] = {E1700};
+static Value E1701(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 2);
     return t1;
 }
-static const Expr A114_36[] = {E1696};
-static Value E1697(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_cstr("j");
-    return t1;
-}
-static Value E1698(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_var(w, s, 0);
-    Value t2 = t_int(1LL);
-    Value t3 = t_bin(w, B_ADD, t1, t2);
-    return t3;
-}
-static Value E1699(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_var(w, s, 8);
-    return t1;
-}
-static const Expr A114_39[] = {E1699};
-static Value E1700(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_int(0LL);
-    return t1;
-}
-static Value E1701(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_cstr("use");
-    return t1;
-}
-static const Expr A114_41[] = {E1701};
+static const Expr A114_36[] = {E1701};
 static Value E1702(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_var(w, s, 9);
+    Value t1 = t_cstr("j");
     return t1;
 }
 static Value E1703(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("j");
-    return t1;
-}
-static Value E1704(World *w, Soul *s) {
-    (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     Value t2 = t_int(1LL);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
+static Value E1704(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_var(w, s, 8);
+    return t1;
+}
+static const Expr A114_39[] = {E1704};
 static Value E1705(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
@@ -18299,407 +18316,435 @@ static Value E1705(World *w, Soul *s) {
 }
 static Value E1706(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_var(w, s, 0);
+    Value t1 = t_cstr("use");
     return t1;
 }
-static const Expr A114_46[] = {E1706};
+static const Expr A114_41[] = {E1706};
 static Value E1707(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("");
+    Value t1 = t_var(w, s, 9);
     return t1;
 }
 static Value E1708(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("soul");
+    Value t1 = t_cstr("j");
     return t1;
 }
-static const Expr A114_48[] = {E1708};
 static Value E1709(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_var(w, s, 11);
-    return t1;
+    Value t1 = t_var(w, s, 0);
+    Value t2 = t_int(1LL);
+    Value t3 = t_bin(w, B_ADD, t1, t2);
+    return t3;
 }
 static Value E1710(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("soul");
+    Value t1 = t_int(0LL);
     return t1;
 }
 static Value E1711(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("kind");
+    Value t1 = t_var(w, s, 0);
     return t1;
 }
-static const Expr A114_52[] = {E1711};
+static const Expr A114_46[] = {E1711};
 static Value E1712(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_var(w, s, 11);
+    Value t1 = t_cstr("");
     return t1;
 }
 static Value E1713(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("kind");
+    Value t1 = t_cstr("soul");
     return t1;
 }
+static const Expr A114_48[] = {E1713};
 static Value E1714(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_cstr("ritual");
-    return t1;
-}
-static const Expr A114_56[] = {E1714};
-static Value E1715(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 11);
     return t1;
 }
+static Value E1715(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_cstr("soul");
+    return t1;
+}
 static Value E1716(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_cstr("kind");
+    return t1;
+}
+static const Expr A114_52[] = {E1716};
+static Value E1717(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_var(w, s, 11);
+    return t1;
+}
+static Value E1718(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_cstr("kind");
+    return t1;
+}
+static Value E1719(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("ritual");
     return t1;
 }
-static Value E1717(World *w, Soul *s) {
+static const Expr A114_56[] = {E1719};
+static Value E1720(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_var(w, s, 11);
+    return t1;
+}
+static Value E1721(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_cstr("ritual");
+    return t1;
+}
+static Value E1722(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 10);
     Value t2 = t_cstr("");
     Value t3 = t_bin(w, B_EQ, t1, t2);
     return t3;
 }
-static Value E1718(World *w, Soul *s) {
+static Value E1723(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("everything must belong to a soul, a kind of soul or a ritual");
     return t1;
 }
-static const Expr A114_60[] = {E1718};
-static Value E1719(World *w, Soul *s) {
+static const Expr A114_60[] = {E1723};
+static Value E1724(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 10);
     Value t2 = t_cstr("soul");
     Value t3 = t_bin(w, B_EQ, t1, t2);
     return t3;
 }
-static Value E1720(World *w, Soul *s) {
+static Value E1725(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("units");
     Value t2 = t_note_get(w, s, t1);
     return t2;
 }
-static Value E1721(World *w, Soul *s) {
+static Value E1726(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("units");
     return t1;
 }
-static Value E1722(World *w, Soul *s) {
+static Value E1727(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 13);
     Value t2 = t_int(1LL);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E1723(World *w, Soul *s) {
+static Value E1728(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("u");
     return t1;
 }
-static Value E1724(World *w, Soul *s) {
+static Value E1729(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 13);
     return t1;
 }
-static Value E1725(World *w, Soul *s) {
+static Value E1730(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("uname");
     return t1;
 }
-static Value E1726(World *w, Soul *s) {
+static Value E1731(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 12);
     return t1;
 }
-static Value E1727(World *w, Soul *s) {
+static Value E1732(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("udecl");
     return t1;
 }
-static Value E1728(World *w, Soul *s) {
+static Value E1733(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 10);
     return t1;
 }
-static Value E1729(World *w, Soul *s) {
+static Value E1734(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("pc");
     return t1;
 }
-static Value E1730(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_int(0LL);
-    return t1;
-}
-static Value E1731(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_cstr("in");
-    return t1;
-}
-static Value E1732(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_int(0LL);
-    return t1;
-}
-static Value E1733(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_cstr("csn");
-    return t1;
-}
-static Value E1734(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_int(0LL);
-    return t1;
-}
 static Value E1735(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("labels");
+    Value t1 = t_int(0LL);
     return t1;
 }
 static Value E1736(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_int(0LL);
+    Value t1 = t_cstr("in");
     return t1;
 }
 static Value E1737(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_int(0LL);
+    return t1;
+}
+static Value E1738(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_cstr("csn");
+    return t1;
+}
+static Value E1739(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_int(0LL);
+    return t1;
+}
+static Value E1740(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_cstr("labels");
+    return t1;
+}
+static Value E1741(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_int(0LL);
+    return t1;
+}
+static Value E1742(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("sl ");
     Value t2 = t_var(w, s, 13);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E1738(World *w, Soul *s) {
+static Value E1743(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("");
     return t1;
 }
-static Value E1739(World *w, Soul *s) {
+static Value E1744(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("as ");
     Value t2 = t_var(w, s, 13);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E1740(World *w, Soul *s) {
+static Value E1745(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("");
     return t1;
 }
-static Value E1741(World *w, Soul *s) {
+static Value E1746(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("reads ");
     Value t2 = t_var(w, s, 13);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E1742(World *w, Soul *s) {
+static Value E1747(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_list_new(w);
     return t1;
 }
-static Value E1743(World *w, Soul *s) {
+static Value E1748(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("sc ");
     Value t2 = t_var(w, s, 13);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E1744(World *w, Soul *s) {
+static Value E1749(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E1745(World *w, Soul *s) {
+static Value E1750(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("dur ");
     Value t2 = t_var(w, s, 13);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E1746(World *w, Soul *s) {
+static Value E1751(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("");
     return t1;
 }
-static Value E1747(World *w, Soul *s) {
+static Value E1752(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("marks ");
     Value t2 = t_var(w, s, 13);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E1748(World *w, Soul *s) {
+static Value E1753(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("");
     return t1;
 }
-static Value E1749(World *w, Soul *s) {
+static Value E1754(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("merr ");
     Value t2 = t_var(w, s, 13);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E1750(World *w, Soul *s) {
+static Value E1755(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("");
     return t1;
 }
-static Value E1751(World *w, Soul *s) {
+static Value E1756(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("rn ");
     Value t2 = t_var(w, s, 13);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E1752(World *w, Soul *s) {
+static Value E1757(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E1753(World *w, Soul *s) {
+static Value E1758(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("script ");
     Value t2 = t_var(w, s, 13);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E1754(World *w, Soul *s) {
+static Value E1759(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_list_new(w);
     return t1;
 }
-static Value E1755(World *w, Soul *s) {
+static Value E1760(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("hearts ");
     Value t2 = t_var(w, s, 13);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E1756(World *w, Soul *s) {
+static Value E1761(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_list_new(w);
     return t1;
 }
-static Value E1757(World *w, Soul *s) {
+static Value E1762(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("heart lines ");
     Value t2 = t_var(w, s, 13);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E1758(World *w, Soul *s) {
+static Value E1763(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_list_new(w);
     return t1;
 }
-static Value E1759(World *w, Soul *s) {
+static Value E1764(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("takes back ");
     Value t2 = t_var(w, s, 13);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E1760(World *w, Soul *s) {
+static Value E1765(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E1761(World *w, Soul *s) {
+static Value E1766(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("unknown ");
     Value t2 = t_var(w, s, 13);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E1762(World *w, Soul *s) {
+static Value E1767(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E1763(World *w, Soul *s) {
+static Value E1768(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("kind of ");
     Value t2 = t_var(w, s, 13);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E1764(World *w, Soul *s) {
+static Value E1769(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 10);
     return t1;
 }
-static Value E1765(World *w, Soul *s) {
+static Value E1770(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("name of ");
     Value t2 = t_var(w, s, 13);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E1766(World *w, Soul *s) {
+static Value E1771(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 12);
     return t1;
 }
-static Value E1767(World *w, Soul *s) {
+static Value E1772(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("depth");
     return t1;
 }
-static Value E1768(World *w, Soul *s) {
+static Value E1773(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E1769(World *w, Soul *s) {
+static Value E1774(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("params");
     return t1;
 }
-static Value E1770(World *w, Soul *s) {
+static Value E1775(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("");
     return t1;
 }
-static Value E1771(World *w, Soul *s) {
+static Value E1776(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("nparams");
     return t1;
 }
-static Value E1772(World *w, Soul *s) {
+static Value E1777(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E1773(World *w, Soul *s) {
+static Value E1778(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 10);
     Value t2 = t_cstr("ritual");
     Value t3 = t_bin(w, B_EQ, t1, t2);
     return t3;
 }
-static Value E1774(World *w, Soul *s) {
+static Value E1779(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 14);
     Value t2 = t_cstr("");
     Value t3 = t_bin(w, B_NE, t1, t2);
     return t3;
 }
-static Value E1775(World *w, Soul *s) {
+static Value E1780(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 15);
     return t1;
 }
-static const Expr A114_96[] = {E1775};
-static Value E1776(World *w, Soul *s) {
+static const Expr A114_96[] = {E1780};
+static Value E1781(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("params");
     return t1;
 }
-static Value E1777(World *w, Soul *s) {
+static Value E1782(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("params");
     Value t2 = t_note_get(w, s, t1);
@@ -18709,12 +18754,12 @@ static Value E1777(World *w, Soul *s) {
     Value t6 = t_bin(w, B_ADD, t4, t5);
     return t6;
 }
-static Value E1778(World *w, Soul *s) {
+static Value E1783(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("nparams");
     return t1;
 }
-static Value E1779(World *w, Soul *s) {
+static Value E1784(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("nparams");
     Value t2 = t_note_get(w, s, t1);
@@ -18722,42 +18767,16 @@ static Value E1779(World *w, Soul *s) {
     Value t4 = t_bin(w, B_ADD, t2, t3);
     return t4;
 }
-static Value E1780(World *w, Soul *s) {
+static Value E1785(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr(",");
     return t1;
 }
-static const Expr A114_99[] = {E1780};
+static const Expr A114_99[] = {E1785};
 static const int V114_101[] = {0, 10, 12, 13};
-static Value E1781(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_cstr("ustyle");
-    return t1;
-}
-static Value E1782(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_int(0LL);
-    return t1;
-}
-static Value E1783(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_cstr("uplace");
-    return t1;
-}
-static Value E1784(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_cstr("");
-    return t1;
-}
-static Value E1785(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_cstr("is");
-    return t1;
-}
-static const Expr A114_105[] = {E1785};
 static Value E1786(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_int(0LL);
+    Value t1 = t_cstr("ustyle");
     return t1;
 }
 static Value E1787(World *w, Soul *s) {
@@ -18765,144 +18784,170 @@ static Value E1787(World *w, Soul *s) {
     Value t1 = t_int(0LL);
     return t1;
 }
-static const int V114_108[] = {0, 10, 12, 13};
 static Value E1788(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_var(w, s, 18);
+    Value t1 = t_cstr("uplace");
     return t1;
 }
 static Value E1789(World *w, Soul *s) {
     (void)w; (void)s;
+    Value t1 = t_cstr("");
+    return t1;
+}
+static Value E1790(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_cstr("is");
+    return t1;
+}
+static const Expr A114_105[] = {E1790};
+static Value E1791(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_int(0LL);
+    return t1;
+}
+static Value E1792(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_int(0LL);
+    return t1;
+}
+static const int V114_108[] = {0, 10, 12, 13};
+static Value E1793(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_var(w, s, 18);
+    return t1;
+}
+static Value E1794(World *w, Soul *s) {
+    (void)w; (void)s;
     Value t1 = t_cstr("heart");
     return t1;
 }
-static const Expr A114_110[] = {E1789};
-static Value E1790(World *w, Soul *s) {
+static const Expr A114_110[] = {E1794};
+static Value E1795(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 21);
     return t1;
 }
-static Value E1791(World *w, Soul *s) {
+static Value E1796(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 10);
     Value t2 = t_cstr("soul");
     Value t3 = t_bin(w, B_NE, t1, t2);
     return t3;
 }
-static Value E1792(World *w, Soul *s) {
+static Value E1797(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("only a soul can serve as heart");
     return t1;
 }
-static const Expr A114_113[] = {E1792};
+static const Expr A114_113[] = {E1797};
 static const int V114_114[] = {0, 10, 12, 13};
-static Value E1793(World *w, Soul *s) {
+static Value E1798(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("uplace");
     return t1;
 }
-static Value E1794(World *w, Soul *s) {
+static Value E1799(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr(", .liveness=1");
     return t1;
 }
-static Value E1795(World *w, Soul *s) {
+static Value E1800(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E1796(World *w, Soul *s) {
+static Value E1801(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("on");
     return t1;
 }
-static const Expr A114_117[] = {E1796};
-static Value E1797(World *w, Soul *s) {
+static const Expr A114_117[] = {E1801};
+static Value E1802(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("elsewhere");
     return t1;
 }
-static const Expr A114_119[] = {E1797};
-static Value E1798(World *w, Soul *s) {
+static const Expr A114_119[] = {E1802};
+static Value E1803(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("on");
     return t1;
 }
-static const Expr A114_120[] = {E1798};
-static Value E1799(World *w, Soul *s) {
+static const Expr A114_120[] = {E1803};
+static Value E1804(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 19);
     return t1;
 }
-static Value E1800(World *w, Soul *s) {
+static Value E1805(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     return t1;
 }
-static Value E1801(World *w, Soul *s) {
+static Value E1806(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 10);
     return t1;
 }
-static Value E1802(World *w, Soul *s) {
+static Value E1807(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 12);
     return t1;
 }
-static Value E1803(World *w, Soul *s) {
+static Value E1808(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 13);
     return t1;
 }
-static const Expr A114_122[] = {E1800, E1801, E1802, E1803};
-static Value E1804(World *w, Soul *s) {
+static const Expr A114_122[] = {E1805, E1806, E1807, E1808};
+static Value E1809(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
 static const int V114_124[] = {0, 10, 12, 13};
-static Value E1805(World *w, Soul *s) {
+static Value E1810(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("fc");
     return t1;
 }
-static Value E1806(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_int(0LL);
-    return t1;
-}
-static Value E1807(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_var(w, s, 20);
-    return t1;
-}
-static Value E1808(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_var(w, s, 10);
-    return t1;
-}
-static Value E1809(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_var(w, s, 12);
-    return t1;
-}
-static const Expr A114_127[] = {E1808, E1809};
-static Value E1810(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_int(0LL);
-    return t1;
-}
 static Value E1811(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_var(w, s, 18);
+    Value t1 = t_int(0LL);
     return t1;
 }
 static Value E1812(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("anxious avoidant secure eros ludus storge pragma mania agape");
+    Value t1 = t_var(w, s, 20);
     return t1;
 }
 static Value E1813(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_var(w, s, 10);
+    return t1;
+}
+static Value E1814(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_var(w, s, 12);
+    return t1;
+}
+static const Expr A114_127[] = {E1813, E1814};
+static Value E1815(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_int(0LL);
+    return t1;
+}
+static Value E1816(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_var(w, s, 18);
+    return t1;
+}
+static Value E1817(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_cstr("anxious avoidant secure eros ludus storge pragma mania agape");
+    return t1;
+}
+static Value E1818(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_list_new(w);
     Value t2 = t_int(1LL);
@@ -18925,44 +18970,44 @@ static Value E1813(World *w, Soul *s) {
     t_list_push(w, t1, t10);
     return t1;
 }
-static Value E1814(World *w, Soul *s) {
+static Value E1819(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     return t1;
 }
-static Value E1815(World *w, Soul *s) {
+static Value E1820(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 24);
     return t1;
 }
-static Value E1816(World *w, Soul *s) {
+static Value E1821(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 25);
     Value t2 = t_var(w, s, 22);
     Value t3 = t_place(w, t1, t2);
     return t3;
 }
-static Value E1817(World *w, Soul *s) {
+static Value E1822(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 26);
     Value t2 = t_int(0LL);
     Value t3 = t_bin(w, B_EQ, t1, t2);
     return t3;
 }
-static Value E1818(World *w, Soul *s) {
+static Value E1823(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("there is no such way to love: ");
     Value t2 = t_var(w, s, 25);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static const Expr A114_137[] = {E1818};
-static Value E1819(World *w, Soul *s) {
+static const Expr A114_137[] = {E1823};
+static Value E1824(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("ustyle");
     return t1;
 }
-static Value E1820(World *w, Soul *s) {
+static Value E1825(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("ustyle");
     Value t2 = t_note_get(w, s, t1);
@@ -18972,37 +19017,37 @@ static Value E1820(World *w, Soul *s) {
     Value t6 = t_bin(w, B_ADD, t2, t5);
     return t6;
 }
-static Value E1821(World *w, Soul *s) {
+static Value E1826(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("and");
     return t1;
 }
-static const Expr A114_139[] = {E1821};
+static const Expr A114_139[] = {E1826};
 static const int V114_140[] = {0, 10, 12, 13, 22, 23};
-static Value E1822(World *w, Soul *s) {
+static Value E1827(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("j");
     return t1;
 }
-static Value E1823(World *w, Soul *s) {
+static Value E1828(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     Value t2 = t_int(1LL);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E1824(World *w, Soul *s) {
+static Value E1829(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("end");
     return t1;
 }
-static const Expr A114_144[] = {E1824};
-static Value E1825(World *w, Soul *s) {
+static const Expr A114_144[] = {E1829};
+static Value E1830(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("j");
     return t1;
 }
-static Value E1826(World *w, Soul *s) {
+static Value E1831(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("j");
     Value t2 = t_note_get(w, s, t1);
@@ -19010,7 +19055,7 @@ static Value E1826(World *w, Soul *s) {
     Value t4 = t_bin(w, B_ADD, t2, t3);
     return t4;
 }
-static Value E1827(World *w, Soul *s) {
+static Value E1832(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 10);
     Value t2 = t_cstr(":");
@@ -19024,13 +19069,13 @@ static Value E1827(World *w, Soul *s) {
     Value t10 = t_bin(w, B_GT, t8, t9);
     return t10;
 }
-static Value E1828(World *w, Soul *s) {
+static Value E1833(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     return t1;
 }
-static const Expr A114_147[] = {E1828};
-static Value E1829(World *w, Soul *s) {
+static const Expr A114_147[] = {E1833};
+static Value E1834(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("there is already a ");
     Value t2 = t_var(w, s, 10);
@@ -19041,13 +19086,13 @@ static Value E1829(World *w, Soul *s) {
     Value t7 = t_bin(w, B_ADD, t5, t6);
     return t7;
 }
-static const Expr A114_148[] = {E1829};
-static Value E1830(World *w, Soul *s) {
+static const Expr A114_148[] = {E1834};
+static Value E1835(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("declared");
     return t1;
 }
-static Value E1831(World *w, Soul *s) {
+static Value E1836(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("declared");
     Value t2 = t_note_get(w, s, t1);
@@ -19061,7 +19106,7 @@ static Value E1831(World *w, Soul *s) {
     Value t10 = t_bin(w, B_ADD, t8, t9);
     return t10;
 }
-static Value E1832(World *w, Soul *s) {
+static Value E1837(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 10);
     Value t2 = t_cstr("ritual");
@@ -19078,33 +19123,33 @@ static Value E1832(World *w, Soul *s) {
     }
     return t4;
 }
-static Value E1833(World *w, Soul *s) {
+static Value E1838(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     return t1;
 }
-static const Expr A114_151[] = {E1833};
-static Value E1834(World *w, Soul *s) {
+static const Expr A114_151[] = {E1838};
+static Value E1839(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("there is already a C function called ");
     Value t2 = t_var(w, s, 12);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static const Expr A114_152[] = {E1834};
-static Value E1835(World *w, Soul *s) {
+static const Expr A114_152[] = {E1839};
+static Value E1840(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 10);
     Value t2 = t_cstr("soul");
     Value t3 = t_bin(w, B_EQ, t1, t2);
     return t3;
 }
-static Value E1836(World *w, Soul *s) {
+static Value E1841(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("souls");
     return t1;
 }
-static Value E1837(World *w, Soul *s) {
+static Value E1842(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("souls");
     Value t2 = t_note_get(w, s, t1);
@@ -19112,40 +19157,40 @@ static Value E1837(World *w, Soul *s) {
     Value t4 = t_bin(w, B_ADD, t2, t3);
     return t4;
 }
-static Value E1838(World *w, Soul *s) {
+static Value E1843(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 10);
     Value t2 = t_cstr("kind");
     Value t3 = t_bin(w, B_EQ, t1, t2);
     return t3;
 }
-static Value E1839(World *w, Soul *s) {
+static Value E1844(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("K ");
     Value t2 = t_var(w, s, 12);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E1840(World *w, Soul *s) {
+static Value E1845(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 13);
     return t1;
 }
-static Value E1841(World *w, Soul *s) {
+static Value E1846(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 10);
     Value t2 = t_cstr("ritual");
     Value t3 = t_bin(w, B_EQ, t1, t2);
     return t3;
 }
-static Value E1842(World *w, Soul *s) {
+static Value E1847(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("RT ");
     Value t2 = t_var(w, s, 12);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E1843(World *w, Soul *s) {
+static Value E1848(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 13);
     return t1;
@@ -19153,358 +19198,358 @@ static Value E1843(World *w, Soul *s) {
 static const char *const N114[] = {"j", "signed", "k", "kd", "who_wrote", "heart_of_it", "steady", "learning", "wanted", "using", "decl", "yes", "name", "u", "pk", "param", "slot", "comma", "styled", "away", "placed", "duty", "ways", "flags", "more", "way", "at", 0};
 static const int P114[] = {-1};
 static const Ins I114[] = {
-    {.op=OP_LET, .line=2517, .a=E1658, .var=0, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2518, .var=-1, .var2=-1, .unit=RT_open_line, .name="open_line", .nargs=1, .args=A114_1},
-    {.op=OP_NOTE, .line=2519, .a=E1661, .b=E1660, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2520, .var=1, .var2=-1, .unit=RT_is_word, .name="is_word", .nargs=1, .args=A114_3},
-    {.op=OP_JZ, .line=2521, .a=E1663, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2522, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A114_5},
-    {.op=OP_PERFORM, .line=2523, .var=2, .var2=-1, .unit=RT_take_token, .name="take_token"},
-    {.op=OP_PERFORM, .line=2524, .var=3, .var2=-1, .unit=RT_kind_of, .name="kind_of", .nargs=1, .args=A114_7},
-    {.op=OP_JZ, .line=2525, .a=E1666, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2526, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A114_9},
-    {.op=OP_PERFORM, .line=2528, .var=4, .var2=-1, .unit=RT_value_of, .name="value_of", .nargs=1, .args=A114_10},
-    {.op=OP_JZ, .line=2529, .a=E1669, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2530, .a=E1670, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2531, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A114_13},
-    {.op=OP_NOTE, .line=2533, .a=E1673, .b=E1672, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2535, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
-    {.op=OP_NOTE, .line=2536, .a=E1675, .b=E1674, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_GIVEBACK, .line=2537, .a=E1676, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2539, .var=5, .var2=-1, .unit=RT_is_word, .name="is_word", .nargs=1, .args=A114_18},
-    {.op=OP_JZ, .line=2540, .a=E1678, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2541, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
-    {.op=OP_NOTE, .line=2542, .a=E1680, .b=E1679, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2543, .a=E1682, .b=E1681, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_GIVEBACK, .line=2544, .a=E1683, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2546, .var=6, .var2=-1, .unit=RT_is_word, .name="is_word", .nargs=1, .args=A114_24},
-    {.op=OP_JZ, .line=2547, .a=E1685, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2548, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
-    {.op=OP_NOTE, .line=2549, .a=E1687, .b=E1686, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2550, .a=E1689, .b=E1688, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_GIVEBACK, .line=2551, .a=E1690, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2553, .var=7, .var2=-1, .unit=RT_is_word, .name="is_word", .nargs=1, .args=A114_30},
-    {.op=OP_JZ, .line=2554, .a=E1692, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2555, .var=2, .var2=-1, .unit=RT_take_token, .name="take_token"},
-    {.op=OP_PERFORM, .line=2556, .var=3, .var2=-1, .unit=RT_kind_of, .name="kind_of", .nargs=1, .args=A114_33},
-    {.op=OP_JZ, .line=2557, .a=E1694, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2558, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A114_35},
-    {.op=OP_PERFORM, .line=2560, .var=8, .var2=-1, .unit=RT_value_of, .name="value_of", .nargs=1, .args=A114_36},
-    {.op=OP_PERFORM, .line=2561, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
-    {.op=OP_NOTE, .line=2562, .a=E1698, .b=E1697, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2563, .var=-1, .var2=-1, .unit=RT_learn_file, .name="learn_file", .nargs=1, .args=A114_39},
-    {.op=OP_GIVEBACK, .line=2564, .a=E1700, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2566, .var=9, .var2=-1, .unit=RT_is_word, .name="is_word", .nargs=1, .args=A114_41},
-    {.op=OP_JZ, .line=2567, .a=E1702, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2568, .var=-1, .var2=-1, .unit=RT_use_c_function, .name="use_c_function"},
-    {.op=OP_NOTE, .line=2569, .a=E1704, .b=E1703, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_GIVEBACK, .line=2570, .a=E1705, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2572, .var=-1, .var2=-1, .unit=RT_unit_file, .name="unit_file", .nargs=1, .args=A114_46},
-    {.op=OP_LET, .line=2573, .a=E1707, .var=10, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2574, .var=11, .var2=-1, .unit=RT_is_word, .name="is_word", .nargs=1, .args=A114_48},
-    {.op=OP_JZ, .line=2575, .a=E1709, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2576, .a=E1710, .var=10, .var2=-1, .unit=-1},
-    {.op=OP_JMP, .line=2575, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2578, .var=11, .var2=-1, .unit=RT_is_word, .name="is_word", .nargs=1, .args=A114_52},
-    {.op=OP_JZ, .line=2579, .a=E1712, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2580, .a=E1713, .var=10, .var2=-1, .unit=-1},
-    {.op=OP_JMP, .line=2579, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2582, .var=11, .var2=-1, .unit=RT_is_word, .name="is_word", .nargs=1, .args=A114_56},
-    {.op=OP_JZ, .line=2583, .a=E1715, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2584, .a=E1716, .var=10, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2588, .a=E1717, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2589, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A114_60},
-    {.op=OP_JZ, .line=2591, .a=E1719, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2592, .var=12, .var2=-1, .unit=RT_a_soul_name, .name="a_soul_name"},
-    {.op=OP_JMP, .line=2591, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2594, .var=12, .var2=-1, .unit=RT_a_name, .name="a_name"},
-    {.op=OP_LET, .line=2596, .a=E1720, .var=13, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2597, .a=E1722, .b=E1721, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2598, .a=E1724, .b=E1723, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2599, .a=E1726, .b=E1725, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2600, .a=E1728, .b=E1727, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2601, .a=E1730, .b=E1729, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2602, .a=E1732, .b=E1731, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2603, .a=E1734, .b=E1733, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2604, .a=E1736, .b=E1735, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2605, .a=E1738, .b=E1737, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2606, .a=E1740, .b=E1739, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2607, .a=E1742, .b=E1741, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2608, .a=E1744, .b=E1743, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2609, .a=E1746, .b=E1745, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2610, .a=E1748, .b=E1747, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2611, .a=E1750, .b=E1749, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2612, .a=E1752, .b=E1751, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2613, .a=E1754, .b=E1753, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2614, .a=E1756, .b=E1755, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2615, .a=E1758, .b=E1757, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2616, .a=E1760, .b=E1759, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2617, .a=E1762, .b=E1761, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2618, .a=E1764, .b=E1763, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2619, .a=E1766, .b=E1765, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2620, .a=E1768, .b=E1767, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2621, .a=E1770, .b=E1769, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2622, .a=E1772, .b=E1771, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2623, .a=E1773, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2624, .var=14, .var2=-1, .unit=RT_peek_kind, .name="peek_kind"},
-    {.op=OP_JZ, .line=2625, .a=E1774, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2626, .var=15, .var2=-1, .unit=RT_a_name, .name="a_name"},
-    {.op=OP_PERFORM, .line=2627, .var=16, .var2=-1, .unit=RT_slot_of, .name="slot_of", .nargs=1, .args=A114_96},
-    {.op=OP_NOTE, .line=2628, .a=E1777, .b=E1776, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2629, .a=E1779, .b=E1778, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2630, .var=17, .var2=-1, .unit=RT_is_op, .name="is_op", .nargs=1, .args=A114_99},
-    {.op=OP_PERFORM, .line=2631, .var=14, .var2=-1, .unit=RT_peek_kind, .name="peek_kind"},
-    {.op=OP_RECALL, .line=2632, .var=-1, .var2=-1, .unit=-1, .nvars=4, .vars=V114_101},
-    {.op=OP_JMP, .line=2625, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2635, .a=E1782, .b=E1781, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2636, .a=E1784, .b=E1783, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2637, .var=18, .var2=-1, .unit=RT_is_word, .name="is_word", .nargs=1, .args=A114_105},
-    {.op=OP_LET, .line=2638, .a=E1786, .var=19, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2639, .a=E1787, .var=20, .var2=-1, .unit=-1},
-    {.op=OP_RECALL, .line=2640, .var=-1, .var2=-1, .unit=-1, .nvars=4, .vars=V114_108},
-    {.op=OP_JZ, .line=2641, .a=E1788, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2642, .var=21, .var2=-1, .unit=RT_is_word, .name="is_word", .nargs=1, .args=A114_110},
-    {.op=OP_JZ, .line=2643, .a=E1790, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2644, .a=E1791, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2645, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A114_113},
-    {.op=OP_RECALL, .line=2647, .var=-1, .var2=-1, .unit=-1, .nvars=4, .vars=V114_114},
-    {.op=OP_NOTE, .line=2648, .a=E1794, .b=E1793, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2649, .a=E1795, .var=18, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2650, .var=20, .var2=-1, .unit=RT_is_word, .name="is_word", .nargs=1, .args=A114_117},
-    {.op=OP_JMP, .line=2643, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2652, .var=19, .var2=-1, .unit=RT_is_word, .name="is_word", .nargs=1, .args=A114_119},
-    {.op=OP_PERFORM, .line=2653, .var=20, .var2=-1, .unit=RT_is_word, .name="is_word", .nargs=1, .args=A114_120},
-    {.op=OP_JZ, .line=2656, .a=E1799, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2657, .var=-1, .var2=-1, .unit=RT_elsewhere_soul, .name="elsewhere_soul", .nargs=4, .args=A114_122},
-    {.op=OP_GIVEBACK, .line=2658, .a=E1804, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_RECALL, .line=2660, .var=-1, .var2=-1, .unit=-1, .nvars=4, .vars=V114_124},
-    {.op=OP_NOTE, .line=2661, .a=E1806, .b=E1805, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2662, .a=E1807, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2663, .var=-1, .var2=-1, .unit=RT_soul_placement, .name="soul_placement", .nargs=2, .args=A114_127},
-    {.op=OP_LET, .line=2664, .a=E1810, .var=18, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2666, .a=E1811, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2667, .a=E1812, .var=22, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2668, .a=E1813, .var=23, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2669, .a=E1814, .var=24, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2670, .a=E1815, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2671, .var=25, .var2=-1, .unit=RT_a_word, .name="a_word"},
-    {.op=OP_LET, .line=2672, .a=E1816, .var=26, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2673, .a=E1817, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2674, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A114_137},
-    {.op=OP_NOTE, .line=2676, .a=E1820, .b=E1819, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2677, .var=24, .var2=-1, .unit=RT_is_word, .name="is_word", .nargs=1, .args=A114_139},
-    {.op=OP_RECALL, .line=2678, .var=-1, .var2=-1, .unit=-1, .nvars=6, .vars=V114_140},
-    {.op=OP_JMP, .line=2670, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2681, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
-    {.op=OP_NOTE, .line=2682, .a=E1823, .b=E1822, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2683, .var=-1, .var2=-1, .unit=RT_block, .name="block", .nargs=1, .args=A114_144},
-    {.op=OP_NOTE, .line=2684, .a=E1826, .b=E1825, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2685, .a=E1827, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2686, .var=-1, .var2=-1, .unit=RT_open_line, .name="open_line", .nargs=1, .args=A114_147},
-    {.op=OP_PERFORM, .line=2687, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A114_148},
-    {.op=OP_NOTE, .line=2689, .a=E1831, .b=E1830, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2690, .a=E1832, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2691, .var=-1, .var2=-1, .unit=RT_open_line, .name="open_line", .nargs=1, .args=A114_151},
-    {.op=OP_PERFORM, .line=2692, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A114_152},
-    {.op=OP_JZ, .line=2694, .a=E1835, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2695, .a=E1837, .b=E1836, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2697, .a=E1838, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2698, .a=E1840, .b=E1839, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2700, .a=E1841, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2701, .a=E1843, .b=E1842, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2703, .var=-1, .var2=-1, .unit=RT_finish_unit, .name="finish_unit"},
+    {.op=OP_LET, .line=2525, .a=E1663, .var=0, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2526, .var=-1, .var2=-1, .unit=RT_open_line, .name="open_line", .nargs=1, .args=A114_1},
+    {.op=OP_NOTE, .line=2527, .a=E1666, .b=E1665, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2528, .var=1, .var2=-1, .unit=RT_is_word, .name="is_word", .nargs=1, .args=A114_3},
+    {.op=OP_JZ, .line=2529, .a=E1668, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2530, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A114_5},
+    {.op=OP_PERFORM, .line=2531, .var=2, .var2=-1, .unit=RT_take_token, .name="take_token"},
+    {.op=OP_PERFORM, .line=2532, .var=3, .var2=-1, .unit=RT_kind_of, .name="kind_of", .nargs=1, .args=A114_7},
+    {.op=OP_JZ, .line=2533, .a=E1671, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2534, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A114_9},
+    {.op=OP_PERFORM, .line=2536, .var=4, .var2=-1, .unit=RT_value_of, .name="value_of", .nargs=1, .args=A114_10},
+    {.op=OP_JZ, .line=2537, .a=E1674, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2538, .a=E1675, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2539, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A114_13},
+    {.op=OP_NOTE, .line=2541, .a=E1678, .b=E1677, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2543, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
+    {.op=OP_NOTE, .line=2544, .a=E1680, .b=E1679, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_GIVEBACK, .line=2545, .a=E1681, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2547, .var=5, .var2=-1, .unit=RT_is_word, .name="is_word", .nargs=1, .args=A114_18},
+    {.op=OP_JZ, .line=2548, .a=E1683, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2549, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
+    {.op=OP_NOTE, .line=2550, .a=E1685, .b=E1684, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2551, .a=E1687, .b=E1686, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_GIVEBACK, .line=2552, .a=E1688, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2554, .var=6, .var2=-1, .unit=RT_is_word, .name="is_word", .nargs=1, .args=A114_24},
+    {.op=OP_JZ, .line=2555, .a=E1690, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2556, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
+    {.op=OP_NOTE, .line=2557, .a=E1692, .b=E1691, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2558, .a=E1694, .b=E1693, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_GIVEBACK, .line=2559, .a=E1695, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2561, .var=7, .var2=-1, .unit=RT_is_word, .name="is_word", .nargs=1, .args=A114_30},
+    {.op=OP_JZ, .line=2562, .a=E1697, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2563, .var=2, .var2=-1, .unit=RT_take_token, .name="take_token"},
+    {.op=OP_PERFORM, .line=2564, .var=3, .var2=-1, .unit=RT_kind_of, .name="kind_of", .nargs=1, .args=A114_33},
+    {.op=OP_JZ, .line=2565, .a=E1699, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2566, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A114_35},
+    {.op=OP_PERFORM, .line=2568, .var=8, .var2=-1, .unit=RT_value_of, .name="value_of", .nargs=1, .args=A114_36},
+    {.op=OP_PERFORM, .line=2569, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
+    {.op=OP_NOTE, .line=2570, .a=E1703, .b=E1702, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2571, .var=-1, .var2=-1, .unit=RT_learn_file, .name="learn_file", .nargs=1, .args=A114_39},
+    {.op=OP_GIVEBACK, .line=2572, .a=E1705, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2574, .var=9, .var2=-1, .unit=RT_is_word, .name="is_word", .nargs=1, .args=A114_41},
+    {.op=OP_JZ, .line=2575, .a=E1707, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2576, .var=-1, .var2=-1, .unit=RT_use_c_function, .name="use_c_function"},
+    {.op=OP_NOTE, .line=2577, .a=E1709, .b=E1708, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_GIVEBACK, .line=2578, .a=E1710, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2580, .var=-1, .var2=-1, .unit=RT_unit_file, .name="unit_file", .nargs=1, .args=A114_46},
+    {.op=OP_LET, .line=2581, .a=E1712, .var=10, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2582, .var=11, .var2=-1, .unit=RT_is_word, .name="is_word", .nargs=1, .args=A114_48},
+    {.op=OP_JZ, .line=2583, .a=E1714, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2584, .a=E1715, .var=10, .var2=-1, .unit=-1},
+    {.op=OP_JMP, .line=2583, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2586, .var=11, .var2=-1, .unit=RT_is_word, .name="is_word", .nargs=1, .args=A114_52},
+    {.op=OP_JZ, .line=2587, .a=E1717, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2588, .a=E1718, .var=10, .var2=-1, .unit=-1},
+    {.op=OP_JMP, .line=2587, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2590, .var=11, .var2=-1, .unit=RT_is_word, .name="is_word", .nargs=1, .args=A114_56},
+    {.op=OP_JZ, .line=2591, .a=E1720, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2592, .a=E1721, .var=10, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2596, .a=E1722, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2597, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A114_60},
+    {.op=OP_JZ, .line=2599, .a=E1724, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2600, .var=12, .var2=-1, .unit=RT_a_soul_name, .name="a_soul_name"},
+    {.op=OP_JMP, .line=2599, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2602, .var=12, .var2=-1, .unit=RT_a_name, .name="a_name"},
+    {.op=OP_LET, .line=2604, .a=E1725, .var=13, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2605, .a=E1727, .b=E1726, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2606, .a=E1729, .b=E1728, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2607, .a=E1731, .b=E1730, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2608, .a=E1733, .b=E1732, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2609, .a=E1735, .b=E1734, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2610, .a=E1737, .b=E1736, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2611, .a=E1739, .b=E1738, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2612, .a=E1741, .b=E1740, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2613, .a=E1743, .b=E1742, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2614, .a=E1745, .b=E1744, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2615, .a=E1747, .b=E1746, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2616, .a=E1749, .b=E1748, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2617, .a=E1751, .b=E1750, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2618, .a=E1753, .b=E1752, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2619, .a=E1755, .b=E1754, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2620, .a=E1757, .b=E1756, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2621, .a=E1759, .b=E1758, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2622, .a=E1761, .b=E1760, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2623, .a=E1763, .b=E1762, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2624, .a=E1765, .b=E1764, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2625, .a=E1767, .b=E1766, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2626, .a=E1769, .b=E1768, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2627, .a=E1771, .b=E1770, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2628, .a=E1773, .b=E1772, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2629, .a=E1775, .b=E1774, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2630, .a=E1777, .b=E1776, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2631, .a=E1778, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2632, .var=14, .var2=-1, .unit=RT_peek_kind, .name="peek_kind"},
+    {.op=OP_JZ, .line=2633, .a=E1779, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2634, .var=15, .var2=-1, .unit=RT_a_name, .name="a_name"},
+    {.op=OP_PERFORM, .line=2635, .var=16, .var2=-1, .unit=RT_slot_of, .name="slot_of", .nargs=1, .args=A114_96},
+    {.op=OP_NOTE, .line=2636, .a=E1782, .b=E1781, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2637, .a=E1784, .b=E1783, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2638, .var=17, .var2=-1, .unit=RT_is_op, .name="is_op", .nargs=1, .args=A114_99},
+    {.op=OP_PERFORM, .line=2639, .var=14, .var2=-1, .unit=RT_peek_kind, .name="peek_kind"},
+    {.op=OP_RECALL, .line=2640, .var=-1, .var2=-1, .unit=-1, .nvars=4, .vars=V114_101},
+    {.op=OP_JMP, .line=2633, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2643, .a=E1787, .b=E1786, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2644, .a=E1789, .b=E1788, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2645, .var=18, .var2=-1, .unit=RT_is_word, .name="is_word", .nargs=1, .args=A114_105},
+    {.op=OP_LET, .line=2646, .a=E1791, .var=19, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2647, .a=E1792, .var=20, .var2=-1, .unit=-1},
+    {.op=OP_RECALL, .line=2648, .var=-1, .var2=-1, .unit=-1, .nvars=4, .vars=V114_108},
+    {.op=OP_JZ, .line=2649, .a=E1793, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2650, .var=21, .var2=-1, .unit=RT_is_word, .name="is_word", .nargs=1, .args=A114_110},
+    {.op=OP_JZ, .line=2651, .a=E1795, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2652, .a=E1796, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2653, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A114_113},
+    {.op=OP_RECALL, .line=2655, .var=-1, .var2=-1, .unit=-1, .nvars=4, .vars=V114_114},
+    {.op=OP_NOTE, .line=2656, .a=E1799, .b=E1798, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2657, .a=E1800, .var=18, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2658, .var=20, .var2=-1, .unit=RT_is_word, .name="is_word", .nargs=1, .args=A114_117},
+    {.op=OP_JMP, .line=2651, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2660, .var=19, .var2=-1, .unit=RT_is_word, .name="is_word", .nargs=1, .args=A114_119},
+    {.op=OP_PERFORM, .line=2661, .var=20, .var2=-1, .unit=RT_is_word, .name="is_word", .nargs=1, .args=A114_120},
+    {.op=OP_JZ, .line=2664, .a=E1804, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2665, .var=-1, .var2=-1, .unit=RT_elsewhere_soul, .name="elsewhere_soul", .nargs=4, .args=A114_122},
+    {.op=OP_GIVEBACK, .line=2666, .a=E1809, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_RECALL, .line=2668, .var=-1, .var2=-1, .unit=-1, .nvars=4, .vars=V114_124},
+    {.op=OP_NOTE, .line=2669, .a=E1811, .b=E1810, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2670, .a=E1812, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2671, .var=-1, .var2=-1, .unit=RT_soul_placement, .name="soul_placement", .nargs=2, .args=A114_127},
+    {.op=OP_LET, .line=2672, .a=E1815, .var=18, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2674, .a=E1816, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2675, .a=E1817, .var=22, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2676, .a=E1818, .var=23, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2677, .a=E1819, .var=24, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2678, .a=E1820, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2679, .var=25, .var2=-1, .unit=RT_a_word, .name="a_word"},
+    {.op=OP_LET, .line=2680, .a=E1821, .var=26, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2681, .a=E1822, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2682, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A114_137},
+    {.op=OP_NOTE, .line=2684, .a=E1825, .b=E1824, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2685, .var=24, .var2=-1, .unit=RT_is_word, .name="is_word", .nargs=1, .args=A114_139},
+    {.op=OP_RECALL, .line=2686, .var=-1, .var2=-1, .unit=-1, .nvars=6, .vars=V114_140},
+    {.op=OP_JMP, .line=2678, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2689, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
+    {.op=OP_NOTE, .line=2690, .a=E1828, .b=E1827, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2691, .var=-1, .var2=-1, .unit=RT_block, .name="block", .nargs=1, .args=A114_144},
+    {.op=OP_NOTE, .line=2692, .a=E1831, .b=E1830, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2693, .a=E1832, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2694, .var=-1, .var2=-1, .unit=RT_open_line, .name="open_line", .nargs=1, .args=A114_147},
+    {.op=OP_PERFORM, .line=2695, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A114_148},
+    {.op=OP_NOTE, .line=2697, .a=E1836, .b=E1835, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2698, .a=E1837, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2699, .var=-1, .var2=-1, .unit=RT_open_line, .name="open_line", .nargs=1, .args=A114_151},
+    {.op=OP_PERFORM, .line=2700, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A114_152},
+    {.op=OP_JZ, .line=2702, .a=E1840, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2703, .a=E1842, .b=E1841, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2705, .a=E1843, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2706, .a=E1845, .b=E1844, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2708, .a=E1846, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2709, .a=E1848, .b=E1847, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2711, .var=-1, .var2=-1, .unit=RT_finish_unit, .name="finish_unit"},
     {.op=OP_WAIT, .var=-1, .var2=-1, .unit=-1}
 };
 static int S114(World *w, Soul *s) {
     (void)w;
     switch (t_pc(s)) {
-    case 0: return t_let(w, s, 0, E1658(w, s));
+    case 0: return t_let(w, s, 0, E1663(w, s));
     case 1: return t_perform(w, s, &I114[1]);
-    case 2: { Value v = E1661(w, s); Value k = E1660(w, s); return t_note(w, s, k, v); }
+    case 2: { Value v = E1666(w, s); Value k = E1665(w, s); return t_note(w, s, k, v); }
     case 3: return t_perform(w, s, &I114[3]);
-    case 4: return t_jz(w, s, E1663(w, s), J114_1e);
+    case 4: return t_jz(w, s, E1668(w, s), J114_1e);
     case 5: return t_perform(w, s, &I114[5]);
     case 6: return t_perform(w, s, &I114[6]);
     case 7: return t_perform(w, s, &I114[7]);
-    case 8: return t_jz(w, s, E1666(w, s), J114_2e);
+    case 8: return t_jz(w, s, E1671(w, s), J114_2e);
     case 9: return t_perform(w, s, &I114[9]);
     case 10: return t_perform(w, s, &I114[10]);
-    case 11: return t_jz(w, s, E1669(w, s), J114_3e);
-    case 12: return t_jz(w, s, E1670(w, s), J114_4e);
+    case 11: return t_jz(w, s, E1674(w, s), J114_3e);
+    case 12: return t_jz(w, s, E1675(w, s), J114_4e);
     case 13: return t_perform(w, s, &I114[13]);
-    case 14: { Value v = E1673(w, s); Value k = E1672(w, s); return t_note(w, s, k, v); }
+    case 14: { Value v = E1678(w, s); Value k = E1677(w, s); return t_note(w, s, k, v); }
     case 15: return t_perform(w, s, &I114[15]);
-    case 16: { Value v = E1675(w, s); Value k = E1674(w, s); return t_note(w, s, k, v); }
-    case 17: return t_giveback(w, s, E1676(w, s));
+    case 16: { Value v = E1680(w, s); Value k = E1679(w, s); return t_note(w, s, k, v); }
+    case 17: return t_giveback(w, s, E1681(w, s));
     case 18: return t_perform(w, s, &I114[18]);
-    case 19: return t_jz(w, s, E1678(w, s), J114_5e);
+    case 19: return t_jz(w, s, E1683(w, s), J114_5e);
     case 20: return t_perform(w, s, &I114[20]);
-    case 21: { Value v = E1680(w, s); Value k = E1679(w, s); return t_note(w, s, k, v); }
-    case 22: { Value v = E1682(w, s); Value k = E1681(w, s); return t_note(w, s, k, v); }
-    case 23: return t_giveback(w, s, E1683(w, s));
+    case 21: { Value v = E1685(w, s); Value k = E1684(w, s); return t_note(w, s, k, v); }
+    case 22: { Value v = E1687(w, s); Value k = E1686(w, s); return t_note(w, s, k, v); }
+    case 23: return t_giveback(w, s, E1688(w, s));
     case 24: return t_perform(w, s, &I114[24]);
-    case 25: return t_jz(w, s, E1685(w, s), J114_6e);
+    case 25: return t_jz(w, s, E1690(w, s), J114_6e);
     case 26: return t_perform(w, s, &I114[26]);
-    case 27: { Value v = E1687(w, s); Value k = E1686(w, s); return t_note(w, s, k, v); }
-    case 28: { Value v = E1689(w, s); Value k = E1688(w, s); return t_note(w, s, k, v); }
-    case 29: return t_giveback(w, s, E1690(w, s));
+    case 27: { Value v = E1692(w, s); Value k = E1691(w, s); return t_note(w, s, k, v); }
+    case 28: { Value v = E1694(w, s); Value k = E1693(w, s); return t_note(w, s, k, v); }
+    case 29: return t_giveback(w, s, E1695(w, s));
     case 30: return t_perform(w, s, &I114[30]);
-    case 31: return t_jz(w, s, E1692(w, s), J114_7e);
+    case 31: return t_jz(w, s, E1697(w, s), J114_7e);
     case 32: return t_perform(w, s, &I114[32]);
     case 33: return t_perform(w, s, &I114[33]);
-    case 34: return t_jz(w, s, E1694(w, s), J114_8e);
+    case 34: return t_jz(w, s, E1699(w, s), J114_8e);
     case 35: return t_perform(w, s, &I114[35]);
     case 36: return t_perform(w, s, &I114[36]);
     case 37: return t_perform(w, s, &I114[37]);
-    case 38: { Value v = E1698(w, s); Value k = E1697(w, s); return t_note(w, s, k, v); }
+    case 38: { Value v = E1703(w, s); Value k = E1702(w, s); return t_note(w, s, k, v); }
     case 39: return t_perform(w, s, &I114[39]);
-    case 40: return t_giveback(w, s, E1700(w, s));
+    case 40: return t_giveback(w, s, E1705(w, s));
     case 41: return t_perform(w, s, &I114[41]);
-    case 42: return t_jz(w, s, E1702(w, s), J114_9e);
+    case 42: return t_jz(w, s, E1707(w, s), J114_9e);
     case 43: return t_perform(w, s, &I114[43]);
-    case 44: { Value v = E1704(w, s); Value k = E1703(w, s); return t_note(w, s, k, v); }
-    case 45: return t_giveback(w, s, E1705(w, s));
+    case 44: { Value v = E1709(w, s); Value k = E1708(w, s); return t_note(w, s, k, v); }
+    case 45: return t_giveback(w, s, E1710(w, s));
     case 46: return t_perform(w, s, &I114[46]);
-    case 47: return t_let(w, s, 10, E1707(w, s));
+    case 47: return t_let(w, s, 10, E1712(w, s));
     case 48: return t_perform(w, s, &I114[48]);
-    case 49: return t_jz(w, s, E1709(w, s), J114_10e);
-    case 50: return t_let(w, s, 10, E1710(w, s));
+    case 49: return t_jz(w, s, E1714(w, s), J114_10e);
+    case 50: return t_let(w, s, 10, E1715(w, s));
     case 51: return t_jmp(w, s, J114_10x);
     case 52: return t_perform(w, s, &I114[52]);
-    case 53: return t_jz(w, s, E1712(w, s), J114_11e);
-    case 54: return t_let(w, s, 10, E1713(w, s));
+    case 53: return t_jz(w, s, E1717(w, s), J114_11e);
+    case 54: return t_let(w, s, 10, E1718(w, s));
     case 55: return t_jmp(w, s, J114_11x);
     case 56: return t_perform(w, s, &I114[56]);
-    case 57: return t_jz(w, s, E1715(w, s), J114_12e);
-    case 58: return t_let(w, s, 10, E1716(w, s));
-    case 59: return t_jz(w, s, E1717(w, s), J114_13e);
+    case 57: return t_jz(w, s, E1720(w, s), J114_12e);
+    case 58: return t_let(w, s, 10, E1721(w, s));
+    case 59: return t_jz(w, s, E1722(w, s), J114_13e);
     case 60: return t_perform(w, s, &I114[60]);
-    case 61: return t_jz(w, s, E1719(w, s), J114_14e);
+    case 61: return t_jz(w, s, E1724(w, s), J114_14e);
     case 62: return t_perform(w, s, &I114[62]);
     case 63: return t_jmp(w, s, J114_14x);
     case 64: return t_perform(w, s, &I114[64]);
-    case 65: return t_let(w, s, 13, E1720(w, s));
-    case 66: { Value v = E1722(w, s); Value k = E1721(w, s); return t_note(w, s, k, v); }
-    case 67: { Value v = E1724(w, s); Value k = E1723(w, s); return t_note(w, s, k, v); }
-    case 68: { Value v = E1726(w, s); Value k = E1725(w, s); return t_note(w, s, k, v); }
-    case 69: { Value v = E1728(w, s); Value k = E1727(w, s); return t_note(w, s, k, v); }
-    case 70: { Value v = E1730(w, s); Value k = E1729(w, s); return t_note(w, s, k, v); }
-    case 71: { Value v = E1732(w, s); Value k = E1731(w, s); return t_note(w, s, k, v); }
-    case 72: { Value v = E1734(w, s); Value k = E1733(w, s); return t_note(w, s, k, v); }
-    case 73: { Value v = E1736(w, s); Value k = E1735(w, s); return t_note(w, s, k, v); }
-    case 74: { Value v = E1738(w, s); Value k = E1737(w, s); return t_note(w, s, k, v); }
-    case 75: { Value v = E1740(w, s); Value k = E1739(w, s); return t_note(w, s, k, v); }
-    case 76: { Value v = E1742(w, s); Value k = E1741(w, s); return t_note(w, s, k, v); }
-    case 77: { Value v = E1744(w, s); Value k = E1743(w, s); return t_note(w, s, k, v); }
-    case 78: { Value v = E1746(w, s); Value k = E1745(w, s); return t_note(w, s, k, v); }
-    case 79: { Value v = E1748(w, s); Value k = E1747(w, s); return t_note(w, s, k, v); }
-    case 80: { Value v = E1750(w, s); Value k = E1749(w, s); return t_note(w, s, k, v); }
-    case 81: { Value v = E1752(w, s); Value k = E1751(w, s); return t_note(w, s, k, v); }
-    case 82: { Value v = E1754(w, s); Value k = E1753(w, s); return t_note(w, s, k, v); }
-    case 83: { Value v = E1756(w, s); Value k = E1755(w, s); return t_note(w, s, k, v); }
-    case 84: { Value v = E1758(w, s); Value k = E1757(w, s); return t_note(w, s, k, v); }
-    case 85: { Value v = E1760(w, s); Value k = E1759(w, s); return t_note(w, s, k, v); }
-    case 86: { Value v = E1762(w, s); Value k = E1761(w, s); return t_note(w, s, k, v); }
-    case 87: { Value v = E1764(w, s); Value k = E1763(w, s); return t_note(w, s, k, v); }
-    case 88: { Value v = E1766(w, s); Value k = E1765(w, s); return t_note(w, s, k, v); }
-    case 89: { Value v = E1768(w, s); Value k = E1767(w, s); return t_note(w, s, k, v); }
-    case 90: { Value v = E1770(w, s); Value k = E1769(w, s); return t_note(w, s, k, v); }
-    case 91: { Value v = E1772(w, s); Value k = E1771(w, s); return t_note(w, s, k, v); }
-    case 92: return t_jz(w, s, E1773(w, s), J114_15e);
+    case 65: return t_let(w, s, 13, E1725(w, s));
+    case 66: { Value v = E1727(w, s); Value k = E1726(w, s); return t_note(w, s, k, v); }
+    case 67: { Value v = E1729(w, s); Value k = E1728(w, s); return t_note(w, s, k, v); }
+    case 68: { Value v = E1731(w, s); Value k = E1730(w, s); return t_note(w, s, k, v); }
+    case 69: { Value v = E1733(w, s); Value k = E1732(w, s); return t_note(w, s, k, v); }
+    case 70: { Value v = E1735(w, s); Value k = E1734(w, s); return t_note(w, s, k, v); }
+    case 71: { Value v = E1737(w, s); Value k = E1736(w, s); return t_note(w, s, k, v); }
+    case 72: { Value v = E1739(w, s); Value k = E1738(w, s); return t_note(w, s, k, v); }
+    case 73: { Value v = E1741(w, s); Value k = E1740(w, s); return t_note(w, s, k, v); }
+    case 74: { Value v = E1743(w, s); Value k = E1742(w, s); return t_note(w, s, k, v); }
+    case 75: { Value v = E1745(w, s); Value k = E1744(w, s); return t_note(w, s, k, v); }
+    case 76: { Value v = E1747(w, s); Value k = E1746(w, s); return t_note(w, s, k, v); }
+    case 77: { Value v = E1749(w, s); Value k = E1748(w, s); return t_note(w, s, k, v); }
+    case 78: { Value v = E1751(w, s); Value k = E1750(w, s); return t_note(w, s, k, v); }
+    case 79: { Value v = E1753(w, s); Value k = E1752(w, s); return t_note(w, s, k, v); }
+    case 80: { Value v = E1755(w, s); Value k = E1754(w, s); return t_note(w, s, k, v); }
+    case 81: { Value v = E1757(w, s); Value k = E1756(w, s); return t_note(w, s, k, v); }
+    case 82: { Value v = E1759(w, s); Value k = E1758(w, s); return t_note(w, s, k, v); }
+    case 83: { Value v = E1761(w, s); Value k = E1760(w, s); return t_note(w, s, k, v); }
+    case 84: { Value v = E1763(w, s); Value k = E1762(w, s); return t_note(w, s, k, v); }
+    case 85: { Value v = E1765(w, s); Value k = E1764(w, s); return t_note(w, s, k, v); }
+    case 86: { Value v = E1767(w, s); Value k = E1766(w, s); return t_note(w, s, k, v); }
+    case 87: { Value v = E1769(w, s); Value k = E1768(w, s); return t_note(w, s, k, v); }
+    case 88: { Value v = E1771(w, s); Value k = E1770(w, s); return t_note(w, s, k, v); }
+    case 89: { Value v = E1773(w, s); Value k = E1772(w, s); return t_note(w, s, k, v); }
+    case 90: { Value v = E1775(w, s); Value k = E1774(w, s); return t_note(w, s, k, v); }
+    case 91: { Value v = E1777(w, s); Value k = E1776(w, s); return t_note(w, s, k, v); }
+    case 92: return t_jz(w, s, E1778(w, s), J114_15e);
     case 93: return t_perform(w, s, &I114[93]);
-    case 94: return t_jz(w, s, E1774(w, s), J114_16e);
+    case 94: return t_jz(w, s, E1779(w, s), J114_16e);
     case 95: return t_perform(w, s, &I114[95]);
     case 96: return t_perform(w, s, &I114[96]);
-    case 97: { Value v = E1777(w, s); Value k = E1776(w, s); return t_note(w, s, k, v); }
-    case 98: { Value v = E1779(w, s); Value k = E1778(w, s); return t_note(w, s, k, v); }
+    case 97: { Value v = E1782(w, s); Value k = E1781(w, s); return t_note(w, s, k, v); }
+    case 98: { Value v = E1784(w, s); Value k = E1783(w, s); return t_note(w, s, k, v); }
     case 99: return t_perform(w, s, &I114[99]);
     case 100: return t_perform(w, s, &I114[100]);
     case 101: return t_recall(w, s, &I114[101]);
     case 102: return t_jmp(w, s, 94);
-    case 103: { Value v = E1782(w, s); Value k = E1781(w, s); return t_note(w, s, k, v); }
-    case 104: { Value v = E1784(w, s); Value k = E1783(w, s); return t_note(w, s, k, v); }
+    case 103: { Value v = E1787(w, s); Value k = E1786(w, s); return t_note(w, s, k, v); }
+    case 104: { Value v = E1789(w, s); Value k = E1788(w, s); return t_note(w, s, k, v); }
     case 105: return t_perform(w, s, &I114[105]);
-    case 106: return t_let(w, s, 19, E1786(w, s));
-    case 107: return t_let(w, s, 20, E1787(w, s));
+    case 106: return t_let(w, s, 19, E1791(w, s));
+    case 107: return t_let(w, s, 20, E1792(w, s));
     case 108: return t_recall(w, s, &I114[108]);
-    case 109: return t_jz(w, s, E1788(w, s), J114_17e);
+    case 109: return t_jz(w, s, E1793(w, s), J114_17e);
     case 110: return t_perform(w, s, &I114[110]);
-    case 111: return t_jz(w, s, E1790(w, s), J114_18e);
-    case 112: return t_jz(w, s, E1791(w, s), J114_19e);
+    case 111: return t_jz(w, s, E1795(w, s), J114_18e);
+    case 112: return t_jz(w, s, E1796(w, s), J114_19e);
     case 113: return t_perform(w, s, &I114[113]);
     case 114: return t_recall(w, s, &I114[114]);
-    case 115: { Value v = E1794(w, s); Value k = E1793(w, s); return t_note(w, s, k, v); }
-    case 116: return t_let(w, s, 18, E1795(w, s));
+    case 115: { Value v = E1799(w, s); Value k = E1798(w, s); return t_note(w, s, k, v); }
+    case 116: return t_let(w, s, 18, E1800(w, s));
     case 117: return t_perform(w, s, &I114[117]);
     case 118: return t_jmp(w, s, J114_18x);
     case 119: return t_perform(w, s, &I114[119]);
     case 120: return t_perform(w, s, &I114[120]);
-    case 121: return t_jz(w, s, E1799(w, s), J114_20e);
+    case 121: return t_jz(w, s, E1804(w, s), J114_20e);
     case 122: return t_perform(w, s, &I114[122]);
-    case 123: return t_giveback(w, s, E1804(w, s));
+    case 123: return t_giveback(w, s, E1809(w, s));
     case 124: return t_recall(w, s, &I114[124]);
-    case 125: { Value v = E1806(w, s); Value k = E1805(w, s); return t_note(w, s, k, v); }
-    case 126: return t_jz(w, s, E1807(w, s), J114_21e);
+    case 125: { Value v = E1811(w, s); Value k = E1810(w, s); return t_note(w, s, k, v); }
+    case 126: return t_jz(w, s, E1812(w, s), J114_21e);
     case 127: return t_perform(w, s, &I114[127]);
-    case 128: return t_let(w, s, 18, E1810(w, s));
-    case 129: return t_jz(w, s, E1811(w, s), J114_22e);
-    case 130: return t_let(w, s, 22, E1812(w, s));
-    case 131: return t_let(w, s, 23, E1813(w, s));
-    case 132: return t_let(w, s, 24, E1814(w, s));
-    case 133: return t_jz(w, s, E1815(w, s), J114_23e);
+    case 128: return t_let(w, s, 18, E1815(w, s));
+    case 129: return t_jz(w, s, E1816(w, s), J114_22e);
+    case 130: return t_let(w, s, 22, E1817(w, s));
+    case 131: return t_let(w, s, 23, E1818(w, s));
+    case 132: return t_let(w, s, 24, E1819(w, s));
+    case 133: return t_jz(w, s, E1820(w, s), J114_23e);
     case 134: return t_perform(w, s, &I114[134]);
-    case 135: return t_let(w, s, 26, E1816(w, s));
-    case 136: return t_jz(w, s, E1817(w, s), J114_24e);
+    case 135: return t_let(w, s, 26, E1821(w, s));
+    case 136: return t_jz(w, s, E1822(w, s), J114_24e);
     case 137: return t_perform(w, s, &I114[137]);
-    case 138: { Value v = E1820(w, s); Value k = E1819(w, s); return t_note(w, s, k, v); }
+    case 138: { Value v = E1825(w, s); Value k = E1824(w, s); return t_note(w, s, k, v); }
     case 139: return t_perform(w, s, &I114[139]);
     case 140: return t_recall(w, s, &I114[140]);
     case 141: return t_jmp(w, s, 133);
     case 142: return t_perform(w, s, &I114[142]);
-    case 143: { Value v = E1823(w, s); Value k = E1822(w, s); return t_note(w, s, k, v); }
+    case 143: { Value v = E1828(w, s); Value k = E1827(w, s); return t_note(w, s, k, v); }
     case 144: return t_perform(w, s, &I114[144]);
-    case 145: { Value v = E1826(w, s); Value k = E1825(w, s); return t_note(w, s, k, v); }
-    case 146: return t_jz(w, s, E1827(w, s), J114_25e);
+    case 145: { Value v = E1831(w, s); Value k = E1830(w, s); return t_note(w, s, k, v); }
+    case 146: return t_jz(w, s, E1832(w, s), J114_25e);
     case 147: return t_perform(w, s, &I114[147]);
     case 148: return t_perform(w, s, &I114[148]);
-    case 149: { Value v = E1831(w, s); Value k = E1830(w, s); return t_note(w, s, k, v); }
-    case 150: return t_jz(w, s, E1832(w, s), J114_26e);
+    case 149: { Value v = E1836(w, s); Value k = E1835(w, s); return t_note(w, s, k, v); }
+    case 150: return t_jz(w, s, E1837(w, s), J114_26e);
     case 151: return t_perform(w, s, &I114[151]);
     case 152: return t_perform(w, s, &I114[152]);
-    case 153: return t_jz(w, s, E1835(w, s), J114_27e);
-    case 154: { Value v = E1837(w, s); Value k = E1836(w, s); return t_note(w, s, k, v); }
-    case 155: return t_jz(w, s, E1838(w, s), J114_28e);
-    case 156: { Value v = E1840(w, s); Value k = E1839(w, s); return t_note(w, s, k, v); }
-    case 157: return t_jz(w, s, E1841(w, s), J114_29e);
-    case 158: { Value v = E1843(w, s); Value k = E1842(w, s); return t_note(w, s, k, v); }
+    case 153: return t_jz(w, s, E1840(w, s), J114_27e);
+    case 154: { Value v = E1842(w, s); Value k = E1841(w, s); return t_note(w, s, k, v); }
+    case 155: return t_jz(w, s, E1843(w, s), J114_28e);
+    case 156: { Value v = E1845(w, s); Value k = E1844(w, s); return t_note(w, s, k, v); }
+    case 157: return t_jz(w, s, E1846(w, s), J114_29e);
+    case 158: { Value v = E1848(w, s); Value k = E1847(w, s); return t_note(w, s, k, v); }
     case 159: return t_perform(w, s, &I114[159]);
     }
     return 0;
 }
-static Value E1844(World *w, Soul *s) {
+static Value E1849(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("c");
     return t1;
 }
-static const Expr A115_0[] = {E1844};
-static Value E1845(World *w, Soul *s) {
+static const Expr A115_0[] = {E1849};
+static Value E1850(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("function");
     return t1;
 }
-static const Expr A115_1[] = {E1845};
-static Value E1846(World *w, Soul *s) {
+static const Expr A115_1[] = {E1850};
+static Value E1851(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     return t1;
 }
-static const Expr A115_3[] = {E1846};
-static Value E1847(World *w, Soul *s) {
+static const Expr A115_3[] = {E1851};
+static Value E1852(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("");
     return t1;
 }
-static Value E1848(World *w, Soul *s) {
+static Value E1853(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 2);
     Value t2 = t_cstr("id");
@@ -19518,39 +19563,39 @@ static Value E1848(World *w, Soul *s) {
     }
     return t4;
 }
-static Value E1849(World *w, Soul *s) {
+static Value E1854(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     return t1;
 }
-static Value E1850(World *w, Soul *s) {
+static Value E1855(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 4);
     return t1;
 }
-static Value E1851(World *w, Soul *s) {
+static Value E1856(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 5);
     Value t2 = t_cstr("whole decimal bytes");
     Value t3 = t_place(w, t1, t2);
     return t3;
 }
-static Value E1852(World *w, Soul *s) {
+static Value E1857(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 6);
     Value t2 = t_int(0LL);
     Value t3 = t_bin(w, B_EQ, t1, t2);
     return t3;
 }
-static Value E1853(World *w, Soul *s) {
+static Value E1858(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("a C function takes whole, decimal or bytes, not ");
     Value t2 = t_var(w, s, 5);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static const Expr A115_13[] = {E1853};
-static Value E1854(World *w, Soul *s) {
+static const Expr A115_13[] = {E1858};
+static Value E1859(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 1);
     Value t2 = t_var(w, s, 6);
@@ -19559,43 +19604,43 @@ static Value E1854(World *w, Soul *s) {
     Value t5 = t_bin(w, B_ADD, t1, t4);
     return t5;
 }
-static Value E1855(World *w, Soul *s) {
+static Value E1860(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr(",");
     return t1;
 }
-static const Expr A115_15[] = {E1855};
+static const Expr A115_15[] = {E1860};
 static const int V115_16[] = {0, 1};
-static Value E1856(World *w, Soul *s) {
+static Value E1861(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("");
     return t1;
 }
-static Value E1857(World *w, Soul *s) {
+static Value E1862(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("gives");
     return t1;
 }
-static const Expr A115_19[] = {E1857};
-static Value E1858(World *w, Soul *s) {
+static const Expr A115_19[] = {E1862};
+static Value E1863(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 8);
     return t1;
 }
-static Value E1859(World *w, Soul *s) {
+static Value E1864(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 7);
     Value t2 = t_cstr("bytes");
     Value t3 = t_bin(w, B_EQ, t1, t2);
     return t3;
 }
-static Value E1860(World *w, Soul *s) {
+static Value E1865(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("a C function cannot give bytes back; give it bytes to fill instead");
     return t1;
 }
-static const Expr A115_23[] = {E1860};
-static Value E1861(World *w, Soul *s) {
+static const Expr A115_23[] = {E1865};
+static Value E1866(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 7);
     Value t2 = t_cstr("whole");
@@ -19609,15 +19654,15 @@ static Value E1861(World *w, Soul *s) {
     }
     return t4;
 }
-static Value E1862(World *w, Soul *s) {
+static Value E1867(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("a C function gives whole or decimal, not ");
     Value t2 = t_var(w, s, 7);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static const Expr A115_25[] = {E1862};
-static Value E1863(World *w, Soul *s) {
+static const Expr A115_25[] = {E1867};
+static Value E1868(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("c:");
     Value t2 = t_var(w, s, 0);
@@ -19629,15 +19674,15 @@ static Value E1863(World *w, Soul *s) {
     Value t8 = t_bin(w, B_GT, t6, t7);
     return t8;
 }
-static Value E1864(World *w, Soul *s) {
+static Value E1869(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("there is already a C function called ");
     Value t2 = t_var(w, s, 0);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static const Expr A115_28[] = {E1864};
-static Value E1865(World *w, Soul *s) {
+static const Expr A115_28[] = {E1869};
+static Value E1870(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("ritual:");
     Value t2 = t_var(w, s, 0);
@@ -19649,20 +19694,20 @@ static Value E1865(World *w, Soul *s) {
     Value t8 = t_bin(w, B_GT, t6, t7);
     return t8;
 }
-static Value E1866(World *w, Soul *s) {
+static Value E1871(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("there is already a ritual called ");
     Value t2 = t_var(w, s, 0);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static const Expr A115_30[] = {E1866};
-static Value E1867(World *w, Soul *s) {
+static const Expr A115_30[] = {E1871};
+static Value E1872(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("declared");
     return t1;
 }
-static Value E1868(World *w, Soul *s) {
+static Value E1873(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("declared");
     Value t2 = t_note_get(w, s, t1);
@@ -19672,70 +19717,70 @@ static Value E1868(World *w, Soul *s) {
     Value t6 = t_bin(w, B_ADD, t4, t5);
     return t6;
 }
-static Value E1869(World *w, Soul *s) {
+static Value E1874(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("use c function");
     return t1;
 }
-static Value E1870(World *w, Soul *s) {
+static Value E1875(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("C code linked into the program");
     return t1;
 }
-static const Expr A115_32[] = {E1869, E1870};
-static Value E1871(World *w, Soul *s) {
+static const Expr A115_32[] = {E1874, E1875};
+static Value E1876(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     return t1;
 }
-static Value E1872(World *w, Soul *s) {
+static Value E1877(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 1);
     return t1;
 }
-static Value E1873(World *w, Soul *s) {
+static Value E1878(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 7);
     return t1;
 }
-static const Expr A115_33[] = {E1871, E1872, E1873};
+static const Expr A115_33[] = {E1876, E1877, E1878};
 static const char *const N115[] = {"name", "kinds", "pk", "pv", "more", "sort", "at", "result", "giving", 0};
 static const int P115[] = {-1};
 static const Ins I115[] = {
-    {.op=OP_PERFORM, .line=2711, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A115_0},
-    {.op=OP_PERFORM, .line=2712, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A115_1},
-    {.op=OP_PERFORM, .line=2713, .var=0, .var2=-1, .unit=RT_a_name, .name="a_name"},
-    {.op=OP_PERFORM, .line=2714, .var=-1, .var2=-1, .unit=RT_c_name_check, .name="c_name_check", .nargs=1, .args=A115_3},
-    {.op=OP_LET, .line=2715, .a=E1847, .var=1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2716, .var=2, .var2=-1, .unit=RT_peek_kind, .name="peek_kind"},
-    {.op=OP_PERFORM, .line=2717, .var=3, .var2=-1, .unit=RT_peek_value, .name="peek_value"},
-    {.op=OP_JZ, .line=2718, .a=E1848, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2719, .a=E1849, .var=4, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2720, .a=E1850, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2721, .var=5, .var2=-1, .unit=RT_a_word, .name="a_word"},
-    {.op=OP_LET, .line=2722, .a=E1851, .var=6, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2723, .a=E1852, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2724, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A115_13},
-    {.op=OP_LET, .line=2726, .a=E1854, .var=1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2727, .var=4, .var2=-1, .unit=RT_is_op, .name="is_op", .nargs=1, .args=A115_15},
-    {.op=OP_RECALL, .line=2728, .var=-1, .var2=-1, .unit=-1, .nvars=2, .vars=V115_16},
-    {.op=OP_JMP, .line=2720, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2731, .a=E1856, .var=7, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2732, .var=8, .var2=-1, .unit=RT_is_word, .name="is_word", .nargs=1, .args=A115_19},
-    {.op=OP_JZ, .line=2733, .a=E1858, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2734, .var=7, .var2=-1, .unit=RT_a_word, .name="a_word"},
-    {.op=OP_JZ, .line=2735, .a=E1859, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2736, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A115_23},
-    {.op=OP_JZ, .line=2738, .a=E1861, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2739, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A115_25},
-    {.op=OP_PERFORM, .line=2742, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
-    {.op=OP_JZ, .line=2743, .a=E1863, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2744, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A115_28},
-    {.op=OP_JZ, .line=2746, .a=E1865, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2747, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A115_30},
-    {.op=OP_NOTE, .line=2749, .a=E1868, .b=E1867, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2750, .var=-1, .var2=-1, .unit=RT_needs_machine, .name="needs_machine", .nargs=2, .args=A115_32},
-    {.op=OP_PERFORM, .line=2751, .var=-1, .var2=-1, .unit=RT_c_wrapper, .name="c_wrapper", .nargs=3, .args=A115_33},
+    {.op=OP_PERFORM, .line=2719, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A115_0},
+    {.op=OP_PERFORM, .line=2720, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A115_1},
+    {.op=OP_PERFORM, .line=2721, .var=0, .var2=-1, .unit=RT_a_name, .name="a_name"},
+    {.op=OP_PERFORM, .line=2722, .var=-1, .var2=-1, .unit=RT_c_name_check, .name="c_name_check", .nargs=1, .args=A115_3},
+    {.op=OP_LET, .line=2723, .a=E1852, .var=1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2724, .var=2, .var2=-1, .unit=RT_peek_kind, .name="peek_kind"},
+    {.op=OP_PERFORM, .line=2725, .var=3, .var2=-1, .unit=RT_peek_value, .name="peek_value"},
+    {.op=OP_JZ, .line=2726, .a=E1853, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2727, .a=E1854, .var=4, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2728, .a=E1855, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2729, .var=5, .var2=-1, .unit=RT_a_word, .name="a_word"},
+    {.op=OP_LET, .line=2730, .a=E1856, .var=6, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2731, .a=E1857, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2732, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A115_13},
+    {.op=OP_LET, .line=2734, .a=E1859, .var=1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2735, .var=4, .var2=-1, .unit=RT_is_op, .name="is_op", .nargs=1, .args=A115_15},
+    {.op=OP_RECALL, .line=2736, .var=-1, .var2=-1, .unit=-1, .nvars=2, .vars=V115_16},
+    {.op=OP_JMP, .line=2728, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2739, .a=E1861, .var=7, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2740, .var=8, .var2=-1, .unit=RT_is_word, .name="is_word", .nargs=1, .args=A115_19},
+    {.op=OP_JZ, .line=2741, .a=E1863, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2742, .var=7, .var2=-1, .unit=RT_a_word, .name="a_word"},
+    {.op=OP_JZ, .line=2743, .a=E1864, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2744, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A115_23},
+    {.op=OP_JZ, .line=2746, .a=E1866, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2747, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A115_25},
+    {.op=OP_PERFORM, .line=2750, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
+    {.op=OP_JZ, .line=2751, .a=E1868, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2752, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A115_28},
+    {.op=OP_JZ, .line=2754, .a=E1870, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2755, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A115_30},
+    {.op=OP_NOTE, .line=2757, .a=E1873, .b=E1872, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2758, .var=-1, .var2=-1, .unit=RT_needs_machine, .name="needs_machine", .nargs=2, .args=A115_32},
+    {.op=OP_PERFORM, .line=2759, .var=-1, .var2=-1, .unit=RT_c_wrapper, .name="c_wrapper", .nargs=3, .args=A115_33},
     {.op=OP_WAIT, .var=-1, .var2=-1, .unit=-1}
 };
 static int S115(World *w, Soul *s) {
@@ -19745,45 +19790,45 @@ static int S115(World *w, Soul *s) {
     case 1: return t_perform(w, s, &I115[1]);
     case 2: return t_perform(w, s, &I115[2]);
     case 3: return t_perform(w, s, &I115[3]);
-    case 4: return t_let(w, s, 1, E1847(w, s));
+    case 4: return t_let(w, s, 1, E1852(w, s));
     case 5: return t_perform(w, s, &I115[5]);
     case 6: return t_perform(w, s, &I115[6]);
-    case 7: return t_jz(w, s, E1848(w, s), J115_1e);
-    case 8: return t_let(w, s, 4, E1849(w, s));
-    case 9: return t_jz(w, s, E1850(w, s), J115_2e);
+    case 7: return t_jz(w, s, E1853(w, s), J115_1e);
+    case 8: return t_let(w, s, 4, E1854(w, s));
+    case 9: return t_jz(w, s, E1855(w, s), J115_2e);
     case 10: return t_perform(w, s, &I115[10]);
-    case 11: return t_let(w, s, 6, E1851(w, s));
-    case 12: return t_jz(w, s, E1852(w, s), J115_3e);
+    case 11: return t_let(w, s, 6, E1856(w, s));
+    case 12: return t_jz(w, s, E1857(w, s), J115_3e);
     case 13: return t_perform(w, s, &I115[13]);
-    case 14: return t_let(w, s, 1, E1854(w, s));
+    case 14: return t_let(w, s, 1, E1859(w, s));
     case 15: return t_perform(w, s, &I115[15]);
     case 16: return t_recall(w, s, &I115[16]);
     case 17: return t_jmp(w, s, 9);
-    case 18: return t_let(w, s, 7, E1856(w, s));
+    case 18: return t_let(w, s, 7, E1861(w, s));
     case 19: return t_perform(w, s, &I115[19]);
-    case 20: return t_jz(w, s, E1858(w, s), J115_4e);
+    case 20: return t_jz(w, s, E1863(w, s), J115_4e);
     case 21: return t_perform(w, s, &I115[21]);
-    case 22: return t_jz(w, s, E1859(w, s), J115_5e);
+    case 22: return t_jz(w, s, E1864(w, s), J115_5e);
     case 23: return t_perform(w, s, &I115[23]);
-    case 24: return t_jz(w, s, E1861(w, s), J115_6e);
+    case 24: return t_jz(w, s, E1866(w, s), J115_6e);
     case 25: return t_perform(w, s, &I115[25]);
     case 26: return t_perform(w, s, &I115[26]);
-    case 27: return t_jz(w, s, E1863(w, s), J115_7e);
+    case 27: return t_jz(w, s, E1868(w, s), J115_7e);
     case 28: return t_perform(w, s, &I115[28]);
-    case 29: return t_jz(w, s, E1865(w, s), J115_8e);
+    case 29: return t_jz(w, s, E1870(w, s), J115_8e);
     case 30: return t_perform(w, s, &I115[30]);
-    case 31: { Value v = E1868(w, s); Value k = E1867(w, s); return t_note(w, s, k, v); }
+    case 31: { Value v = E1873(w, s); Value k = E1872(w, s); return t_note(w, s, k, v); }
     case 32: return t_perform(w, s, &I115[32]);
     case 33: return t_perform(w, s, &I115[33]);
     }
     return 0;
 }
-static Value E1874(World *w, Soul *s) {
+static Value E1879(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     return t1;
 }
-static Value E1875(World *w, Soul *s) {
+static Value E1880(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 1);
     Value t2 = t_var(w, s, 0);
@@ -19791,7 +19836,7 @@ static Value E1875(World *w, Soul *s) {
     Value t4 = t_bin(w, B_LE, t1, t3);
     return t4;
 }
-static Value E1876(World *w, Soul *s) {
+static Value E1881(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 1);
     Value t2 = t_var(w, s, 1);
@@ -19799,7 +19844,7 @@ static Value E1876(World *w, Soul *s) {
     Value t4 = t_part(w, t1, t2, t3);
     return t4;
 }
-static Value E1877(World *w, Soul *s) {
+static Value E1882(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 2);
     Value t2 = t_cstr("a");
@@ -19841,21 +19886,21 @@ static Value E1877(World *w, Soul *s) {
     }
     return t12;
 }
-static Value E1878(World *w, Soul *s) {
+static Value E1883(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 3);
     Value t2 = t_not(t1);
     return t2;
 }
-static Value E1879(World *w, Soul *s) {
+static Value E1884(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("a C function is named with lowercase letters, digits and _ ([a-z_][a-z0-9_]*), not ");
     Value t2 = t_var(w, s, 0);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static const Expr A116_5[] = {E1879};
-static Value E1880(World *w, Soul *s) {
+static const Expr A116_5[] = {E1884};
+static Value E1885(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 1);
     Value t2 = t_int(1LL);
@@ -19866,77 +19911,77 @@ static const int V116_7[] = {0};
 static const char *const N116[] = {"name", "i", "c", "fine", 0};
 static const int P116[] = {0, -1};
 static const Ins I116[] = {
-    {.op=OP_LET, .line=2755, .a=E1874, .var=1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2756, .a=E1875, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2757, .a=E1876, .var=2, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2758, .a=E1877, .var=3, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2759, .a=E1878, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2760, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A116_5},
-    {.op=OP_LET, .line=2762, .a=E1880, .var=1, .var2=-1, .unit=-1},
-    {.op=OP_RECALL, .line=2763, .var=-1, .var2=-1, .unit=-1, .nvars=1, .vars=V116_7},
-    {.op=OP_JMP, .line=2756, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2763, .a=E1879, .var=1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2764, .a=E1880, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2765, .a=E1881, .var=2, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2766, .a=E1882, .var=3, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2767, .a=E1883, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2768, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A116_5},
+    {.op=OP_LET, .line=2770, .a=E1885, .var=1, .var2=-1, .unit=-1},
+    {.op=OP_RECALL, .line=2771, .var=-1, .var2=-1, .unit=-1, .nvars=1, .vars=V116_7},
+    {.op=OP_JMP, .line=2764, .var=-1, .var2=-1, .unit=-1},
     {.op=OP_WAIT, .var=-1, .var2=-1, .unit=-1}
 };
 static int S116(World *w, Soul *s) {
     (void)w;
     switch (t_pc(s)) {
-    case 0: return t_let(w, s, 1, E1874(w, s));
-    case 1: return t_jz(w, s, E1875(w, s), J116_1e);
-    case 2: return t_let(w, s, 2, E1876(w, s));
-    case 3: return t_let(w, s, 3, E1877(w, s));
-    case 4: return t_jz(w, s, E1878(w, s), J116_2e);
+    case 0: return t_let(w, s, 1, E1879(w, s));
+    case 1: return t_jz(w, s, E1880(w, s), J116_1e);
+    case 2: return t_let(w, s, 2, E1881(w, s));
+    case 3: return t_let(w, s, 3, E1882(w, s));
+    case 4: return t_jz(w, s, E1883(w, s), J116_2e);
     case 5: return t_perform(w, s, &I116[5]);
-    case 6: return t_let(w, s, 1, E1880(w, s));
+    case 6: return t_let(w, s, 1, E1885(w, s));
     case 7: return t_recall(w, s, &I116[7]);
     case 8: return t_jmp(w, s, 1);
     }
     return 0;
 }
-static Value E1881(World *w, Soul *s) {
+static Value E1886(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("void");
     return t1;
 }
-static Value E1882(World *w, Soul *s) {
+static Value E1887(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 2);
     Value t2 = t_cstr("whole");
     Value t3 = t_bin(w, B_EQ, t1, t2);
     return t3;
 }
-static Value E1883(World *w, Soul *s) {
+static Value E1888(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("int64_t");
     return t1;
 }
-static Value E1884(World *w, Soul *s) {
+static Value E1889(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 2);
     Value t2 = t_cstr("decimal");
     Value t3 = t_bin(w, B_EQ, t1, t2);
     return t3;
 }
-static Value E1885(World *w, Soul *s) {
+static Value E1890(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("double");
     return t1;
 }
-static Value E1886(World *w, Soul *s) {
+static Value E1891(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("");
     return t1;
 }
-static Value E1887(World *w, Soul *s) {
+static Value E1892(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("");
     return t1;
 }
-static Value E1888(World *w, Soul *s) {
+static Value E1893(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     return t1;
 }
-static Value E1889(World *w, Soul *s) {
+static Value E1894(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 6);
     Value t2 = t_var(w, s, 1);
@@ -19944,28 +19989,28 @@ static Value E1889(World *w, Soul *s) {
     Value t4 = t_bin(w, B_LE, t1, t3);
     return t4;
 }
-static Value E1890(World *w, Soul *s) {
+static Value E1895(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 6);
     Value t2 = t_int(1LL);
     Value t3 = t_bin(w, B_GT, t1, t2);
     return t3;
 }
-static Value E1891(World *w, Soul *s) {
+static Value E1896(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 4);
     Value t2 = t_cstr(", ");
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E1892(World *w, Soul *s) {
+static Value E1897(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 5);
     Value t2 = t_cstr(", ");
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E1893(World *w, Soul *s) {
+static Value E1898(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 6);
     Value t2 = t_var(w, s, 6);
@@ -19973,7 +20018,7 @@ static Value E1893(World *w, Soul *s) {
     Value t4 = t_part(w, t1, t2, t3);
     return t4;
 }
-static Value E1894(World *w, Soul *s) {
+static Value E1899(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("a[");
     Value t2 = t_var(w, s, 6);
@@ -19984,21 +20029,21 @@ static Value E1894(World *w, Soul *s) {
     Value t7 = t_bin(w, B_ADD, t5, t6);
     return t7;
 }
-static Value E1895(World *w, Soul *s) {
+static Value E1900(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 7);
     Value t2 = t_cstr("w");
     Value t3 = t_bin(w, B_EQ, t1, t2);
     return t3;
 }
-static Value E1896(World *w, Soul *s) {
+static Value E1901(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 4);
     Value t2 = t_cstr("int64_t");
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E1897(World *w, Soul *s) {
+static Value E1902(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 5);
     Value t2 = t_var(w, s, 8);
@@ -20007,21 +20052,21 @@ static Value E1897(World *w, Soul *s) {
     Value t5 = t_bin(w, B_ADD, t3, t4);
     return t5;
 }
-static Value E1898(World *w, Soul *s) {
+static Value E1903(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 7);
     Value t2 = t_cstr("d");
     Value t3 = t_bin(w, B_EQ, t1, t2);
     return t3;
 }
-static Value E1899(World *w, Soul *s) {
+static Value E1904(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 4);
     Value t2 = t_cstr("double");
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E1900(World *w, Soul *s) {
+static Value E1905(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 5);
     Value t2 = t_var(w, s, 8);
@@ -20030,21 +20075,21 @@ static Value E1900(World *w, Soul *s) {
     Value t5 = t_bin(w, B_ADD, t3, t4);
     return t5;
 }
-static Value E1901(World *w, Soul *s) {
+static Value E1906(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 7);
     Value t2 = t_cstr("b");
     Value t3 = t_bin(w, B_EQ, t1, t2);
     return t3;
 }
-static Value E1902(World *w, Soul *s) {
+static Value E1907(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 4);
     Value t2 = t_cstr("uint8_t *, size_t");
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E1903(World *w, Soul *s) {
+static Value E1908(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 5);
     Value t2 = t_cstr("(uint8_t *)");
@@ -20059,7 +20104,7 @@ static Value E1903(World *w, Soul *s) {
     Value t11 = t_bin(w, B_ADD, t9, t10);
     return t11;
 }
-static Value E1904(World *w, Soul *s) {
+static Value E1909(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 6);
     Value t2 = t_int(1LL);
@@ -20067,19 +20112,19 @@ static Value E1904(World *w, Soul *s) {
     return t3;
 }
 static const int V117_24[] = {0, 1, 2, 4, 5, 3};
-static Value E1905(World *w, Soul *s) {
+static Value E1910(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 4);
     Value t2 = t_cstr("");
     Value t3 = t_bin(w, B_EQ, t1, t2);
     return t3;
 }
-static Value E1906(World *w, Soul *s) {
+static Value E1911(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("void");
     return t1;
 }
-static Value E1907(World *w, Soul *s) {
+static Value E1912(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("amae_c_");
     Value t2 = t_var(w, s, 0);
@@ -20092,7 +20137,7 @@ static Value E1907(World *w, Soul *s) {
     Value t9 = t_bin(w, B_ADD, t7, t8);
     return t9;
 }
-static Value E1908(World *w, Soul *s) {
+static Value E1913(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("    ");
     Value t2 = t_var(w, s, 9);
@@ -20101,14 +20146,14 @@ static Value E1908(World *w, Soul *s) {
     Value t5 = t_bin(w, B_ADD, t3, t4);
     return t5;
 }
-static Value E1909(World *w, Soul *s) {
+static Value E1914(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 2);
     Value t2 = t_cstr("whole");
     Value t3 = t_bin(w, B_EQ, t1, t2);
     return t3;
 }
-static Value E1910(World *w, Soul *s) {
+static Value E1915(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("    return t_int(");
     Value t2 = t_var(w, s, 9);
@@ -20117,14 +20162,14 @@ static Value E1910(World *w, Soul *s) {
     Value t5 = t_bin(w, B_ADD, t3, t4);
     return t5;
 }
-static Value E1911(World *w, Soul *s) {
+static Value E1916(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 2);
     Value t2 = t_cstr("decimal");
     Value t3 = t_bin(w, B_EQ, t1, t2);
     return t3;
 }
-static Value E1912(World *w, Soul *s) {
+static Value E1917(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("    return t_dec(");
     Value t2 = t_var(w, s, 9);
@@ -20133,12 +20178,12 @@ static Value E1912(World *w, Soul *s) {
     Value t5 = t_bin(w, B_ADD, t3, t4);
     return t5;
 }
-static Value E1913(World *w, Soul *s) {
+static Value E1918(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("c code");
     return t1;
 }
-static Value E1914(World *w, Soul *s) {
+static Value E1919(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("c code");
     Value t2 = t_note_get(w, s, t1);
@@ -20183,92 +20228,92 @@ static Value E1914(World *w, Soul *s) {
 static const char *const N117[] = {"name", "kinds", "result", "ctype", "params", "call", "i", "sort", "a", "made", "ending", 0};
 static const int P117[] = {0, 1, 2, -1};
 static const Ins I117[] = {
-    {.op=OP_LET, .line=2770, .a=E1881, .var=3, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2771, .a=E1882, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2772, .a=E1883, .var=3, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2774, .a=E1884, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2775, .a=E1885, .var=3, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2777, .a=E1886, .var=4, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2778, .a=E1887, .var=5, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2779, .a=E1888, .var=6, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2780, .a=E1889, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2781, .a=E1890, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2782, .a=E1891, .var=4, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2783, .a=E1892, .var=5, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2785, .a=E1893, .var=7, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2786, .a=E1894, .var=8, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2787, .a=E1895, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2788, .a=E1896, .var=4, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2789, .a=E1897, .var=5, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2791, .a=E1898, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2792, .a=E1899, .var=4, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2793, .a=E1900, .var=5, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2795, .a=E1901, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2796, .a=E1902, .var=4, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2797, .a=E1903, .var=5, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2799, .a=E1904, .var=6, .var2=-1, .unit=-1},
-    {.op=OP_RECALL, .line=2800, .var=-1, .var2=-1, .unit=-1, .nvars=6, .vars=V117_24},
-    {.op=OP_JMP, .line=2780, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2802, .a=E1905, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2803, .a=E1906, .var=4, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2805, .a=E1907, .var=9, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2806, .a=E1908, .var=10, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2807, .a=E1909, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2808, .a=E1910, .var=10, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2810, .a=E1911, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2811, .a=E1912, .var=10, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2813, .a=E1914, .b=E1913, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2778, .a=E1886, .var=3, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2779, .a=E1887, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2780, .a=E1888, .var=3, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2782, .a=E1889, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2783, .a=E1890, .var=3, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2785, .a=E1891, .var=4, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2786, .a=E1892, .var=5, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2787, .a=E1893, .var=6, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2788, .a=E1894, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2789, .a=E1895, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2790, .a=E1896, .var=4, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2791, .a=E1897, .var=5, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2793, .a=E1898, .var=7, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2794, .a=E1899, .var=8, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2795, .a=E1900, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2796, .a=E1901, .var=4, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2797, .a=E1902, .var=5, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2799, .a=E1903, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2800, .a=E1904, .var=4, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2801, .a=E1905, .var=5, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2803, .a=E1906, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2804, .a=E1907, .var=4, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2805, .a=E1908, .var=5, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2807, .a=E1909, .var=6, .var2=-1, .unit=-1},
+    {.op=OP_RECALL, .line=2808, .var=-1, .var2=-1, .unit=-1, .nvars=6, .vars=V117_24},
+    {.op=OP_JMP, .line=2788, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2810, .a=E1910, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2811, .a=E1911, .var=4, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2813, .a=E1912, .var=9, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2814, .a=E1913, .var=10, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2815, .a=E1914, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2816, .a=E1915, .var=10, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2818, .a=E1916, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2819, .a=E1917, .var=10, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2821, .a=E1919, .b=E1918, .var=-1, .var2=-1, .unit=-1},
     {.op=OP_WAIT, .var=-1, .var2=-1, .unit=-1}
 };
 static int S117(World *w, Soul *s) {
     (void)w;
     switch (t_pc(s)) {
-    case 0: return t_let(w, s, 3, E1881(w, s));
-    case 1: return t_jz(w, s, E1882(w, s), J117_1e);
-    case 2: return t_let(w, s, 3, E1883(w, s));
-    case 3: return t_jz(w, s, E1884(w, s), J117_2e);
-    case 4: return t_let(w, s, 3, E1885(w, s));
-    case 5: return t_let(w, s, 4, E1886(w, s));
-    case 6: return t_let(w, s, 5, E1887(w, s));
-    case 7: return t_let(w, s, 6, E1888(w, s));
-    case 8: return t_jz(w, s, E1889(w, s), J117_3e);
-    case 9: return t_jz(w, s, E1890(w, s), J117_4e);
-    case 10: return t_let(w, s, 4, E1891(w, s));
-    case 11: return t_let(w, s, 5, E1892(w, s));
-    case 12: return t_let(w, s, 7, E1893(w, s));
-    case 13: return t_let(w, s, 8, E1894(w, s));
-    case 14: return t_jz(w, s, E1895(w, s), J117_5e);
-    case 15: return t_let(w, s, 4, E1896(w, s));
-    case 16: return t_let(w, s, 5, E1897(w, s));
-    case 17: return t_jz(w, s, E1898(w, s), J117_6e);
-    case 18: return t_let(w, s, 4, E1899(w, s));
-    case 19: return t_let(w, s, 5, E1900(w, s));
-    case 20: return t_jz(w, s, E1901(w, s), J117_7e);
-    case 21: return t_let(w, s, 4, E1902(w, s));
-    case 22: return t_let(w, s, 5, E1903(w, s));
-    case 23: return t_let(w, s, 6, E1904(w, s));
+    case 0: return t_let(w, s, 3, E1886(w, s));
+    case 1: return t_jz(w, s, E1887(w, s), J117_1e);
+    case 2: return t_let(w, s, 3, E1888(w, s));
+    case 3: return t_jz(w, s, E1889(w, s), J117_2e);
+    case 4: return t_let(w, s, 3, E1890(w, s));
+    case 5: return t_let(w, s, 4, E1891(w, s));
+    case 6: return t_let(w, s, 5, E1892(w, s));
+    case 7: return t_let(w, s, 6, E1893(w, s));
+    case 8: return t_jz(w, s, E1894(w, s), J117_3e);
+    case 9: return t_jz(w, s, E1895(w, s), J117_4e);
+    case 10: return t_let(w, s, 4, E1896(w, s));
+    case 11: return t_let(w, s, 5, E1897(w, s));
+    case 12: return t_let(w, s, 7, E1898(w, s));
+    case 13: return t_let(w, s, 8, E1899(w, s));
+    case 14: return t_jz(w, s, E1900(w, s), J117_5e);
+    case 15: return t_let(w, s, 4, E1901(w, s));
+    case 16: return t_let(w, s, 5, E1902(w, s));
+    case 17: return t_jz(w, s, E1903(w, s), J117_6e);
+    case 18: return t_let(w, s, 4, E1904(w, s));
+    case 19: return t_let(w, s, 5, E1905(w, s));
+    case 20: return t_jz(w, s, E1906(w, s), J117_7e);
+    case 21: return t_let(w, s, 4, E1907(w, s));
+    case 22: return t_let(w, s, 5, E1908(w, s));
+    case 23: return t_let(w, s, 6, E1909(w, s));
     case 24: return t_recall(w, s, &I117[24]);
     case 25: return t_jmp(w, s, 8);
-    case 26: return t_jz(w, s, E1905(w, s), J117_8e);
-    case 27: return t_let(w, s, 4, E1906(w, s));
-    case 28: return t_let(w, s, 9, E1907(w, s));
-    case 29: return t_let(w, s, 10, E1908(w, s));
-    case 30: return t_jz(w, s, E1909(w, s), J117_9e);
-    case 31: return t_let(w, s, 10, E1910(w, s));
-    case 32: return t_jz(w, s, E1911(w, s), J117_10e);
-    case 33: return t_let(w, s, 10, E1912(w, s));
-    case 34: { Value v = E1914(w, s); Value k = E1913(w, s); return t_note(w, s, k, v); }
+    case 26: return t_jz(w, s, E1910(w, s), J117_8e);
+    case 27: return t_let(w, s, 4, E1911(w, s));
+    case 28: return t_let(w, s, 9, E1912(w, s));
+    case 29: return t_let(w, s, 10, E1913(w, s));
+    case 30: return t_jz(w, s, E1914(w, s), J117_9e);
+    case 31: return t_let(w, s, 10, E1915(w, s));
+    case 32: return t_jz(w, s, E1916(w, s), J117_10e);
+    case 33: return t_let(w, s, 10, E1917(w, s));
+    case 34: { Value v = E1919(w, s); Value k = E1918(w, s); return t_note(w, s, k, v); }
     }
     return 0;
 }
-static Value E1915(World *w, Soul *s) {
+static Value E1920(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     Value t2 = t_cstr("soul");
     Value t3 = t_bin(w, B_NE, t1, t2);
     return t3;
 }
-static Value E1916(World *w, Soul *s) {
+static Value E1921(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("only a soul has a place; a ");
     Value t2 = t_var(w, s, 0);
@@ -20277,19 +20322,19 @@ static Value E1916(World *w, Soul *s) {
     Value t5 = t_bin(w, B_ADD, t3, t4);
     return t5;
 }
-static const Expr A118_1[] = {E1916};
-static Value E1917(World *w, Soul *s) {
+static const Expr A118_1[] = {E1921};
+static Value E1922(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("entry");
     return t1;
 }
-static const Expr A118_2[] = {E1917};
-static Value E1918(World *w, Soul *s) {
+static const Expr A118_2[] = {E1922};
+static Value E1923(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 2);
     return t1;
 }
-static Value E1919(World *w, Soul *s) {
+static Value E1924(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("entry soul");
     Value t2 = t_note_get(w, s, t1);
@@ -20297,7 +20342,7 @@ static Value E1919(World *w, Soul *s) {
     Value t4 = t_bin(w, B_NE, t2, t3);
     return t4;
 }
-static Value E1920(World *w, Soul *s) {
+static Value E1925(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("there is already a soul on entry: ");
     Value t2 = t_cstr("entry soul");
@@ -20305,23 +20350,23 @@ static Value E1920(World *w, Soul *s) {
     Value t4 = t_bin(w, B_ADD, t1, t3);
     return t4;
 }
-static const Expr A118_5[] = {E1920};
-static Value E1921(World *w, Soul *s) {
+static const Expr A118_5[] = {E1925};
+static Value E1926(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("entry soul");
     return t1;
 }
-static Value E1922(World *w, Soul *s) {
+static Value E1927(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 1);
     return t1;
 }
-static Value E1923(World *w, Soul *s) {
+static Value E1928(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("uplace");
     return t1;
 }
-static Value E1924(World *w, Soul *s) {
+static Value E1929(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("uplace");
     Value t2 = t_note_get(w, s, t1);
@@ -20329,37 +20374,37 @@ static Value E1924(World *w, Soul *s) {
     Value t4 = t_bin(w, B_ADD, t2, t3);
     return t4;
 }
-static Value E1925(World *w, Soul *s) {
+static Value E1930(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E1926(World *w, Soul *s) {
+static Value E1931(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("cpu");
     return t1;
 }
-static const Expr A118_9[] = {E1926};
-static Value E1927(World *w, Soul *s) {
+static const Expr A118_9[] = {E1931};
+static Value E1932(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 3);
     return t1;
 }
-static const Expr A118_11[] = {E1927};
-static Value E1928(World *w, Soul *s) {
+static const Expr A118_11[] = {E1932};
+static Value E1933(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 3);
     return t1;
 }
-static const Expr A118_12[] = {E1928};
-static Value E1929(World *w, Soul *s) {
+static const Expr A118_12[] = {E1933};
+static Value E1934(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 4);
     Value t2 = t_cstr("num");
     Value t3 = t_bin(w, B_NE, t1, t2);
     return t3;
 }
-static Value E1930(World *w, Soul *s) {
+static Value E1935(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("a soul is placed on cpu 0 to cpu 7, not on '");
     Value t2 = t_var(w, s, 5);
@@ -20368,8 +20413,8 @@ static Value E1930(World *w, Soul *s) {
     Value t5 = t_bin(w, B_ADD, t3, t4);
     return t5;
 }
-static const Expr A118_14[] = {E1930};
-static Value E1931(World *w, Soul *s) {
+static const Expr A118_14[] = {E1935};
+static Value E1936(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("");
     Value t2 = t_var(w, s, 5);
@@ -20377,27 +20422,27 @@ static Value E1931(World *w, Soul *s) {
     Value t4 = t_number(w, t3);
     return t4;
 }
-static Value E1932(World *w, Soul *s) {
+static Value E1937(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 6);
     Value t2 = t_int(7LL);
     Value t3 = t_bin(w, B_GT, t1, t2);
     return t3;
 }
-static Value E1933(World *w, Soul *s) {
+static Value E1938(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("a soul is placed on cpu 0 to cpu 7, not on cpu ");
     Value t2 = t_var(w, s, 5);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static const Expr A118_17[] = {E1933};
-static Value E1934(World *w, Soul *s) {
+static const Expr A118_17[] = {E1938};
+static Value E1939(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("uplace");
     return t1;
 }
-static Value E1935(World *w, Soul *s) {
+static Value E1940(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("uplace");
     Value t2 = t_note_get(w, s, t1);
@@ -20412,60 +20457,60 @@ static Value E1935(World *w, Soul *s) {
 static const char *const N118[] = {"decl", "name", "entry", "k", "kd", "which", "n", 0};
 static const int P118[] = {0, 1, -1};
 static const Ins I118[] = {
-    {.op=OP_JZ, .line=2821, .a=E1915, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2822, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A118_1},
-    {.op=OP_PERFORM, .line=2824, .var=2, .var2=-1, .unit=RT_is_word, .name="is_word", .nargs=1, .args=A118_2},
-    {.op=OP_JZ, .line=2825, .a=E1918, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2826, .a=E1919, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2827, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A118_5},
-    {.op=OP_NOTE, .line=2829, .a=E1922, .b=E1921, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2830, .a=E1924, .b=E1923, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_GIVEBACK, .line=2831, .a=E1925, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2833, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A118_9},
-    {.op=OP_PERFORM, .line=2834, .var=3, .var2=-1, .unit=RT_take_token, .name="take_token"},
-    {.op=OP_PERFORM, .line=2835, .var=4, .var2=-1, .unit=RT_kind_of, .name="kind_of", .nargs=1, .args=A118_11},
-    {.op=OP_PERFORM, .line=2836, .var=5, .var2=-1, .unit=RT_value_of, .name="value_of", .nargs=1, .args=A118_12},
-    {.op=OP_JZ, .line=2837, .a=E1929, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2838, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A118_14},
-    {.op=OP_LET, .line=2840, .a=E1931, .var=6, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2841, .a=E1932, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2842, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A118_17},
-    {.op=OP_NOTE, .line=2844, .a=E1935, .b=E1934, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2829, .a=E1920, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2830, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A118_1},
+    {.op=OP_PERFORM, .line=2832, .var=2, .var2=-1, .unit=RT_is_word, .name="is_word", .nargs=1, .args=A118_2},
+    {.op=OP_JZ, .line=2833, .a=E1923, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2834, .a=E1924, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2835, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A118_5},
+    {.op=OP_NOTE, .line=2837, .a=E1927, .b=E1926, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2838, .a=E1929, .b=E1928, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_GIVEBACK, .line=2839, .a=E1930, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2841, .var=-1, .var2=-1, .unit=RT_expect_word, .name="expect_word", .nargs=1, .args=A118_9},
+    {.op=OP_PERFORM, .line=2842, .var=3, .var2=-1, .unit=RT_take_token, .name="take_token"},
+    {.op=OP_PERFORM, .line=2843, .var=4, .var2=-1, .unit=RT_kind_of, .name="kind_of", .nargs=1, .args=A118_11},
+    {.op=OP_PERFORM, .line=2844, .var=5, .var2=-1, .unit=RT_value_of, .name="value_of", .nargs=1, .args=A118_12},
+    {.op=OP_JZ, .line=2845, .a=E1934, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2846, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A118_14},
+    {.op=OP_LET, .line=2848, .a=E1936, .var=6, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2849, .a=E1937, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2850, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A118_17},
+    {.op=OP_NOTE, .line=2852, .a=E1940, .b=E1939, .var=-1, .var2=-1, .unit=-1},
     {.op=OP_WAIT, .var=-1, .var2=-1, .unit=-1}
 };
 static int S118(World *w, Soul *s) {
     (void)w;
     switch (t_pc(s)) {
-    case 0: return t_jz(w, s, E1915(w, s), J118_1e);
+    case 0: return t_jz(w, s, E1920(w, s), J118_1e);
     case 1: return t_perform(w, s, &I118[1]);
     case 2: return t_perform(w, s, &I118[2]);
-    case 3: return t_jz(w, s, E1918(w, s), J118_2e);
-    case 4: return t_jz(w, s, E1919(w, s), J118_3e);
+    case 3: return t_jz(w, s, E1923(w, s), J118_2e);
+    case 4: return t_jz(w, s, E1924(w, s), J118_3e);
     case 5: return t_perform(w, s, &I118[5]);
-    case 6: { Value v = E1922(w, s); Value k = E1921(w, s); return t_note(w, s, k, v); }
-    case 7: { Value v = E1924(w, s); Value k = E1923(w, s); return t_note(w, s, k, v); }
-    case 8: return t_giveback(w, s, E1925(w, s));
+    case 6: { Value v = E1927(w, s); Value k = E1926(w, s); return t_note(w, s, k, v); }
+    case 7: { Value v = E1929(w, s); Value k = E1928(w, s); return t_note(w, s, k, v); }
+    case 8: return t_giveback(w, s, E1930(w, s));
     case 9: return t_perform(w, s, &I118[9]);
     case 10: return t_perform(w, s, &I118[10]);
     case 11: return t_perform(w, s, &I118[11]);
     case 12: return t_perform(w, s, &I118[12]);
-    case 13: return t_jz(w, s, E1929(w, s), J118_4e);
+    case 13: return t_jz(w, s, E1934(w, s), J118_4e);
     case 14: return t_perform(w, s, &I118[14]);
-    case 15: return t_let(w, s, 6, E1931(w, s));
-    case 16: return t_jz(w, s, E1932(w, s), J118_5e);
+    case 15: return t_let(w, s, 6, E1936(w, s));
+    case 16: return t_jz(w, s, E1937(w, s), J118_5e);
     case 17: return t_perform(w, s, &I118[17]);
-    case 18: { Value v = E1935(w, s); Value k = E1934(w, s); return t_note(w, s, k, v); }
+    case 18: { Value v = E1940(w, s); Value k = E1939(w, s); return t_note(w, s, k, v); }
     }
     return 0;
 }
-static Value E1936(World *w, Soul *s) {
+static Value E1941(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 1);
     Value t2 = t_cstr("soul");
     Value t3 = t_bin(w, B_NE, t1, t2);
     return t3;
 }
-static Value E1937(World *w, Soul *s) {
+static Value E1942(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("only a soul can live elsewhere; a ");
     Value t2 = t_var(w, s, 1);
@@ -20474,20 +20519,20 @@ static Value E1937(World *w, Soul *s) {
     Value t5 = t_bin(w, B_ADD, t3, t4);
     return t5;
 }
-static const Expr A119_1[] = {E1937};
-static Value E1938(World *w, Soul *s) {
+static const Expr A119_1[] = {E1942};
+static Value E1943(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("j");
     return t1;
 }
-static Value E1939(World *w, Soul *s) {
+static Value E1944(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     Value t2 = t_int(1LL);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E1940(World *w, Soul *s) {
+static Value E1945(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("soul:");
     Value t2 = t_var(w, s, 2);
@@ -20499,20 +20544,20 @@ static Value E1940(World *w, Soul *s) {
     Value t8 = t_bin(w, B_GT, t6, t7);
     return t8;
 }
-static Value E1941(World *w, Soul *s) {
+static Value E1946(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("there is already a soul called ");
     Value t2 = t_var(w, s, 2);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static const Expr A119_5[] = {E1941};
-static Value E1942(World *w, Soul *s) {
+static const Expr A119_5[] = {E1946};
+static Value E1947(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("declared");
     return t1;
 }
-static Value E1943(World *w, Soul *s) {
+static Value E1948(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("declared");
     Value t2 = t_note_get(w, s, t1);
@@ -20522,12 +20567,12 @@ static Value E1943(World *w, Soul *s) {
     Value t6 = t_bin(w, B_ADD, t4, t5);
     return t6;
 }
-static Value E1944(World *w, Soul *s) {
+static Value E1949(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("elsewhere");
     return t1;
 }
-static Value E1945(World *w, Soul *s) {
+static Value E1950(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("elsewhere");
     Value t2 = t_note_get(w, s, t1);
@@ -20539,24 +20584,24 @@ static Value E1945(World *w, Soul *s) {
     Value t8 = t_bin(w, B_ADD, t6, t7);
     return t8;
 }
-static Value E1946(World *w, Soul *s) {
+static Value E1951(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("kind of ");
     Value t2 = t_var(w, s, 3);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E1947(World *w, Soul *s) {
+static Value E1952(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("elsewhere");
     return t1;
 }
-static Value E1948(World *w, Soul *s) {
+static Value E1953(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("0");
     return t1;
 }
-static Value E1949(World *w, Soul *s) {
+static Value E1954(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("ufile");
     Value t2 = t_note_get(w, s, t1);
@@ -20564,14 +20609,14 @@ static Value E1949(World *w, Soul *s) {
     Value t4 = t_bin(w, B_NE, t2, t3);
     return t4;
 }
-static Value E1950(World *w, Soul *s) {
+static Value E1955(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("ufile");
     Value t2 = t_note_get(w, s, t1);
     return t2;
 }
-static const Expr A119_11[] = {E1950};
-static Value E1951(World *w, Soul *s) {
+static const Expr A119_11[] = {E1955};
+static Value E1956(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("\"");
     Value t2 = t_var(w, s, 5);
@@ -20580,14 +20625,14 @@ static Value E1951(World *w, Soul *s) {
     Value t5 = t_bin(w, B_ADD, t3, t4);
     return t5;
 }
-static Value E1952(World *w, Soul *s) {
+static Value E1957(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("unit ");
     Value t2 = t_var(w, s, 3);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E1953(World *w, Soul *s) {
+static Value E1958(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("    {.decl=D_ELSEWHERE, .name=\"");
     Value t2 = t_var(w, s, 2);
@@ -20603,43 +20648,43 @@ static Value E1953(World *w, Soul *s) {
 static const char *const N119[] = {"j", "decl", "name", "u", "origin", "quoted", 0};
 static const int P119[] = {0, 1, 2, 3, -1};
 static const Ins I119[] = {
-    {.op=OP_JZ, .line=2850, .a=E1936, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2851, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A119_1},
-    {.op=OP_PERFORM, .line=2853, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
-    {.op=OP_NOTE, .line=2854, .a=E1939, .b=E1938, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2855, .a=E1940, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2856, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A119_5},
-    {.op=OP_NOTE, .line=2858, .a=E1943, .b=E1942, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2859, .a=E1945, .b=E1944, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2860, .a=E1947, .b=E1946, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2861, .a=E1948, .var=4, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2862, .a=E1949, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2863, .var=5, .var2=-1, .unit=RT_cquote, .name="cquote", .nargs=1, .args=A119_11},
-    {.op=OP_LET, .line=2864, .a=E1951, .var=4, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2866, .a=E1953, .b=E1952, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2858, .a=E1941, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2859, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A119_1},
+    {.op=OP_PERFORM, .line=2861, .var=-1, .var2=-1, .unit=RT_line_done, .name="line_done"},
+    {.op=OP_NOTE, .line=2862, .a=E1944, .b=E1943, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2863, .a=E1945, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2864, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A119_5},
+    {.op=OP_NOTE, .line=2866, .a=E1948, .b=E1947, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2867, .a=E1950, .b=E1949, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2868, .a=E1952, .b=E1951, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2869, .a=E1953, .var=4, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2870, .a=E1954, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2871, .var=5, .var2=-1, .unit=RT_cquote, .name="cquote", .nargs=1, .args=A119_11},
+    {.op=OP_LET, .line=2872, .a=E1956, .var=4, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2874, .a=E1958, .b=E1957, .var=-1, .var2=-1, .unit=-1},
     {.op=OP_WAIT, .var=-1, .var2=-1, .unit=-1}
 };
 static int S119(World *w, Soul *s) {
     (void)w;
     switch (t_pc(s)) {
-    case 0: return t_jz(w, s, E1936(w, s), J119_1e);
+    case 0: return t_jz(w, s, E1941(w, s), J119_1e);
     case 1: return t_perform(w, s, &I119[1]);
     case 2: return t_perform(w, s, &I119[2]);
-    case 3: { Value v = E1939(w, s); Value k = E1938(w, s); return t_note(w, s, k, v); }
-    case 4: return t_jz(w, s, E1940(w, s), J119_2e);
+    case 3: { Value v = E1944(w, s); Value k = E1943(w, s); return t_note(w, s, k, v); }
+    case 4: return t_jz(w, s, E1945(w, s), J119_2e);
     case 5: return t_perform(w, s, &I119[5]);
-    case 6: { Value v = E1943(w, s); Value k = E1942(w, s); return t_note(w, s, k, v); }
-    case 7: { Value v = E1945(w, s); Value k = E1944(w, s); return t_note(w, s, k, v); }
-    case 8: { Value v = E1947(w, s); Value k = E1946(w, s); return t_note(w, s, k, v); }
-    case 9: return t_let(w, s, 4, E1948(w, s));
-    case 10: return t_jz(w, s, E1949(w, s), J119_3e);
+    case 6: { Value v = E1948(w, s); Value k = E1947(w, s); return t_note(w, s, k, v); }
+    case 7: { Value v = E1950(w, s); Value k = E1949(w, s); return t_note(w, s, k, v); }
+    case 8: { Value v = E1952(w, s); Value k = E1951(w, s); return t_note(w, s, k, v); }
+    case 9: return t_let(w, s, 4, E1953(w, s));
+    case 10: return t_jz(w, s, E1954(w, s), J119_3e);
     case 11: return t_perform(w, s, &I119[11]);
-    case 12: return t_let(w, s, 4, E1951(w, s));
-    case 13: { Value v = E1953(w, s); Value k = E1952(w, s); return t_note(w, s, k, v); }
+    case 12: return t_let(w, s, 4, E1956(w, s));
+    case 13: { Value v = E1958(w, s); Value k = E1957(w, s); return t_note(w, s, k, v); }
     }
     return 0;
 }
-static Value E1954(World *w, Soul *s) {
+static Value E1959(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     Value t2 = t_cstr("learned");
@@ -20649,30 +20694,30 @@ static Value E1954(World *w, Soul *s) {
     Value t6 = t_bin(w, B_GT, t4, t5);
     return t6;
 }
-static Value E1955(World *w, Soul *s) {
+static Value E1960(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E1956(World *w, Soul *s) {
+static Value E1961(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("AMAE_DIR");
     Value t2 = t_env(w, t1);
     return t2;
 }
-static Value E1957(World *w, Soul *s) {
+static Value E1962(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 1);
     Value t2 = t_cstr("");
     Value t3 = t_bin(w, B_EQ, t1, t2);
     return t3;
 }
-static Value E1958(World *w, Soul *s) {
+static Value E1963(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr(".");
     return t1;
 }
-static Value E1959(World *w, Soul *s) {
+static Value E1964(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 1);
     Value t2 = t_cstr("/");
@@ -20681,7 +20726,7 @@ static Value E1959(World *w, Soul *s) {
     Value t5 = t_bin(w, B_ADD, t3, t4);
     return t5;
 }
-static Value E1960(World *w, Soul *s) {
+static Value E1965(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     Value t2 = t_int(1LL);
@@ -20691,28 +20736,28 @@ static Value E1960(World *w, Soul *s) {
     Value t6 = t_bin(w, B_EQ, t4, t5);
     return t6;
 }
-static Value E1961(World *w, Soul *s) {
+static Value E1966(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     return t1;
 }
-static Value E1962(World *w, Soul *s) {
+static Value E1967(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("");
     return t1;
 }
-static Value E1963(World *w, Soul *s) {
+static Value E1968(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 2);
     return t1;
 }
-static Value E1964(World *w, Soul *s) {
+static Value E1969(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("AMAE_LIB");
     Value t2 = t_env(w, t1);
     return t2;
 }
-static Value E1965(World *w, Soul *s) {
+static Value E1970(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 5);
     Value t2 = t_cstr("");
@@ -20729,15 +20774,15 @@ static Value E1965(World *w, Soul *s) {
     }
     return t4;
 }
-static Value E1966(World *w, Soul *s) {
+static Value E1971(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("there is no file to learn from: ");
     Value t2 = t_var(w, s, 0);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static const Expr A120_14[] = {E1966};
-static Value E1967(World *w, Soul *s) {
+static const Expr A120_14[] = {E1971};
+static Value E1972(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 5);
     Value t2 = t_cstr("/");
@@ -20746,20 +20791,20 @@ static Value E1967(World *w, Soul *s) {
     Value t5 = t_bin(w, B_ADD, t3, t4);
     return t5;
 }
-static Value E1968(World *w, Soul *s) {
+static Value E1973(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("there is no file to learn from: ");
     Value t2 = t_var(w, s, 0);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static const Expr A120_18[] = {E1968};
-static Value E1969(World *w, Soul *s) {
+static const Expr A120_18[] = {E1973};
+static Value E1974(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("learned");
     return t1;
 }
-static Value E1970(World *w, Soul *s) {
+static Value E1975(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("learned");
     Value t2 = t_note_get(w, s, t1);
@@ -20769,28 +20814,28 @@ static Value E1970(World *w, Soul *s) {
     Value t5 = t_bin(w, B_ADD, t2, t3);
     return t5;
 }
-static Value E1971(World *w, Soul *s) {
+static Value E1976(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 3);
     Value t2 = t_lines(w, t1);
     return t2;
 }
-static Value E1972(World *w, Soul *s) {
+static Value E1977(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("lexfile");
     return t1;
 }
-static Value E1973(World *w, Soul *s) {
+static Value E1978(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     return t1;
 }
-static Value E1974(World *w, Soul *s) {
+static Value E1979(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     return t1;
 }
-static Value E1975(World *w, Soul *s) {
+static Value E1980(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 8);
     Value t2 = t_var(w, s, 7);
@@ -20798,12 +20843,12 @@ static Value E1975(World *w, Soul *s) {
     Value t4 = t_bin(w, B_LE, t1, t3);
     return t4;
 }
-static Value E1976(World *w, Soul *s) {
+static Value E1981(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("src");
     return t1;
 }
-static Value E1977(World *w, Soul *s) {
+static Value E1982(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("src");
     Value t2 = t_note_get(w, s, t1);
@@ -20811,7 +20856,7 @@ static Value E1977(World *w, Soul *s) {
     Value t4 = t_bin(w, B_ADD, t2, t3);
     return t4;
 }
-static Value E1978(World *w, Soul *s) {
+static Value E1983(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("src ");
     Value t2 = t_cstr("src");
@@ -20819,27 +20864,27 @@ static Value E1978(World *w, Soul *s) {
     Value t4 = t_bin(w, B_ADD, t1, t3);
     return t4;
 }
-static Value E1979(World *w, Soul *s) {
+static Value E1984(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 7);
     Value t2 = t_var(w, s, 8);
     Value t3 = t_index(w, t1, t2);
     return t3;
 }
-static Value E1980(World *w, Soul *s) {
+static Value E1985(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 7);
     Value t2 = t_var(w, s, 8);
     Value t3 = t_index(w, t1, t2);
     return t3;
 }
-static Value E1981(World *w, Soul *s) {
+static Value E1986(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 8);
     return t1;
 }
-static const Expr A120_26[] = {E1980, E1981};
-static Value E1982(World *w, Soul *s) {
+static const Expr A120_26[] = {E1985, E1986};
+static Value E1987(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 8);
     Value t2 = t_int(1LL);
@@ -20847,12 +20892,12 @@ static Value E1982(World *w, Soul *s) {
     return t3;
 }
 static const int V120_28[] = {7};
-static Value E1983(World *w, Soul *s) {
+static Value E1988(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("lexfile");
     return t1;
 }
-static Value E1984(World *w, Soul *s) {
+static Value E1989(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("");
     return t1;
@@ -20860,123 +20905,73 @@ static Value E1984(World *w, Soul *s) {
 static const char *const N120[] = {"wanted", "dir", "path", "text", "pain", "lib", "again", "all", "i", 0};
 static const int P120[] = {0, -1};
 static const Ins I120[] = {
-    {.op=OP_JZ, .line=2873, .a=E1954, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_GIVEBACK, .line=2874, .a=E1955, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2876, .a=E1956, .var=1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2877, .a=E1957, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2878, .a=E1958, .var=1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2880, .a=E1959, .var=2, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2881, .a=E1960, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2882, .a=E1961, .var=2, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2884, .a=E1962, .var=3, .var2=-1, .unit=-1},
-    {.op=OP_ENDURE, .line=2885, .var=J120_4s, .var2=-1, .unit=-1, .jump=J120_4h, .until=J120_4u},
-    {.op=OP_READ, .line=2886, .a=E1963, .var=3, .var2=-1, .unit=-1},
-    {.op=OP_ENDURED, .line=2887, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2888, .a=E1964, .var=5, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2881, .a=E1959, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_GIVEBACK, .line=2882, .a=E1960, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2884, .a=E1961, .var=1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2885, .a=E1962, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2886, .a=E1963, .var=1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2888, .a=E1964, .var=2, .var2=-1, .unit=-1},
     {.op=OP_JZ, .line=2889, .a=E1965, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2890, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A120_14},
-    {.op=OP_ENDURE, .line=2892, .var=J120_6s, .var2=-1, .unit=-1, .jump=J120_6h, .until=J120_6u},
-    {.op=OP_READ, .line=2893, .a=E1967, .var=3, .var2=-1, .unit=-1},
-    {.op=OP_ENDURED, .line=2894, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2895, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A120_18},
-    {.op=OP_NOTE, .line=2898, .a=E1970, .b=E1969, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2899, .a=E1971, .var=7, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2900, .a=E1973, .b=E1972, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2901, .a=E1974, .var=8, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2902, .a=E1975, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2903, .a=E1977, .b=E1976, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2904, .a=E1979, .b=E1978, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2905, .var=-1, .var2=-1, .unit=RT_lex, .name="lex", .nargs=2, .args=A120_26},
-    {.op=OP_LET, .line=2906, .a=E1982, .var=8, .var2=-1, .unit=-1},
-    {.op=OP_RECALL, .line=2907, .var=-1, .var2=-1, .unit=-1, .nvars=1, .vars=V120_28},
-    {.op=OP_JMP, .line=2902, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=2909, .a=E1984, .b=E1983, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2890, .a=E1966, .var=2, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2892, .a=E1967, .var=3, .var2=-1, .unit=-1},
+    {.op=OP_ENDURE, .line=2893, .var=J120_4s, .var2=-1, .unit=-1, .jump=J120_4h, .until=J120_4u},
+    {.op=OP_READ, .line=2894, .a=E1968, .var=3, .var2=-1, .unit=-1},
+    {.op=OP_ENDURED, .line=2895, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2896, .a=E1969, .var=5, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2897, .a=E1970, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2898, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A120_14},
+    {.op=OP_ENDURE, .line=2900, .var=J120_6s, .var2=-1, .unit=-1, .jump=J120_6h, .until=J120_6u},
+    {.op=OP_READ, .line=2901, .a=E1972, .var=3, .var2=-1, .unit=-1},
+    {.op=OP_ENDURED, .line=2902, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2903, .var=-1, .var2=-1, .unit=RT_fail, .name="fail", .nargs=1, .args=A120_18},
+    {.op=OP_NOTE, .line=2906, .a=E1975, .b=E1974, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2907, .a=E1976, .var=7, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2908, .a=E1978, .b=E1977, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2909, .a=E1979, .var=8, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2910, .a=E1980, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2911, .a=E1982, .b=E1981, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2912, .a=E1984, .b=E1983, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2913, .var=-1, .var2=-1, .unit=RT_lex, .name="lex", .nargs=2, .args=A120_26},
+    {.op=OP_LET, .line=2914, .a=E1987, .var=8, .var2=-1, .unit=-1},
+    {.op=OP_RECALL, .line=2915, .var=-1, .var2=-1, .unit=-1, .nvars=1, .vars=V120_28},
+    {.op=OP_JMP, .line=2910, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=2917, .a=E1989, .b=E1988, .var=-1, .var2=-1, .unit=-1},
     {.op=OP_WAIT, .var=-1, .var2=-1, .unit=-1}
 };
 static int S120(World *w, Soul *s) {
     (void)w;
     switch (t_pc(s)) {
-    case 0: return t_jz(w, s, E1954(w, s), J120_1e);
-    case 1: return t_giveback(w, s, E1955(w, s));
-    case 2: return t_let(w, s, 1, E1956(w, s));
-    case 3: return t_jz(w, s, E1957(w, s), J120_2e);
-    case 4: return t_let(w, s, 1, E1958(w, s));
-    case 5: return t_let(w, s, 2, E1959(w, s));
-    case 6: return t_jz(w, s, E1960(w, s), J120_3e);
-    case 7: return t_let(w, s, 2, E1961(w, s));
-    case 8: return t_let(w, s, 3, E1962(w, s));
+    case 0: return t_jz(w, s, E1959(w, s), J120_1e);
+    case 1: return t_giveback(w, s, E1960(w, s));
+    case 2: return t_let(w, s, 1, E1961(w, s));
+    case 3: return t_jz(w, s, E1962(w, s), J120_2e);
+    case 4: return t_let(w, s, 1, E1963(w, s));
+    case 5: return t_let(w, s, 2, E1964(w, s));
+    case 6: return t_jz(w, s, E1965(w, s), J120_3e);
+    case 7: return t_let(w, s, 2, E1966(w, s));
+    case 8: return t_let(w, s, 3, E1967(w, s));
     case 9: return t_endure(w, s, &I120[9]);
-    case 10: return t_read(w, s, 3, E1963(w, s));
+    case 10: return t_read(w, s, 3, E1968(w, s));
     case 11: return t_endured(w, s, J120_4x);
-    case 12: return t_let(w, s, 5, E1964(w, s));
-    case 13: return t_jz(w, s, E1965(w, s), J120_5e);
+    case 12: return t_let(w, s, 5, E1969(w, s));
+    case 13: return t_jz(w, s, E1970(w, s), J120_5e);
     case 14: return t_perform(w, s, &I120[14]);
     case 15: return t_endure(w, s, &I120[15]);
-    case 16: return t_read(w, s, 3, E1967(w, s));
+    case 16: return t_read(w, s, 3, E1972(w, s));
     case 17: return t_endured(w, s, J120_6x);
     case 18: return t_perform(w, s, &I120[18]);
-    case 19: { Value v = E1970(w, s); Value k = E1969(w, s); return t_note(w, s, k, v); }
-    case 20: return t_let(w, s, 7, E1971(w, s));
-    case 21: { Value v = E1973(w, s); Value k = E1972(w, s); return t_note(w, s, k, v); }
-    case 22: return t_let(w, s, 8, E1974(w, s));
-    case 23: return t_jz(w, s, E1975(w, s), J120_7e);
-    case 24: { Value v = E1977(w, s); Value k = E1976(w, s); return t_note(w, s, k, v); }
-    case 25: { Value v = E1979(w, s); Value k = E1978(w, s); return t_note(w, s, k, v); }
+    case 19: { Value v = E1975(w, s); Value k = E1974(w, s); return t_note(w, s, k, v); }
+    case 20: return t_let(w, s, 7, E1976(w, s));
+    case 21: { Value v = E1978(w, s); Value k = E1977(w, s); return t_note(w, s, k, v); }
+    case 22: return t_let(w, s, 8, E1979(w, s));
+    case 23: return t_jz(w, s, E1980(w, s), J120_7e);
+    case 24: { Value v = E1982(w, s); Value k = E1981(w, s); return t_note(w, s, k, v); }
+    case 25: { Value v = E1984(w, s); Value k = E1983(w, s); return t_note(w, s, k, v); }
     case 26: return t_perform(w, s, &I120[26]);
-    case 27: return t_let(w, s, 8, E1982(w, s));
+    case 27: return t_let(w, s, 8, E1987(w, s));
     case 28: return t_recall(w, s, &I120[28]);
     case 29: return t_jmp(w, s, 23);
-    case 30: { Value v = E1984(w, s); Value k = E1983(w, s); return t_note(w, s, k, v); }
-    }
-    return 0;
-}
-static Value E1985(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_var(w, s, 0);
-    Value t2 = t_cstr("tell");
-    Value t3 = t_bin(w, B_EQ, t1, t2);
-    return t3;
-}
-static Value E1986(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_cstr("hear");
-    return t1;
-}
-static Value E1987(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_var(w, s, 0);
-    Value t2 = t_cstr("hear");
-    Value t3 = t_bin(w, B_EQ, t1, t2);
-    return t3;
-}
-static Value E1988(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_cstr("tell");
-    return t1;
-}
-static Value E1989(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_var(w, s, 0);
-    return t1;
-}
-static const char *const N121[] = {"sort", 0};
-static const int P121[] = {0, -1};
-static const Ins I121[] = {
-    {.op=OP_JZ, .line=2916, .a=E1985, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_GIVEBACK, .line=2917, .a=E1986, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2919, .a=E1987, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_GIVEBACK, .line=2920, .a=E1988, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_GIVEBACK, .line=2922, .a=E1989, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_WAIT, .var=-1, .var2=-1, .unit=-1}
-};
-static int S121(World *w, Soul *s) {
-    (void)w;
-    switch (t_pc(s)) {
-    case 0: return t_jz(w, s, E1985(w, s), J121_1e);
-    case 1: return t_giveback(w, s, E1986(w, s));
-    case 2: return t_jz(w, s, E1987(w, s), J121_2e);
-    case 3: return t_giveback(w, s, E1988(w, s));
-    case 4: return t_giveback(w, s, E1989(w, s));
+    case 30: { Value v = E1989(w, s); Value k = E1988(w, s); return t_note(w, s, k, v); }
     }
     return 0;
 }
@@ -20989,7 +20984,7 @@ static Value E1990(World *w, Soul *s) {
 }
 static Value E1991(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("tells");
+    Value t1 = t_cstr("hear");
     return t1;
 }
 static Value E1992(World *w, Soul *s) {
@@ -21001,22 +20996,72 @@ static Value E1992(World *w, Soul *s) {
 }
 static Value E1993(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("waits to hear from");
+    Value t1 = t_cstr("tell");
     return t1;
 }
 static Value E1994(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_var(w, s, 0);
+    return t1;
+}
+static const char *const N121[] = {"sort", 0};
+static const int P121[] = {0, -1};
+static const Ins I121[] = {
+    {.op=OP_JZ, .line=2924, .a=E1990, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_GIVEBACK, .line=2925, .a=E1991, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2927, .a=E1992, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_GIVEBACK, .line=2928, .a=E1993, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_GIVEBACK, .line=2930, .a=E1994, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_WAIT, .var=-1, .var2=-1, .unit=-1}
+};
+static int S121(World *w, Soul *s) {
+    (void)w;
+    switch (t_pc(s)) {
+    case 0: return t_jz(w, s, E1990(w, s), J121_1e);
+    case 1: return t_giveback(w, s, E1991(w, s));
+    case 2: return t_jz(w, s, E1992(w, s), J121_2e);
+    case 3: return t_giveback(w, s, E1993(w, s));
+    case 4: return t_giveback(w, s, E1994(w, s));
+    }
+    return 0;
+}
+static Value E1995(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_var(w, s, 0);
+    Value t2 = t_cstr("tell");
+    Value t3 = t_bin(w, B_EQ, t1, t2);
+    return t3;
+}
+static Value E1996(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_cstr("tells");
+    return t1;
+}
+static Value E1997(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_var(w, s, 0);
+    Value t2 = t_cstr("hear");
+    Value t3 = t_bin(w, B_EQ, t1, t2);
+    return t3;
+}
+static Value E1998(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_cstr("waits to hear from");
+    return t1;
+}
+static Value E1999(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     Value t2 = t_cstr("meet");
     Value t3 = t_bin(w, B_EQ, t1, t2);
     return t3;
 }
-static Value E1995(World *w, Soul *s) {
+static Value E2000(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("waits to meet");
     return t1;
 }
-static Value E1996(World *w, Soul *s) {
+static Value E2001(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("waits to be together with");
     return t1;
@@ -21024,34 +21069,34 @@ static Value E1996(World *w, Soul *s) {
 static const char *const N122[] = {"sort", 0};
 static const int P122[] = {0, -1};
 static const Ins I122[] = {
-    {.op=OP_JZ, .line=2926, .a=E1990, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_GIVEBACK, .line=2927, .a=E1991, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2929, .a=E1992, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_GIVEBACK, .line=2930, .a=E1993, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2932, .a=E1994, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_GIVEBACK, .line=2933, .a=E1995, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2934, .a=E1995, .var=-1, .var2=-1, .unit=-1},
     {.op=OP_GIVEBACK, .line=2935, .a=E1996, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2937, .a=E1997, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_GIVEBACK, .line=2938, .a=E1998, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2940, .a=E1999, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_GIVEBACK, .line=2941, .a=E2000, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_GIVEBACK, .line=2943, .a=E2001, .var=-1, .var2=-1, .unit=-1},
     {.op=OP_WAIT, .var=-1, .var2=-1, .unit=-1}
 };
 static int S122(World *w, Soul *s) {
     (void)w;
     switch (t_pc(s)) {
-    case 0: return t_jz(w, s, E1990(w, s), J122_1e);
-    case 1: return t_giveback(w, s, E1991(w, s));
-    case 2: return t_jz(w, s, E1992(w, s), J122_2e);
-    case 3: return t_giveback(w, s, E1993(w, s));
-    case 4: return t_jz(w, s, E1994(w, s), J122_3e);
-    case 5: return t_giveback(w, s, E1995(w, s));
-    case 6: return t_giveback(w, s, E1996(w, s));
+    case 0: return t_jz(w, s, E1995(w, s), J122_1e);
+    case 1: return t_giveback(w, s, E1996(w, s));
+    case 2: return t_jz(w, s, E1997(w, s), J122_2e);
+    case 3: return t_giveback(w, s, E1998(w, s));
+    case 4: return t_jz(w, s, E1999(w, s), J122_3e);
+    case 5: return t_giveback(w, s, E2000(w, s));
+    case 6: return t_giveback(w, s, E2001(w, s));
     }
     return 0;
 }
-static Value E1997(World *w, Soul *s) {
+static Value E2002(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_list_new(w);
     return t1;
 }
-static Value E1998(World *w, Soul *s) {
+static Value E2003(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("script ");
     Value t2 = t_var(w, s, 0);
@@ -21059,12 +21104,12 @@ static Value E1998(World *w, Soul *s) {
     Value t4 = t_note_get(w, s, t3);
     return t4;
 }
-static Value E1999(World *w, Soul *s) {
+static Value E2004(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     return t1;
 }
-static Value E2000(World *w, Soul *s) {
+static Value E2005(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 4);
     Value t2 = t_var(w, s, 3);
@@ -21072,7 +21117,7 @@ static Value E2000(World *w, Soul *s) {
     Value t4 = t_bin(w, B_LE, t1, t3);
     return t4;
 }
-static Value E2001(World *w, Soul *s) {
+static Value E2006(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 3);
     Value t2 = t_var(w, s, 4);
@@ -21094,14 +21139,14 @@ static Value E2001(World *w, Soul *s) {
     }
     return t8;
 }
-static Value E2002(World *w, Soul *s) {
+static Value E2007(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 3);
     Value t2 = t_var(w, s, 4);
     Value t3 = t_index(w, t1, t2);
     return t3;
 }
-static Value E2003(World *w, Soul *s) {
+static Value E2008(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 4);
     Value t2 = t_int(1LL);
@@ -21109,7 +21154,7 @@ static Value E2003(World *w, Soul *s) {
     return t3;
 }
 static const int V123_7[] = {3, 1, 2};
-static Value E2004(World *w, Soul *s) {
+static Value E2009(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 2);
     return t1;
@@ -21117,35 +21162,35 @@ static Value E2004(World *w, Soul *s) {
 static const char *const N123[] = {"u", "partner", "mine", "all", "i", 0};
 static const int P123[] = {0, 1, -1};
 static const Ins I123[] = {
-    {.op=OP_LET, .line=2939, .a=E1997, .var=2, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2940, .a=E1998, .var=3, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2941, .a=E1999, .var=4, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2942, .a=E2000, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2943, .a=E2001, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PUT, .line=2944, .a=E2002, .var=2, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2946, .a=E2003, .var=4, .var2=-1, .unit=-1},
-    {.op=OP_RECALL, .line=2947, .var=-1, .var2=-1, .unit=-1, .nvars=3, .vars=V123_7},
-    {.op=OP_JMP, .line=2942, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_GIVEBACK, .line=2949, .a=E2004, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2947, .a=E2002, .var=2, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2948, .a=E2003, .var=3, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2949, .a=E2004, .var=4, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2950, .a=E2005, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2951, .a=E2006, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PUT, .line=2952, .a=E2007, .var=2, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2954, .a=E2008, .var=4, .var2=-1, .unit=-1},
+    {.op=OP_RECALL, .line=2955, .var=-1, .var2=-1, .unit=-1, .nvars=3, .vars=V123_7},
+    {.op=OP_JMP, .line=2950, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_GIVEBACK, .line=2957, .a=E2009, .var=-1, .var2=-1, .unit=-1},
     {.op=OP_WAIT, .var=-1, .var2=-1, .unit=-1}
 };
 static int S123(World *w, Soul *s) {
     (void)w;
     switch (t_pc(s)) {
-    case 0: return t_let(w, s, 2, E1997(w, s));
-    case 1: return t_let(w, s, 3, E1998(w, s));
-    case 2: return t_let(w, s, 4, E1999(w, s));
-    case 3: return t_jz(w, s, E2000(w, s), J123_1e);
-    case 4: return t_jz(w, s, E2001(w, s), J123_2e);
-    case 5: { Value v = E2002(w, s); Value p[1] = {{0}}; return t_put(w, s, 2, 0, p, v); }
-    case 6: return t_let(w, s, 4, E2003(w, s));
+    case 0: return t_let(w, s, 2, E2002(w, s));
+    case 1: return t_let(w, s, 3, E2003(w, s));
+    case 2: return t_let(w, s, 4, E2004(w, s));
+    case 3: return t_jz(w, s, E2005(w, s), J123_1e);
+    case 4: return t_jz(w, s, E2006(w, s), J123_2e);
+    case 5: { Value v = E2007(w, s); Value p[1] = {{0}}; return t_put(w, s, 2, 0, p, v); }
+    case 6: return t_let(w, s, 4, E2008(w, s));
     case 7: return t_recall(w, s, &I123[7]);
     case 8: return t_jmp(w, s, 3);
-    case 9: return t_giveback(w, s, E2004(w, s));
+    case 9: return t_giveback(w, s, E2009(w, s));
     }
     return 0;
 }
-static Value E2005(World *w, Soul *s) {
+static Value E2010(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("name of ");
     Value t2 = t_var(w, s, 0);
@@ -21153,7 +21198,7 @@ static Value E2005(World *w, Soul *s) {
     Value t4 = t_note_get(w, s, t3);
     return t4;
 }
-static Value E2006(World *w, Soul *s) {
+static Value E2011(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("name of ");
     Value t2 = t_var(w, s, 1);
@@ -21161,34 +21206,34 @@ static Value E2006(World *w, Soul *s) {
     Value t4 = t_note_get(w, s, t3);
     return t4;
 }
-static Value E2007(World *w, Soul *s) {
+static Value E2012(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     return t1;
 }
-static Value E2008(World *w, Soul *s) {
+static Value E2013(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 3);
     return t1;
 }
-static const Expr A124_2[] = {E2007, E2008};
-static Value E2009(World *w, Soul *s) {
+static const Expr A124_2[] = {E2012, E2013};
+static Value E2014(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 1);
     return t1;
 }
-static Value E2010(World *w, Soul *s) {
+static Value E2015(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 2);
     return t1;
 }
-static const Expr A124_3[] = {E2009, E2010};
-static Value E2011(World *w, Soul *s) {
+static const Expr A124_3[] = {E2014, E2015};
+static Value E2016(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     return t1;
 }
-static Value E2012(World *w, Soul *s) {
+static Value E2017(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 6);
     Value t2 = t_var(w, s, 4);
@@ -21199,49 +21244,9 @@ static Value E2012(World *w, Soul *s) {
 static const int V124_6[] = {5};
 static const int V124_7[] = {2};
 static const int V124_8[] = {3};
-static Value E2013(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_var(w, s, 4);
-    Value t2 = t_var(w, s, 6);
-    Value t3 = t_index(w, t1, t2);
-    Value t4 = t_int(4LL);
-    Value t5 = t_index(w, t3, t4);
-    Value t6 = t_int(0LL);
-    Value t7 = t_bin(w, B_GT, t5, t6);
-    return t7;
-}
-static Value E2014(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_int(0LL);
-    return t1;
-}
-static Value E2015(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_var(w, s, 6);
-    Value t2 = t_int(1LL);
-    Value t3 = t_bin(w, B_ADD, t1, t2);
-    return t3;
-}
-static const int V124_12[] = {4};
-static Value E2016(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_int(1LL);
-    return t1;
-}
-static Value E2017(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_var(w, s, 6);
-    Value t2 = t_var(w, s, 5);
-    Value t3 = t_length(w, t2);
-    Value t4 = t_bin(w, B_LE, t1, t3);
-    return t4;
-}
-static const int V124_16[] = {4};
-static const int V124_17[] = {2};
-static const int V124_18[] = {3};
 static Value E2018(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_var(w, s, 5);
+    Value t1 = t_var(w, s, 4);
     Value t2 = t_var(w, s, 6);
     Value t3 = t_index(w, t1, t2);
     Value t4 = t_int(4LL);
@@ -21262,13 +21267,53 @@ static Value E2020(World *w, Soul *s) {
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static const int V124_22[] = {5};
+static const int V124_12[] = {4};
 static Value E2021(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     return t1;
 }
 static Value E2022(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_var(w, s, 6);
+    Value t2 = t_var(w, s, 5);
+    Value t3 = t_length(w, t2);
+    Value t4 = t_bin(w, B_LE, t1, t3);
+    return t4;
+}
+static const int V124_16[] = {4};
+static const int V124_17[] = {2};
+static const int V124_18[] = {3};
+static Value E2023(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_var(w, s, 5);
+    Value t2 = t_var(w, s, 6);
+    Value t3 = t_index(w, t1, t2);
+    Value t4 = t_int(4LL);
+    Value t5 = t_index(w, t3, t4);
+    Value t6 = t_int(0LL);
+    Value t7 = t_bin(w, B_GT, t5, t6);
+    return t7;
+}
+static Value E2024(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_int(0LL);
+    return t1;
+}
+static Value E2025(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_var(w, s, 6);
+    Value t2 = t_int(1LL);
+    Value t3 = t_bin(w, B_ADD, t1, t2);
+    return t3;
+}
+static const int V124_22[] = {5};
+static Value E2026(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_int(1LL);
+    return t1;
+}
+static Value E2027(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 6);
     Value t2 = t_var(w, s, 4);
@@ -21284,21 +21329,21 @@ static Value E2022(World *w, Soul *s) {
     }
     return t5;
 }
-static Value E2023(World *w, Soul *s) {
+static Value E2028(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 4);
     Value t2 = t_var(w, s, 6);
     Value t3 = t_index(w, t1, t2);
     return t3;
 }
-static Value E2024(World *w, Soul *s) {
+static Value E2029(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 5);
     Value t2 = t_var(w, s, 6);
     Value t3 = t_index(w, t1, t2);
     return t3;
 }
-static Value E2025(World *w, Soul *s) {
+static Value E2030(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 7);
     Value t2 = t_int(1LL);
@@ -21334,20 +21379,20 @@ static Value E2025(World *w, Soul *s) {
     }
     return t18;
 }
-static Value E2026(World *w, Soul *s) {
+static Value E2031(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E2027(World *w, Soul *s) {
+static Value E2032(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 7);
     Value t2 = t_int(1LL);
     Value t3 = t_index(w, t1, t2);
     return t3;
 }
-static const Expr A124_30[] = {E2027};
-static Value E2028(World *w, Soul *s) {
+static const Expr A124_30[] = {E2032};
+static Value E2033(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 8);
     Value t2 = t_int(1LL);
@@ -21356,23 +21401,23 @@ static Value E2028(World *w, Soul *s) {
     Value t5 = t_bin(w, B_NE, t3, t4);
     return t5;
 }
-static Value E2029(World *w, Soul *s) {
+static Value E2034(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 7);
     Value t2 = t_int(1LL);
     Value t3 = t_index(w, t1, t2);
     return t3;
 }
-static const Expr A124_32[] = {E2029};
-static Value E2030(World *w, Soul *s) {
+static const Expr A124_32[] = {E2034};
+static Value E2035(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 8);
     Value t2 = t_int(1LL);
     Value t3 = t_index(w, t1, t2);
     return t3;
 }
-static const Expr A124_33[] = {E2030};
-static Value E2031(World *w, Soul *s) {
+static const Expr A124_33[] = {E2035};
+static Value E2036(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("amae: line ");
     Value t2 = t_var(w, s, 7);
@@ -21419,8 +21464,8 @@ static Value E2031(World *w, Soul *s) {
     Value t43 = t_bin(w, B_ADD, t41, t42);
     return t43;
 }
-static const Expr A124_34[] = {E2031};
-static Value E2032(World *w, Soul *s) {
+static const Expr A124_34[] = {E2036};
+static Value E2037(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 6);
     Value t2 = t_int(1LL);
@@ -21428,52 +21473,15 @@ static Value E2032(World *w, Soul *s) {
     return t3;
 }
 static const int V124_36[] = {4, 5, 2, 3};
-static Value E2033(World *w, Soul *s) {
+static Value E2038(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_list_new(w);
     return t1;
 }
-static Value E2034(World *w, Soul *s) {
+static Value E2039(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 2);
     return t1;
-}
-static Value E2035(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_var(w, s, 3);
-    return t1;
-}
-static Value E2036(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_var(w, s, 4);
-    Value t2 = t_length(w, t1);
-    Value t3 = t_var(w, s, 5);
-    Value t4 = t_length(w, t3);
-    Value t5 = t_bin(w, B_GT, t2, t4);
-    return t5;
-}
-static Value E2037(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_var(w, s, 4);
-    Value t2 = t_var(w, s, 6);
-    Value t3 = t_index(w, t1, t2);
-    return t3;
-}
-static Value E2038(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_var(w, s, 5);
-    Value t2 = t_length(w, t1);
-    Value t3 = t_var(w, s, 4);
-    Value t4 = t_length(w, t3);
-    Value t5 = t_bin(w, B_GT, t2, t4);
-    return t5;
-}
-static Value E2039(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_var(w, s, 5);
-    Value t2 = t_var(w, s, 6);
-    Value t3 = t_index(w, t1, t2);
-    return t3;
 }
 static Value E2040(World *w, Soul *s) {
     (void)w; (void)s;
@@ -21482,10 +21490,47 @@ static Value E2040(World *w, Soul *s) {
 }
 static Value E2041(World *w, Soul *s) {
     (void)w; (void)s;
+    Value t1 = t_var(w, s, 4);
+    Value t2 = t_length(w, t1);
+    Value t3 = t_var(w, s, 5);
+    Value t4 = t_length(w, t3);
+    Value t5 = t_bin(w, B_GT, t2, t4);
+    return t5;
+}
+static Value E2042(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_var(w, s, 4);
+    Value t2 = t_var(w, s, 6);
+    Value t3 = t_index(w, t1, t2);
+    return t3;
+}
+static Value E2043(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_var(w, s, 5);
+    Value t2 = t_length(w, t1);
+    Value t3 = t_var(w, s, 4);
+    Value t4 = t_length(w, t3);
+    Value t5 = t_bin(w, B_GT, t2, t4);
+    return t5;
+}
+static Value E2044(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_var(w, s, 5);
+    Value t2 = t_var(w, s, 6);
+    Value t3 = t_index(w, t1, t2);
+    return t3;
+}
+static Value E2045(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_var(w, s, 3);
+    return t1;
+}
+static Value E2046(World *w, Soul *s) {
+    (void)w; (void)s;
     Value t1 = t_var(w, s, 2);
     return t1;
 }
-static Value E2042(World *w, Soul *s) {
+static Value E2047(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 12);
     Value t2 = t_length(w, t1);
@@ -21493,7 +21538,7 @@ static Value E2042(World *w, Soul *s) {
     Value t4 = t_bin(w, B_GT, t2, t3);
     return t4;
 }
-static Value E2043(World *w, Soul *s) {
+static Value E2048(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 12);
     Value t2 = t_int(1LL);
@@ -21511,15 +21556,15 @@ static Value E2043(World *w, Soul *s) {
     }
     return t6;
 }
-static Value E2044(World *w, Soul *s) {
+static Value E2049(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 12);
     Value t2 = t_int(1LL);
     Value t3 = t_index(w, t1, t2);
     return t3;
 }
-static const Expr A124_49[] = {E2044};
-static Value E2045(World *w, Soul *s) {
+static const Expr A124_49[] = {E2049};
+static Value E2050(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("amae: line ");
     Value t2 = t_var(w, s, 12);
@@ -21554,126 +21599,126 @@ static Value E2045(World *w, Soul *s) {
     Value t31 = t_bin(w, B_ADD, t29, t30);
     return t31;
 }
-static const Expr A124_50[] = {E2045};
+static const Expr A124_50[] = {E2050};
 static const char *const N124[] = {"a", "b", "name_a", "name_b", "sa", "sb", "i", "ea", "eb", "wanted", "does_a", "does_b", "extra", "lonely", "other", "does", 0};
 static const int P124[] = {0, 1, -1};
 static const Ins I124[] = {
-    {.op=OP_LET, .line=2955, .a=E2005, .var=2, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2956, .a=E2006, .var=3, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2957, .var=4, .var2=-1, .unit=RT_script_with, .name="script_with", .nargs=2, .args=A124_2},
-    {.op=OP_PERFORM, .line=2958, .var=5, .var2=-1, .unit=RT_script_with, .name="script_with", .nargs=2, .args=A124_3},
-    {.op=OP_LET, .line=2959, .a=E2011, .var=6, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2960, .a=E2012, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_RECALL, .line=2961, .var=-1, .var2=-1, .unit=-1, .nvars=1, .vars=V124_6},
-    {.op=OP_RECALL, .line=2962, .var=-1, .var2=-1, .unit=-1, .nvars=1, .vars=V124_7},
-    {.op=OP_RECALL, .line=2963, .var=-1, .var2=-1, .unit=-1, .nvars=1, .vars=V124_8},
-    {.op=OP_JZ, .line=2964, .a=E2013, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_GIVEBACK, .line=2965, .a=E2014, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2967, .a=E2015, .var=6, .var2=-1, .unit=-1},
-    {.op=OP_RECALL, .line=2968, .var=-1, .var2=-1, .unit=-1, .nvars=1, .vars=V124_12},
-    {.op=OP_JMP, .line=2960, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2970, .a=E2016, .var=6, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2971, .a=E2017, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_RECALL, .line=2972, .var=-1, .var2=-1, .unit=-1, .nvars=1, .vars=V124_16},
-    {.op=OP_RECALL, .line=2973, .var=-1, .var2=-1, .unit=-1, .nvars=1, .vars=V124_17},
-    {.op=OP_RECALL, .line=2974, .var=-1, .var2=-1, .unit=-1, .nvars=1, .vars=V124_18},
-    {.op=OP_JZ, .line=2975, .a=E2018, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_GIVEBACK, .line=2976, .a=E2019, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2978, .a=E2020, .var=6, .var2=-1, .unit=-1},
-    {.op=OP_RECALL, .line=2979, .var=-1, .var2=-1, .unit=-1, .nvars=1, .vars=V124_22},
-    {.op=OP_JMP, .line=2971, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2981, .a=E2021, .var=6, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2982, .a=E2022, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2983, .a=E2023, .var=7, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2984, .a=E2024, .var=8, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=2985, .a=E2025, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_GIVEBACK, .line=2986, .a=E2026, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2988, .var=9, .var2=-1, .unit=RT_answer_to, .name="answer_to", .nargs=1, .args=A124_30},
-    {.op=OP_JZ, .line=2989, .a=E2028, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=2990, .var=10, .var2=-1, .unit=RT_deed_words, .name="deed_words", .nargs=1, .args=A124_32},
-    {.op=OP_PERFORM, .line=2991, .var=11, .var2=-1, .unit=RT_deed_words, .name="deed_words", .nargs=1, .args=A124_33},
-    {.op=OP_PERFORM, .line=2992, .var=-1, .var2=-1, .unit=RT_refuse, .name="refuse", .nargs=1, .args=A124_34},
-    {.op=OP_LET, .line=2994, .a=E2032, .var=6, .var2=-1, .unit=-1},
-    {.op=OP_RECALL, .line=2995, .var=-1, .var2=-1, .unit=-1, .nvars=4, .vars=V124_36},
-    {.op=OP_JMP, .line=2982, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2997, .a=E2033, .var=12, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2998, .a=E2034, .var=13, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=2999, .a=E2035, .var=14, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3000, .a=E2036, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3001, .a=E2037, .var=12, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3003, .a=E2038, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3004, .a=E2039, .var=12, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3005, .a=E2040, .var=13, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3006, .a=E2041, .var=14, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3008, .a=E2042, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3009, .a=E2043, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=3010, .var=15, .var2=-1, .unit=RT_deed_words, .name="deed_words", .nargs=1, .args=A124_49},
-    {.op=OP_PERFORM, .line=3011, .var=-1, .var2=-1, .unit=RT_refuse, .name="refuse", .nargs=1, .args=A124_50},
+    {.op=OP_LET, .line=2963, .a=E2010, .var=2, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2964, .a=E2011, .var=3, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2965, .var=4, .var2=-1, .unit=RT_script_with, .name="script_with", .nargs=2, .args=A124_2},
+    {.op=OP_PERFORM, .line=2966, .var=5, .var2=-1, .unit=RT_script_with, .name="script_with", .nargs=2, .args=A124_3},
+    {.op=OP_LET, .line=2967, .a=E2016, .var=6, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2968, .a=E2017, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_RECALL, .line=2969, .var=-1, .var2=-1, .unit=-1, .nvars=1, .vars=V124_6},
+    {.op=OP_RECALL, .line=2970, .var=-1, .var2=-1, .unit=-1, .nvars=1, .vars=V124_7},
+    {.op=OP_RECALL, .line=2971, .var=-1, .var2=-1, .unit=-1, .nvars=1, .vars=V124_8},
+    {.op=OP_JZ, .line=2972, .a=E2018, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_GIVEBACK, .line=2973, .a=E2019, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2975, .a=E2020, .var=6, .var2=-1, .unit=-1},
+    {.op=OP_RECALL, .line=2976, .var=-1, .var2=-1, .unit=-1, .nvars=1, .vars=V124_12},
+    {.op=OP_JMP, .line=2968, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2978, .a=E2021, .var=6, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2979, .a=E2022, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_RECALL, .line=2980, .var=-1, .var2=-1, .unit=-1, .nvars=1, .vars=V124_16},
+    {.op=OP_RECALL, .line=2981, .var=-1, .var2=-1, .unit=-1, .nvars=1, .vars=V124_17},
+    {.op=OP_RECALL, .line=2982, .var=-1, .var2=-1, .unit=-1, .nvars=1, .vars=V124_18},
+    {.op=OP_JZ, .line=2983, .a=E2023, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_GIVEBACK, .line=2984, .a=E2024, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2986, .a=E2025, .var=6, .var2=-1, .unit=-1},
+    {.op=OP_RECALL, .line=2987, .var=-1, .var2=-1, .unit=-1, .nvars=1, .vars=V124_22},
+    {.op=OP_JMP, .line=2979, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2989, .a=E2026, .var=6, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2990, .a=E2027, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2991, .a=E2028, .var=7, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=2992, .a=E2029, .var=8, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=2993, .a=E2030, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_GIVEBACK, .line=2994, .a=E2031, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2996, .var=9, .var2=-1, .unit=RT_answer_to, .name="answer_to", .nargs=1, .args=A124_30},
+    {.op=OP_JZ, .line=2997, .a=E2033, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=2998, .var=10, .var2=-1, .unit=RT_deed_words, .name="deed_words", .nargs=1, .args=A124_32},
+    {.op=OP_PERFORM, .line=2999, .var=11, .var2=-1, .unit=RT_deed_words, .name="deed_words", .nargs=1, .args=A124_33},
+    {.op=OP_PERFORM, .line=3000, .var=-1, .var2=-1, .unit=RT_refuse, .name="refuse", .nargs=1, .args=A124_34},
+    {.op=OP_LET, .line=3002, .a=E2037, .var=6, .var2=-1, .unit=-1},
+    {.op=OP_RECALL, .line=3003, .var=-1, .var2=-1, .unit=-1, .nvars=4, .vars=V124_36},
+    {.op=OP_JMP, .line=2990, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3005, .a=E2038, .var=12, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3006, .a=E2039, .var=13, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3007, .a=E2040, .var=14, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3008, .a=E2041, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3009, .a=E2042, .var=12, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3011, .a=E2043, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3012, .a=E2044, .var=12, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3013, .a=E2045, .var=13, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3014, .a=E2046, .var=14, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3016, .a=E2047, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3017, .a=E2048, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=3018, .var=15, .var2=-1, .unit=RT_deed_words, .name="deed_words", .nargs=1, .args=A124_49},
+    {.op=OP_PERFORM, .line=3019, .var=-1, .var2=-1, .unit=RT_refuse, .name="refuse", .nargs=1, .args=A124_50},
     {.op=OP_WAIT, .var=-1, .var2=-1, .unit=-1}
 };
 static int S124(World *w, Soul *s) {
     (void)w;
     switch (t_pc(s)) {
-    case 0: return t_let(w, s, 2, E2005(w, s));
-    case 1: return t_let(w, s, 3, E2006(w, s));
+    case 0: return t_let(w, s, 2, E2010(w, s));
+    case 1: return t_let(w, s, 3, E2011(w, s));
     case 2: return t_perform(w, s, &I124[2]);
     case 3: return t_perform(w, s, &I124[3]);
-    case 4: return t_let(w, s, 6, E2011(w, s));
-    case 5: return t_jz(w, s, E2012(w, s), J124_1e);
+    case 4: return t_let(w, s, 6, E2016(w, s));
+    case 5: return t_jz(w, s, E2017(w, s), J124_1e);
     case 6: return t_recall(w, s, &I124[6]);
     case 7: return t_recall(w, s, &I124[7]);
     case 8: return t_recall(w, s, &I124[8]);
-    case 9: return t_jz(w, s, E2013(w, s), J124_2e);
-    case 10: return t_giveback(w, s, E2014(w, s));
-    case 11: return t_let(w, s, 6, E2015(w, s));
+    case 9: return t_jz(w, s, E2018(w, s), J124_2e);
+    case 10: return t_giveback(w, s, E2019(w, s));
+    case 11: return t_let(w, s, 6, E2020(w, s));
     case 12: return t_recall(w, s, &I124[12]);
     case 13: return t_jmp(w, s, 5);
-    case 14: return t_let(w, s, 6, E2016(w, s));
-    case 15: return t_jz(w, s, E2017(w, s), J124_3e);
+    case 14: return t_let(w, s, 6, E2021(w, s));
+    case 15: return t_jz(w, s, E2022(w, s), J124_3e);
     case 16: return t_recall(w, s, &I124[16]);
     case 17: return t_recall(w, s, &I124[17]);
     case 18: return t_recall(w, s, &I124[18]);
-    case 19: return t_jz(w, s, E2018(w, s), J124_4e);
-    case 20: return t_giveback(w, s, E2019(w, s));
-    case 21: return t_let(w, s, 6, E2020(w, s));
+    case 19: return t_jz(w, s, E2023(w, s), J124_4e);
+    case 20: return t_giveback(w, s, E2024(w, s));
+    case 21: return t_let(w, s, 6, E2025(w, s));
     case 22: return t_recall(w, s, &I124[22]);
     case 23: return t_jmp(w, s, 15);
-    case 24: return t_let(w, s, 6, E2021(w, s));
-    case 25: return t_jz(w, s, E2022(w, s), J124_5e);
-    case 26: return t_let(w, s, 7, E2023(w, s));
-    case 27: return t_let(w, s, 8, E2024(w, s));
-    case 28: return t_jz(w, s, E2025(w, s), J124_6e);
-    case 29: return t_giveback(w, s, E2026(w, s));
+    case 24: return t_let(w, s, 6, E2026(w, s));
+    case 25: return t_jz(w, s, E2027(w, s), J124_5e);
+    case 26: return t_let(w, s, 7, E2028(w, s));
+    case 27: return t_let(w, s, 8, E2029(w, s));
+    case 28: return t_jz(w, s, E2030(w, s), J124_6e);
+    case 29: return t_giveback(w, s, E2031(w, s));
     case 30: return t_perform(w, s, &I124[30]);
-    case 31: return t_jz(w, s, E2028(w, s), J124_7e);
+    case 31: return t_jz(w, s, E2033(w, s), J124_7e);
     case 32: return t_perform(w, s, &I124[32]);
     case 33: return t_perform(w, s, &I124[33]);
     case 34: return t_perform(w, s, &I124[34]);
-    case 35: return t_let(w, s, 6, E2032(w, s));
+    case 35: return t_let(w, s, 6, E2037(w, s));
     case 36: return t_recall(w, s, &I124[36]);
     case 37: return t_jmp(w, s, 25);
-    case 38: return t_let(w, s, 12, E2033(w, s));
-    case 39: return t_let(w, s, 13, E2034(w, s));
-    case 40: return t_let(w, s, 14, E2035(w, s));
-    case 41: return t_jz(w, s, E2036(w, s), J124_8e);
-    case 42: return t_let(w, s, 12, E2037(w, s));
-    case 43: return t_jz(w, s, E2038(w, s), J124_9e);
-    case 44: return t_let(w, s, 12, E2039(w, s));
-    case 45: return t_let(w, s, 13, E2040(w, s));
-    case 46: return t_let(w, s, 14, E2041(w, s));
-    case 47: return t_jz(w, s, E2042(w, s), J124_10e);
-    case 48: return t_jz(w, s, E2043(w, s), J124_11e);
+    case 38: return t_let(w, s, 12, E2038(w, s));
+    case 39: return t_let(w, s, 13, E2039(w, s));
+    case 40: return t_let(w, s, 14, E2040(w, s));
+    case 41: return t_jz(w, s, E2041(w, s), J124_8e);
+    case 42: return t_let(w, s, 12, E2042(w, s));
+    case 43: return t_jz(w, s, E2043(w, s), J124_9e);
+    case 44: return t_let(w, s, 12, E2044(w, s));
+    case 45: return t_let(w, s, 13, E2045(w, s));
+    case 46: return t_let(w, s, 14, E2046(w, s));
+    case 47: return t_jz(w, s, E2047(w, s), J124_10e);
+    case 48: return t_jz(w, s, E2048(w, s), J124_11e);
     case 49: return t_perform(w, s, &I124[49]);
     case 50: return t_perform(w, s, &I124[50]);
     }
     return 0;
 }
-static Value E2046(World *w, Soul *s) {
+static Value E2051(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E2047(World *w, Soul *s) {
+static Value E2052(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     Value t2 = t_cstr("units");
@@ -21681,7 +21726,7 @@ static Value E2047(World *w, Soul *s) {
     Value t4 = t_bin(w, B_LT, t1, t3);
     return t4;
 }
-static Value E2048(World *w, Soul *s) {
+static Value E2053(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("hearts ");
     Value t2 = t_var(w, s, 0);
@@ -21689,7 +21734,7 @@ static Value E2048(World *w, Soul *s) {
     Value t4 = t_note_get(w, s, t3);
     return t4;
 }
-static Value E2049(World *w, Soul *s) {
+static Value E2054(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 1);
     Value t2 = t_length(w, t1);
@@ -21707,7 +21752,7 @@ static Value E2049(World *w, Soul *s) {
     }
     return t5;
 }
-static Value E2050(World *w, Soul *s) {
+static Value E2055(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("amae: line ");
     Value t2 = t_cstr("heart lines ");
@@ -21740,8 +21785,8 @@ static Value E2050(World *w, Soul *s) {
     Value t29 = t_bin(w, B_ADD, t27, t28);
     return t29;
 }
-static const Expr A125_4[] = {E2050};
-static Value E2051(World *w, Soul *s) {
+static const Expr A125_4[] = {E2055};
+static Value E2056(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     Value t2 = t_int(1LL);
@@ -21751,29 +21796,29 @@ static Value E2051(World *w, Soul *s) {
 static const char *const N125[] = {"u", "given", 0};
 static const int P125[] = {-1};
 static const Ins I125[] = {
-    {.op=OP_LET, .line=3019, .a=E2046, .var=0, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3020, .a=E2047, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3021, .a=E2048, .var=1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3022, .a=E2049, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=3023, .var=-1, .var2=-1, .unit=RT_refuse, .name="refuse", .nargs=1, .args=A125_4},
-    {.op=OP_LET, .line=3025, .a=E2051, .var=0, .var2=-1, .unit=-1},
-    {.op=OP_JMP, .line=3020, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3027, .a=E2051, .var=0, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3028, .a=E2052, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3029, .a=E2053, .var=1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3030, .a=E2054, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=3031, .var=-1, .var2=-1, .unit=RT_refuse, .name="refuse", .nargs=1, .args=A125_4},
+    {.op=OP_LET, .line=3033, .a=E2056, .var=0, .var2=-1, .unit=-1},
+    {.op=OP_JMP, .line=3028, .var=-1, .var2=-1, .unit=-1},
     {.op=OP_WAIT, .var=-1, .var2=-1, .unit=-1}
 };
 static int S125(World *w, Soul *s) {
     (void)w;
     switch (t_pc(s)) {
-    case 0: return t_let(w, s, 0, E2046(w, s));
-    case 1: return t_jz(w, s, E2047(w, s), J125_1e);
-    case 2: return t_let(w, s, 1, E2048(w, s));
-    case 3: return t_jz(w, s, E2049(w, s), J125_2e);
+    case 0: return t_let(w, s, 0, E2051(w, s));
+    case 1: return t_jz(w, s, E2052(w, s), J125_1e);
+    case 2: return t_let(w, s, 1, E2053(w, s));
+    case 3: return t_jz(w, s, E2054(w, s), J125_2e);
     case 4: return t_perform(w, s, &I125[4]);
-    case 5: return t_let(w, s, 0, E2051(w, s));
+    case 5: return t_let(w, s, 0, E2056(w, s));
     case 6: return t_jmp(w, s, 1);
     }
     return 0;
 }
-static Value E2052(World *w, Soul *s) {
+static Value E2057(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("author");
     Value t2 = t_note_get(w, s, t1);
@@ -21781,30 +21826,30 @@ static Value E2052(World *w, Soul *s) {
     Value t4 = t_bin(w, B_EQ, t2, t3);
     return t4;
 }
-static Value E2053(World *w, Soul *s) {
+static Value E2058(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("amae: this program has not agreed to be compiled; it agrees by saying who wrote it: written by \"name\"");
     return t1;
 }
-static const Expr A126_1[] = {E2053};
-static Value E2054(World *w, Soul *s) {
+static const Expr A126_1[] = {E2058};
+static Value E2059(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     Value t2 = t_cstr("authors");
     Value t3 = t_index(w, t1, t2);
     return t3;
 }
-static Value E2055(World *w, Soul *s) {
+static Value E2060(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("trust");
     return t1;
 }
-static Value E2056(World *w, Soul *s) {
+static Value E2061(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E2057(World *w, Soul *s) {
+static Value E2062(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("author");
     Value t2 = t_note_get(w, s, t1);
@@ -21814,12 +21859,12 @@ static Value E2057(World *w, Soul *s) {
     Value t6 = t_bin(w, B_GT, t4, t5);
     return t6;
 }
-static Value E2058(World *w, Soul *s) {
+static Value E2063(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("trust");
     return t1;
 }
-static Value E2059(World *w, Soul *s) {
+static Value E2064(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 1);
     Value t2 = t_cstr("author");
@@ -21827,7 +21872,7 @@ static Value E2059(World *w, Soul *s) {
     Value t4 = t_index(w, t1, t3);
     return t4;
 }
-static Value E2060(World *w, Soul *s) {
+static Value E2065(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("trust");
     Value t2 = t_note_get(w, s, t1);
@@ -21835,17 +21880,17 @@ static Value E2060(World *w, Soul *s) {
     Value t4 = t_bin(w, B_GE, t2, t3);
     return t4;
 }
-static Value E2061(World *w, Soul *s) {
+static Value E2066(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E2062(World *w, Soul *s) {
+static Value E2067(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E2063(World *w, Soul *s) {
+static Value E2068(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 2);
     Value t2 = t_cstr("units");
@@ -21853,7 +21898,7 @@ static Value E2063(World *w, Soul *s) {
     Value t4 = t_bin(w, B_LT, t1, t3);
     return t4;
 }
-static Value E2064(World *w, Soul *s) {
+static Value E2069(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("reads ");
     Value t2 = t_var(w, s, 2);
@@ -21861,12 +21906,12 @@ static Value E2064(World *w, Soul *s) {
     Value t4 = t_note_get(w, s, t3);
     return t4;
 }
-static Value E2065(World *w, Soul *s) {
+static Value E2070(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     return t1;
 }
-static Value E2066(World *w, Soul *s) {
+static Value E2071(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 4);
     Value t2 = t_var(w, s, 3);
@@ -21874,7 +21919,7 @@ static Value E2066(World *w, Soul *s) {
     Value t4 = t_bin(w, B_LE, t1, t3);
     return t4;
 }
-static Value E2067(World *w, Soul *s) {
+static Value E2072(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 3);
     Value t2 = t_var(w, s, 4);
@@ -21890,7 +21935,7 @@ static Value E2067(World *w, Soul *s) {
     Value t12 = t_bin(w, B_EQ, t10, t11);
     return t12;
 }
-static Value E2068(World *w, Soul *s) {
+static Value E2073(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("line ");
     Value t2 = t_var(w, s, 3);
@@ -21901,7 +21946,7 @@ static Value E2068(World *w, Soul *s) {
     Value t7 = t_bin(w, B_ADD, t1, t6);
     return t7;
 }
-static Value E2069(World *w, Soul *s) {
+static Value E2074(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("file of ");
     Value t2 = t_var(w, s, 2);
@@ -21911,7 +21956,7 @@ static Value E2069(World *w, Soul *s) {
     Value t6 = t_bin(w, B_NE, t4, t5);
     return t6;
 }
-static Value E2070(World *w, Soul *s) {
+static Value E2075(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 5);
     Value t2 = t_cstr(" of ");
@@ -21923,7 +21968,7 @@ static Value E2070(World *w, Soul *s) {
     Value t8 = t_bin(w, B_ADD, t3, t7);
     return t8;
 }
-static Value E2071(World *w, Soul *s) {
+static Value E2076(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("amae: ");
     Value t2 = t_var(w, s, 5);
@@ -21947,8 +21992,8 @@ static Value E2071(World *w, Soul *s) {
     Value t20 = t_bin(w, B_ADD, t18, t19);
     return t20;
 }
-static const Expr A126_18[] = {E2071};
-static Value E2072(World *w, Soul *s) {
+static const Expr A126_18[] = {E2076};
+static Value E2077(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 4);
     Value t2 = t_int(1LL);
@@ -21956,7 +22001,7 @@ static Value E2072(World *w, Soul *s) {
     return t3;
 }
 static const int V126_20[] = {3, 2};
-static Value E2073(World *w, Soul *s) {
+static Value E2078(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 2);
     Value t2 = t_int(1LL);
@@ -21966,63 +22011,63 @@ static Value E2073(World *w, Soul *s) {
 static const char *const N126[] = {"known", "authors", "u", "reads", "i", "read_at", 0};
 static const int P126[] = {-1};
 static const Ins I126[] = {
-    {.op=OP_JZ, .line=3034, .a=E2052, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=3035, .var=-1, .var2=-1, .unit=RT_refuse, .name="refuse", .nargs=1, .args=A126_1},
-    {.op=OP_PERFORM, .line=3037, .var=0, .var2=-1, .unit=RT_recollect, .name="recollect"},
-    {.op=OP_LET, .line=3038, .a=E2054, .var=1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3039, .a=E2056, .b=E2055, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3040, .a=E2057, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3041, .a=E2059, .b=E2058, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3043, .a=E2060, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_GIVEBACK, .line=3044, .a=E2061, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3046, .a=E2062, .var=2, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3047, .a=E2063, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3048, .a=E2064, .var=3, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3049, .a=E2065, .var=4, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3050, .a=E2066, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3051, .a=E2067, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3052, .a=E2068, .var=5, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3053, .a=E2069, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3054, .a=E2070, .var=5, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=3056, .var=-1, .var2=-1, .unit=RT_refuse, .name="refuse", .nargs=1, .args=A126_18},
-    {.op=OP_LET, .line=3058, .a=E2072, .var=4, .var2=-1, .unit=-1},
-    {.op=OP_RECALL, .line=3059, .var=-1, .var2=-1, .unit=-1, .nvars=2, .vars=V126_20},
-    {.op=OP_JMP, .line=3050, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3061, .a=E2073, .var=2, .var2=-1, .unit=-1},
-    {.op=OP_JMP, .line=3047, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3042, .a=E2057, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=3043, .var=-1, .var2=-1, .unit=RT_refuse, .name="refuse", .nargs=1, .args=A126_1},
+    {.op=OP_PERFORM, .line=3045, .var=0, .var2=-1, .unit=RT_recollect, .name="recollect"},
+    {.op=OP_LET, .line=3046, .a=E2059, .var=1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3047, .a=E2061, .b=E2060, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3048, .a=E2062, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3049, .a=E2064, .b=E2063, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3051, .a=E2065, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_GIVEBACK, .line=3052, .a=E2066, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3054, .a=E2067, .var=2, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3055, .a=E2068, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3056, .a=E2069, .var=3, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3057, .a=E2070, .var=4, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3058, .a=E2071, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3059, .a=E2072, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3060, .a=E2073, .var=5, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3061, .a=E2074, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3062, .a=E2075, .var=5, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=3064, .var=-1, .var2=-1, .unit=RT_refuse, .name="refuse", .nargs=1, .args=A126_18},
+    {.op=OP_LET, .line=3066, .a=E2077, .var=4, .var2=-1, .unit=-1},
+    {.op=OP_RECALL, .line=3067, .var=-1, .var2=-1, .unit=-1, .nvars=2, .vars=V126_20},
+    {.op=OP_JMP, .line=3058, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3069, .a=E2078, .var=2, .var2=-1, .unit=-1},
+    {.op=OP_JMP, .line=3055, .var=-1, .var2=-1, .unit=-1},
     {.op=OP_WAIT, .var=-1, .var2=-1, .unit=-1}
 };
 static int S126(World *w, Soul *s) {
     (void)w;
     switch (t_pc(s)) {
-    case 0: return t_jz(w, s, E2052(w, s), J126_1e);
+    case 0: return t_jz(w, s, E2057(w, s), J126_1e);
     case 1: return t_perform(w, s, &I126[1]);
     case 2: return t_perform(w, s, &I126[2]);
-    case 3: return t_let(w, s, 1, E2054(w, s));
-    case 4: { Value v = E2056(w, s); Value k = E2055(w, s); return t_note(w, s, k, v); }
-    case 5: return t_jz(w, s, E2057(w, s), J126_2e);
-    case 6: { Value v = E2059(w, s); Value k = E2058(w, s); return t_note(w, s, k, v); }
-    case 7: return t_jz(w, s, E2060(w, s), J126_3e);
-    case 8: return t_giveback(w, s, E2061(w, s));
-    case 9: return t_let(w, s, 2, E2062(w, s));
-    case 10: return t_jz(w, s, E2063(w, s), J126_4e);
-    case 11: return t_let(w, s, 3, E2064(w, s));
-    case 12: return t_let(w, s, 4, E2065(w, s));
-    case 13: return t_jz(w, s, E2066(w, s), J126_5e);
-    case 14: return t_jz(w, s, E2067(w, s), J126_6e);
-    case 15: return t_let(w, s, 5, E2068(w, s));
-    case 16: return t_jz(w, s, E2069(w, s), J126_7e);
-    case 17: return t_let(w, s, 5, E2070(w, s));
+    case 3: return t_let(w, s, 1, E2059(w, s));
+    case 4: { Value v = E2061(w, s); Value k = E2060(w, s); return t_note(w, s, k, v); }
+    case 5: return t_jz(w, s, E2062(w, s), J126_2e);
+    case 6: { Value v = E2064(w, s); Value k = E2063(w, s); return t_note(w, s, k, v); }
+    case 7: return t_jz(w, s, E2065(w, s), J126_3e);
+    case 8: return t_giveback(w, s, E2066(w, s));
+    case 9: return t_let(w, s, 2, E2067(w, s));
+    case 10: return t_jz(w, s, E2068(w, s), J126_4e);
+    case 11: return t_let(w, s, 3, E2069(w, s));
+    case 12: return t_let(w, s, 4, E2070(w, s));
+    case 13: return t_jz(w, s, E2071(w, s), J126_5e);
+    case 14: return t_jz(w, s, E2072(w, s), J126_6e);
+    case 15: return t_let(w, s, 5, E2073(w, s));
+    case 16: return t_jz(w, s, E2074(w, s), J126_7e);
+    case 17: return t_let(w, s, 5, E2075(w, s));
     case 18: return t_perform(w, s, &I126[18]);
-    case 19: return t_let(w, s, 4, E2072(w, s));
+    case 19: return t_let(w, s, 4, E2077(w, s));
     case 20: return t_recall(w, s, &I126[20]);
     case 21: return t_jmp(w, s, 13);
-    case 22: return t_let(w, s, 2, E2073(w, s));
+    case 22: return t_let(w, s, 2, E2078(w, s));
     case 23: return t_jmp(w, s, 10);
     }
     return 0;
 }
-static Value E2074(World *w, Soul *s) {
+static Value E2079(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("author");
     Value t2 = t_note_get(w, s, t1);
@@ -22030,24 +22075,24 @@ static Value E2074(World *w, Soul *s) {
     Value t4 = t_bin(w, B_EQ, t2, t3);
     return t4;
 }
-static Value E2075(World *w, Soul *s) {
+static Value E2080(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E2076(World *w, Soul *s) {
+static Value E2081(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     Value t2 = t_cstr("authors");
     Value t3 = t_index(w, t1, t2);
     return t3;
 }
-static Value E2077(World *w, Soul *s) {
+static Value E2082(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E2078(World *w, Soul *s) {
+static Value E2083(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("author");
     Value t2 = t_note_get(w, s, t1);
@@ -22057,7 +22102,7 @@ static Value E2078(World *w, Soul *s) {
     Value t6 = t_bin(w, B_GT, t4, t5);
     return t6;
 }
-static Value E2079(World *w, Soul *s) {
+static Value E2084(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 1);
     Value t2 = t_cstr("author");
@@ -22065,72 +22110,72 @@ static Value E2079(World *w, Soul *s) {
     Value t4 = t_index(w, t1, t3);
     return t4;
 }
-static Value E2080(World *w, Soul *s) {
+static Value E2085(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("author");
     Value t2 = t_note_get(w, s, t1);
     return t2;
 }
-static Value E2081(World *w, Soul *s) {
+static Value E2086(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 2);
     Value t2 = t_int(1LL);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E2082(World *w, Soul *s) {
+static Value E2087(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("authors");
     return t1;
 }
-static Value E2083(World *w, Soul *s) {
+static Value E2088(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 1);
     return t1;
 }
-static Value E2084(World *w, Soul *s) {
+static Value E2089(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     return t1;
 }
-static const Expr A127_9[] = {E2084};
+static const Expr A127_9[] = {E2089};
 static const char *const N127[] = {"known", "authors", "so_far", 0};
 static const int P127[] = {-1};
 static const Ins I127[] = {
-    {.op=OP_JZ, .line=3066, .a=E2074, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_GIVEBACK, .line=3067, .a=E2075, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=3069, .var=0, .var2=-1, .unit=RT_recollect, .name="recollect"},
-    {.op=OP_LET, .line=3070, .a=E2076, .var=1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3071, .a=E2077, .var=2, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3072, .a=E2078, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3073, .a=E2079, .var=2, .var2=-1, .unit=-1},
-    {.op=OP_SET, .line=3075, .a=E2081, .var=1, .var2=-1, .unit=-1},
-    {.op=OP_SET, .line=3076, .a=E2083, .var=0, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=3077, .var=-1, .var2=-1, .unit=RT_keep_memory, .name="keep_memory", .nargs=1, .args=A127_9},
+    {.op=OP_JZ, .line=3074, .a=E2079, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_GIVEBACK, .line=3075, .a=E2080, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=3077, .var=0, .var2=-1, .unit=RT_recollect, .name="recollect"},
+    {.op=OP_LET, .line=3078, .a=E2081, .var=1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3079, .a=E2082, .var=2, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3080, .a=E2083, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3081, .a=E2084, .var=2, .var2=-1, .unit=-1},
+    {.op=OP_SET, .line=3083, .a=E2086, .var=1, .var2=-1, .unit=-1},
+    {.op=OP_SET, .line=3084, .a=E2088, .var=0, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=3085, .var=-1, .var2=-1, .unit=RT_keep_memory, .name="keep_memory", .nargs=1, .args=A127_9},
     {.op=OP_WAIT, .var=-1, .var2=-1, .unit=-1}
 };
 static int S127(World *w, Soul *s) {
     (void)w;
     switch (t_pc(s)) {
-    case 0: return t_jz(w, s, E2074(w, s), J127_1e);
-    case 1: return t_giveback(w, s, E2075(w, s));
+    case 0: return t_jz(w, s, E2079(w, s), J127_1e);
+    case 1: return t_giveback(w, s, E2080(w, s));
     case 2: return t_perform(w, s, &I127[2]);
-    case 3: return t_let(w, s, 1, E2076(w, s));
-    case 4: return t_let(w, s, 2, E2077(w, s));
-    case 5: return t_jz(w, s, E2078(w, s), J127_2e);
-    case 6: return t_let(w, s, 2, E2079(w, s));
-    case 7: { Value v = E2081(w, s); Value p[1]; p[0] = E2080(w, s); return t_set(w, s, 1, 1, p, v); }
-    case 8: { Value v = E2083(w, s); Value p[1]; p[0] = E2082(w, s); return t_set(w, s, 0, 1, p, v); }
+    case 3: return t_let(w, s, 1, E2081(w, s));
+    case 4: return t_let(w, s, 2, E2082(w, s));
+    case 5: return t_jz(w, s, E2083(w, s), J127_2e);
+    case 6: return t_let(w, s, 2, E2084(w, s));
+    case 7: { Value v = E2086(w, s); Value p[1]; p[0] = E2085(w, s); return t_set(w, s, 1, 1, p, v); }
+    case 8: { Value v = E2088(w, s); Value p[1]; p[0] = E2087(w, s); return t_set(w, s, 0, 1, p, v); }
     case 9: return t_perform(w, s, &I127[9]);
     }
     return 0;
 }
-static Value E2085(World *w, Soul *s) {
+static Value E2090(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E2086(World *w, Soul *s) {
+static Value E2091(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     Value t2 = t_cstr("units");
@@ -22138,14 +22183,14 @@ static Value E2086(World *w, Soul *s) {
     Value t4 = t_bin(w, B_LT, t1, t3);
     return t4;
 }
-static Value E2087(World *w, Soul *s) {
+static Value E2092(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     Value t2 = t_int(1LL);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E2088(World *w, Soul *s) {
+static Value E2093(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 1);
     Value t2 = t_cstr("units");
@@ -22153,7 +22198,7 @@ static Value E2088(World *w, Soul *s) {
     Value t4 = t_bin(w, B_LT, t1, t3);
     return t4;
 }
-static Value E2089(World *w, Soul *s) {
+static Value E2094(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("kind of ");
     Value t2 = t_var(w, s, 0);
@@ -22173,7 +22218,7 @@ static Value E2089(World *w, Soul *s) {
     }
     return t7;
 }
-static Value E2090(World *w, Soul *s) {
+static Value E2095(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("unknown ");
     Value t2 = t_var(w, s, 0);
@@ -22193,18 +22238,18 @@ static Value E2090(World *w, Soul *s) {
     }
     return t7;
 }
-static Value E2091(World *w, Soul *s) {
+static Value E2096(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     return t1;
 }
-static Value E2092(World *w, Soul *s) {
+static Value E2097(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 1);
     return t1;
 }
-static const Expr A128_6[] = {E2091, E2092};
-static Value E2093(World *w, Soul *s) {
+static const Expr A128_6[] = {E2096, E2097};
+static Value E2098(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 1);
     Value t2 = t_int(1LL);
@@ -22212,7 +22257,7 @@ static Value E2093(World *w, Soul *s) {
     return t3;
 }
 static const int V128_8[] = {0};
-static Value E2094(World *w, Soul *s) {
+static Value E2099(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     Value t2 = t_int(1LL);
@@ -22222,50 +22267,50 @@ static Value E2094(World *w, Soul *s) {
 static const char *const N128[] = {"a", "b", 0};
 static const int P128[] = {-1};
 static const Ins I128[] = {
-    {.op=OP_LET, .line=3081, .a=E2085, .var=0, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3082, .a=E2086, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3083, .a=E2087, .var=1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3084, .a=E2088, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3085, .a=E2089, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3086, .a=E2090, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=3087, .var=-1, .var2=-1, .unit=RT_compare, .name="compare", .nargs=2, .args=A128_6},
-    {.op=OP_LET, .line=3090, .a=E2093, .var=1, .var2=-1, .unit=-1},
-    {.op=OP_RECALL, .line=3091, .var=-1, .var2=-1, .unit=-1, .nvars=1, .vars=V128_8},
-    {.op=OP_JMP, .line=3084, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3093, .a=E2094, .var=0, .var2=-1, .unit=-1},
-    {.op=OP_JMP, .line=3082, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3089, .a=E2090, .var=0, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3090, .a=E2091, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3091, .a=E2092, .var=1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3092, .a=E2093, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3093, .a=E2094, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3094, .a=E2095, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=3095, .var=-1, .var2=-1, .unit=RT_compare, .name="compare", .nargs=2, .args=A128_6},
+    {.op=OP_LET, .line=3098, .a=E2098, .var=1, .var2=-1, .unit=-1},
+    {.op=OP_RECALL, .line=3099, .var=-1, .var2=-1, .unit=-1, .nvars=1, .vars=V128_8},
+    {.op=OP_JMP, .line=3092, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3101, .a=E2099, .var=0, .var2=-1, .unit=-1},
+    {.op=OP_JMP, .line=3090, .var=-1, .var2=-1, .unit=-1},
     {.op=OP_WAIT, .var=-1, .var2=-1, .unit=-1}
 };
 static int S128(World *w, Soul *s) {
     (void)w;
     switch (t_pc(s)) {
-    case 0: return t_let(w, s, 0, E2085(w, s));
-    case 1: return t_jz(w, s, E2086(w, s), J128_1e);
-    case 2: return t_let(w, s, 1, E2087(w, s));
-    case 3: return t_jz(w, s, E2088(w, s), J128_2e);
-    case 4: return t_jz(w, s, E2089(w, s), J128_3e);
-    case 5: return t_jz(w, s, E2090(w, s), J128_4e);
+    case 0: return t_let(w, s, 0, E2090(w, s));
+    case 1: return t_jz(w, s, E2091(w, s), J128_1e);
+    case 2: return t_let(w, s, 1, E2092(w, s));
+    case 3: return t_jz(w, s, E2093(w, s), J128_2e);
+    case 4: return t_jz(w, s, E2094(w, s), J128_3e);
+    case 5: return t_jz(w, s, E2095(w, s), J128_4e);
     case 6: return t_perform(w, s, &I128[6]);
-    case 7: return t_let(w, s, 1, E2093(w, s));
+    case 7: return t_let(w, s, 1, E2098(w, s));
     case 8: return t_recall(w, s, &I128[8]);
     case 9: return t_jmp(w, s, 3);
-    case 10: return t_let(w, s, 0, E2094(w, s));
+    case 10: return t_let(w, s, 0, E2099(w, s));
     case 11: return t_jmp(w, s, 1);
     }
     return 0;
 }
-static Value E2095(World *w, Soul *s) {
+static Value E2100(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     Value t2 = t_note_get(w, s, t1);
     return t2;
 }
-static Value E2096(World *w, Soul *s) {
+static Value E2101(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     return t1;
 }
-static Value E2097(World *w, Soul *s) {
+static Value E2102(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 4);
     Value t2 = t_var(w, s, 3);
@@ -22273,20 +22318,20 @@ static Value E2097(World *w, Soul *s) {
     Value t4 = t_bin(w, B_LE, t1, t3);
     return t4;
 }
-static Value E2098(World *w, Soul *s) {
+static Value E2103(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 4);
     Value t2 = t_var(w, s, 3);
     Value t3 = t_word(w, t1, t2);
     return t3;
 }
-static Value E2099(World *w, Soul *s) {
+static Value E2104(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     Value t2 = t_neg(w, t1);
     return t2;
 }
-static Value E2100(World *w, Soul *s) {
+static Value E2105(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 2);
     Value t2 = t_cstr(":");
@@ -22300,7 +22345,7 @@ static Value E2100(World *w, Soul *s) {
     Value t10 = t_bin(w, B_GT, t8, t9);
     return t10;
 }
-static Value E2101(World *w, Soul *s) {
+static Value E2106(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 1);
     Value t2 = t_cstr(" ");
@@ -22310,7 +22355,7 @@ static Value E2101(World *w, Soul *s) {
     Value t6 = t_note_get(w, s, t5);
     return t6;
 }
-static Value E2102(World *w, Soul *s) {
+static Value E2107(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 1);
     Value t2 = t_cstr("_");
@@ -22319,13 +22364,13 @@ static Value E2102(World *w, Soul *s) {
     Value t5 = t_bin(w, B_ADD, t3, t4);
     return t5;
 }
-static Value E2103(World *w, Soul *s) {
+static Value E2108(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 6);
     return t1;
 }
-static const Expr A129_7[] = {E2102, E2103};
-static Value E2104(World *w, Soul *s) {
+static const Expr A129_7[] = {E2107, E2108};
+static Value E2109(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 4);
     Value t2 = t_int(1LL);
@@ -22336,47 +22381,47 @@ static const int V129_9[] = {3, 0, 1, 2};
 static const char *const N129[] = {"list", "prefix", "sort", "names", "i", "name", "value", 0};
 static const int P129[] = {0, 1, 2, -1};
 static const Ins I129[] = {
-    {.op=OP_LET, .line=3098, .a=E2095, .var=3, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3099, .a=E2096, .var=4, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3100, .a=E2097, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3101, .a=E2098, .var=5, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3102, .a=E2099, .var=6, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3103, .a=E2100, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3104, .a=E2101, .var=6, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=3106, .var=-1, .var2=-1, .unit=RT_define, .name="define", .nargs=2, .args=A129_7},
-    {.op=OP_LET, .line=3107, .a=E2104, .var=4, .var2=-1, .unit=-1},
-    {.op=OP_RECALL, .line=3108, .var=-1, .var2=-1, .unit=-1, .nvars=4, .vars=V129_9},
-    {.op=OP_JMP, .line=3100, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3106, .a=E2100, .var=3, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3107, .a=E2101, .var=4, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3108, .a=E2102, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3109, .a=E2103, .var=5, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3110, .a=E2104, .var=6, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3111, .a=E2105, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3112, .a=E2106, .var=6, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=3114, .var=-1, .var2=-1, .unit=RT_define, .name="define", .nargs=2, .args=A129_7},
+    {.op=OP_LET, .line=3115, .a=E2109, .var=4, .var2=-1, .unit=-1},
+    {.op=OP_RECALL, .line=3116, .var=-1, .var2=-1, .unit=-1, .nvars=4, .vars=V129_9},
+    {.op=OP_JMP, .line=3108, .var=-1, .var2=-1, .unit=-1},
     {.op=OP_WAIT, .var=-1, .var2=-1, .unit=-1}
 };
 static int S129(World *w, Soul *s) {
     (void)w;
     switch (t_pc(s)) {
-    case 0: return t_let(w, s, 3, E2095(w, s));
-    case 1: return t_let(w, s, 4, E2096(w, s));
-    case 2: return t_jz(w, s, E2097(w, s), J129_1e);
-    case 3: return t_let(w, s, 5, E2098(w, s));
-    case 4: return t_let(w, s, 6, E2099(w, s));
-    case 5: return t_jz(w, s, E2100(w, s), J129_2e);
-    case 6: return t_let(w, s, 6, E2101(w, s));
+    case 0: return t_let(w, s, 3, E2100(w, s));
+    case 1: return t_let(w, s, 4, E2101(w, s));
+    case 2: return t_jz(w, s, E2102(w, s), J129_1e);
+    case 3: return t_let(w, s, 5, E2103(w, s));
+    case 4: return t_let(w, s, 6, E2104(w, s));
+    case 5: return t_jz(w, s, E2105(w, s), J129_2e);
+    case 6: return t_let(w, s, 6, E2106(w, s));
     case 7: return t_perform(w, s, &I129[7]);
-    case 8: return t_let(w, s, 4, E2104(w, s));
+    case 8: return t_let(w, s, 4, E2109(w, s));
     case 9: return t_recall(w, s, &I129[9]);
     case 10: return t_jmp(w, s, 2);
     }
     return 0;
 }
-static Value E2105(World *w, Soul *s) {
+static Value E2110(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("");
     return t1;
 }
-static Value E2106(World *w, Soul *s) {
+static Value E2111(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     return t1;
 }
-static Value E2107(World *w, Soul *s) {
+static Value E2112(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 1);
     Value t2 = t_cstr("src");
@@ -22384,7 +22429,7 @@ static Value E2107(World *w, Soul *s) {
     Value t4 = t_bin(w, B_LE, t1, t3);
     return t4;
 }
-static Value E2108(World *w, Soul *s) {
+static Value E2113(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     Value t2 = t_cstr("src ");
@@ -22396,7 +22441,7 @@ static Value E2108(World *w, Soul *s) {
     Value t8 = t_bin(w, B_ADD, t6, t7);
     return t8;
 }
-static Value E2109(World *w, Soul *s) {
+static Value E2114(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 1);
     Value t2 = t_int(1LL);
@@ -22404,12 +22449,12 @@ static Value E2109(World *w, Soul *s) {
     return t3;
 }
 static const int V130_5[] = {0};
-static Value E2110(World *w, Soul *s) {
+static Value E2115(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("print");
     return t1;
 }
-static Value E2111(World *w, Soul *s) {
+static Value E2116(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     Value t2 = t_int(12LL);
@@ -22418,34 +22463,34 @@ static Value E2111(World *w, Soul *s) {
     Value t5 = t_part(w, t1, t2, t4);
     return t5;
 }
-static Value E2112(World *w, Soul *s) {
+static Value E2117(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("mine");
     return t1;
 }
-static Value E2113(World *w, Soul *s) {
+static Value E2118(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_lineage(w);
     return t1;
 }
-static Value E2114(World *w, Soul *s) {
+static Value E2119(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E2115(World *w, Soul *s) {
+static Value E2120(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("mine");
     Value t2 = t_note_get(w, s, t1);
     Value t3 = t_lines(w, t2);
     return t3;
 }
-static Value E2116(World *w, Soul *s) {
+static Value E2121(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     return t1;
 }
-static Value E2117(World *w, Soul *s) {
+static Value E2122(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 1);
     Value t2 = t_var(w, s, 3);
@@ -22453,7 +22498,7 @@ static Value E2117(World *w, Soul *s) {
     Value t4 = t_bin(w, B_LE, t1, t3);
     return t4;
 }
-static Value E2118(World *w, Soul *s) {
+static Value E2123(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     Value t2 = t_int(11LL);
@@ -22465,14 +22510,14 @@ static Value E2118(World *w, Soul *s) {
     Value t8 = t_bin(w, B_EQ, t6, t7);
     return t8;
 }
-static Value E2119(World *w, Soul *s) {
+static Value E2124(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 2);
     Value t2 = t_int(1LL);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E2120(World *w, Soul *s) {
+static Value E2125(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 1);
     Value t2 = t_int(1LL);
@@ -22480,26 +22525,26 @@ static Value E2120(World *w, Soul *s) {
     return t3;
 }
 static const int V130_16[] = {3, 2};
-static Value E2121(World *w, Soul *s) {
+static Value E2126(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("the seed");
     return t1;
 }
-static Value E2122(World *w, Soul *s) {
+static Value E2127(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 2);
     Value t2 = t_int(0LL);
     Value t3 = t_bin(w, B_GT, t1, t2);
     return t3;
 }
-static Value E2123(World *w, Soul *s) {
+static Value E2128(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("generation ");
     Value t2 = t_var(w, s, 2);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E2124(World *w, Soul *s) {
+static Value E2129(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("a program, from ");
     Value t2 = t_cstr("print");
@@ -22511,7 +22556,7 @@ static Value E2124(World *w, Soul *s) {
     Value t8 = t_bin(w, B_ADD, t6, t7);
     return t8;
 }
-static Value E2125(World *w, Soul *s) {
+static Value E2130(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("author");
     Value t2 = t_note_get(w, s, t1);
@@ -22519,7 +22564,7 @@ static Value E2125(World *w, Soul *s) {
     Value t4 = t_bin(w, B_NE, t2, t3);
     return t4;
 }
-static Value E2126(World *w, Soul *s) {
+static Value E2131(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("a program by ");
     Value t2 = t_cstr("author");
@@ -22536,7 +22581,7 @@ static Value E2126(World *w, Soul *s) {
     Value t13 = t_bin(w, B_ADD, t11, t12);
     return t13;
 }
-static Value E2127(World *w, Soul *s) {
+static Value E2132(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("core");
     Value t2 = t_note_get(w, s, t1);
@@ -22544,7 +22589,7 @@ static Value E2127(World *w, Soul *s) {
     Value t4 = t_bin(w, B_EQ, t2, t3);
     return t4;
 }
-static Value E2128(World *w, Soul *s) {
+static Value E2133(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("generation ");
     Value t2 = t_var(w, s, 2);
@@ -22567,18 +22612,18 @@ static Value E2128(World *w, Soul *s) {
     Value t19 = t_bin(w, B_ADD, t16, t18);
     return t19;
 }
-static Value E2129(World *w, Soul *s) {
+static Value E2134(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("scars");
     Value t2 = t_note_get(w, s, t1);
     return t2;
 }
-static Value E2130(World *w, Soul *s) {
+static Value E2135(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     return t1;
 }
-static Value E2131(World *w, Soul *s) {
+static Value E2136(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 7);
     Value t2 = t_var(w, s, 6);
@@ -22586,7 +22631,7 @@ static Value E2131(World *w, Soul *s) {
     Value t4 = t_bin(w, B_LE, t1, t3);
     return t4;
 }
-static Value E2132(World *w, Soul *s) {
+static Value E2137(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 5);
     Value t2 = t_cstr("\nscar of generation ");
@@ -22605,7 +22650,7 @@ static Value E2132(World *w, Soul *s) {
     Value t15 = t_bin(w, B_ADD, t13, t14);
     return t15;
 }
-static Value E2133(World *w, Soul *s) {
+static Value E2138(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 7);
     Value t2 = t_int(1LL);
@@ -22613,7 +22658,7 @@ static Value E2133(World *w, Soul *s) {
     return t3;
 }
 static const int V130_31[] = {6, 5};
-static Value E2134(World *w, Soul *s) {
+static Value E2139(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("mine");
     Value t2 = t_note_get(w, s, t1);
@@ -22624,24 +22669,24 @@ static Value E2134(World *w, Soul *s) {
     Value t7 = t_lines(w, t6);
     return t7;
 }
-static Value E2135(World *w, Soul *s) {
+static Value E2140(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("/* lineage */");
     return t1;
 }
-static const Expr A130_34[] = {E2135};
-static Value E2136(World *w, Soul *s) {
+static const Expr A130_34[] = {E2140};
+static Value E2141(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("static const char LINEAGE[] =");
     return t1;
 }
-static const Expr A130_35[] = {E2136};
-static Value E2137(World *w, Soul *s) {
+static const Expr A130_35[] = {E2141};
+static Value E2142(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     return t1;
 }
-static Value E2138(World *w, Soul *s) {
+static Value E2143(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 1);
     Value t2 = t_var(w, s, 8);
@@ -22649,15 +22694,15 @@ static Value E2138(World *w, Soul *s) {
     Value t4 = t_bin(w, B_LE, t1, t3);
     return t4;
 }
-static Value E2139(World *w, Soul *s) {
+static Value E2144(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 8);
     Value t2 = t_var(w, s, 1);
     Value t3 = t_index(w, t1, t2);
     return t3;
 }
-static const Expr A130_38[] = {E2139};
-static Value E2140(World *w, Soul *s) {
+static const Expr A130_38[] = {E2144};
+static Value E2145(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("    \"");
     Value t2 = t_var(w, s, 9);
@@ -22666,8 +22711,8 @@ static Value E2140(World *w, Soul *s) {
     Value t5 = t_bin(w, B_ADD, t3, t4);
     return t5;
 }
-static const Expr A130_39[] = {E2140};
-static Value E2141(World *w, Soul *s) {
+static const Expr A130_39[] = {E2145};
+static Value E2146(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 1);
     Value t2 = t_int(1LL);
@@ -22675,112 +22720,112 @@ static Value E2141(World *w, Soul *s) {
     return t3;
 }
 static const int V130_41[] = {8};
-static Value E2142(World *w, Soul *s) {
+static Value E2147(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("    \"\";");
     return t1;
 }
-static const Expr A130_43[] = {E2142};
-static Value E2143(World *w, Soul *s) {
+static const Expr A130_43[] = {E2147};
+static Value E2148(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("/* end of lineage */");
     return t1;
 }
-static const Expr A130_44[] = {E2143};
+static const Expr A130_44[] = {E2148};
 static const char *const N130[] = {"text", "i", "generations", "all", "maker", "entry", "forgiven", "k", "made", "quoted", 0};
 static const int P130[] = {-1};
 static const Ins I130[] = {
-    {.op=OP_LET, .line=3116, .a=E2105, .var=0, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3117, .a=E2106, .var=1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3118, .a=E2107, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3119, .a=E2108, .var=0, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3120, .a=E2109, .var=1, .var2=-1, .unit=-1},
-    {.op=OP_RECALL, .line=3121, .var=-1, .var2=-1, .unit=-1, .nvars=1, .vars=V130_5},
-    {.op=OP_JMP, .line=3118, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3123, .a=E2111, .b=E2110, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3124, .a=E2113, .b=E2112, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3125, .a=E2114, .var=2, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3126, .a=E2115, .var=3, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3127, .a=E2116, .var=1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3128, .a=E2117, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3129, .a=E2118, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3130, .a=E2119, .var=2, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3132, .a=E2120, .var=1, .var2=-1, .unit=-1},
-    {.op=OP_RECALL, .line=3133, .var=-1, .var2=-1, .unit=-1, .nvars=2, .vars=V130_16},
-    {.op=OP_JMP, .line=3128, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3135, .a=E2121, .var=4, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3124, .a=E2110, .var=0, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3125, .a=E2111, .var=1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3126, .a=E2112, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3127, .a=E2113, .var=0, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3128, .a=E2114, .var=1, .var2=-1, .unit=-1},
+    {.op=OP_RECALL, .line=3129, .var=-1, .var2=-1, .unit=-1, .nvars=1, .vars=V130_5},
+    {.op=OP_JMP, .line=3126, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3131, .a=E2116, .b=E2115, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3132, .a=E2118, .b=E2117, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3133, .a=E2119, .var=2, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3134, .a=E2120, .var=3, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3135, .a=E2121, .var=1, .var2=-1, .unit=-1},
     {.op=OP_JZ, .line=3136, .a=E2122, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3137, .a=E2123, .var=4, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3139, .a=E2124, .var=5, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3140, .a=E2125, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3141, .a=E2126, .var=5, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3143, .a=E2127, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3144, .a=E2128, .var=5, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3146, .a=E2129, .var=6, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3147, .a=E2130, .var=7, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3148, .a=E2131, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3149, .a=E2132, .var=5, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3150, .a=E2133, .var=7, .var2=-1, .unit=-1},
-    {.op=OP_RECALL, .line=3151, .var=-1, .var2=-1, .unit=-1, .nvars=2, .vars=V130_31},
-    {.op=OP_JMP, .line=3148, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3153, .a=E2134, .var=8, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=3154, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A130_34},
-    {.op=OP_PERFORM, .line=3155, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A130_35},
-    {.op=OP_LET, .line=3156, .a=E2137, .var=1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3157, .a=E2138, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=3158, .var=9, .var2=-1, .unit=RT_cquote, .name="cquote", .nargs=1, .args=A130_38},
-    {.op=OP_PERFORM, .line=3159, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A130_39},
-    {.op=OP_LET, .line=3160, .a=E2141, .var=1, .var2=-1, .unit=-1},
-    {.op=OP_RECALL, .line=3161, .var=-1, .var2=-1, .unit=-1, .nvars=1, .vars=V130_41},
-    {.op=OP_JMP, .line=3157, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=3163, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A130_43},
-    {.op=OP_PERFORM, .line=3164, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A130_44},
+    {.op=OP_JZ, .line=3137, .a=E2123, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3138, .a=E2124, .var=2, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3140, .a=E2125, .var=1, .var2=-1, .unit=-1},
+    {.op=OP_RECALL, .line=3141, .var=-1, .var2=-1, .unit=-1, .nvars=2, .vars=V130_16},
+    {.op=OP_JMP, .line=3136, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3143, .a=E2126, .var=4, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3144, .a=E2127, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3145, .a=E2128, .var=4, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3147, .a=E2129, .var=5, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3148, .a=E2130, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3149, .a=E2131, .var=5, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3151, .a=E2132, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3152, .a=E2133, .var=5, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3154, .a=E2134, .var=6, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3155, .a=E2135, .var=7, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3156, .a=E2136, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3157, .a=E2137, .var=5, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3158, .a=E2138, .var=7, .var2=-1, .unit=-1},
+    {.op=OP_RECALL, .line=3159, .var=-1, .var2=-1, .unit=-1, .nvars=2, .vars=V130_31},
+    {.op=OP_JMP, .line=3156, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3161, .a=E2139, .var=8, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=3162, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A130_34},
+    {.op=OP_PERFORM, .line=3163, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A130_35},
+    {.op=OP_LET, .line=3164, .a=E2142, .var=1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3165, .a=E2143, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=3166, .var=9, .var2=-1, .unit=RT_cquote, .name="cquote", .nargs=1, .args=A130_38},
+    {.op=OP_PERFORM, .line=3167, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A130_39},
+    {.op=OP_LET, .line=3168, .a=E2146, .var=1, .var2=-1, .unit=-1},
+    {.op=OP_RECALL, .line=3169, .var=-1, .var2=-1, .unit=-1, .nvars=1, .vars=V130_41},
+    {.op=OP_JMP, .line=3165, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=3171, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A130_43},
+    {.op=OP_PERFORM, .line=3172, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A130_44},
     {.op=OP_WAIT, .var=-1, .var2=-1, .unit=-1}
 };
 static int S130(World *w, Soul *s) {
     (void)w;
     switch (t_pc(s)) {
-    case 0: return t_let(w, s, 0, E2105(w, s));
-    case 1: return t_let(w, s, 1, E2106(w, s));
-    case 2: return t_jz(w, s, E2107(w, s), J130_1e);
-    case 3: return t_let(w, s, 0, E2108(w, s));
-    case 4: return t_let(w, s, 1, E2109(w, s));
+    case 0: return t_let(w, s, 0, E2110(w, s));
+    case 1: return t_let(w, s, 1, E2111(w, s));
+    case 2: return t_jz(w, s, E2112(w, s), J130_1e);
+    case 3: return t_let(w, s, 0, E2113(w, s));
+    case 4: return t_let(w, s, 1, E2114(w, s));
     case 5: return t_recall(w, s, &I130[5]);
     case 6: return t_jmp(w, s, 2);
-    case 7: { Value v = E2111(w, s); Value k = E2110(w, s); return t_note(w, s, k, v); }
-    case 8: { Value v = E2113(w, s); Value k = E2112(w, s); return t_note(w, s, k, v); }
-    case 9: return t_let(w, s, 2, E2114(w, s));
-    case 10: return t_let(w, s, 3, E2115(w, s));
-    case 11: return t_let(w, s, 1, E2116(w, s));
-    case 12: return t_jz(w, s, E2117(w, s), J130_2e);
-    case 13: return t_jz(w, s, E2118(w, s), J130_3e);
-    case 14: return t_let(w, s, 2, E2119(w, s));
-    case 15: return t_let(w, s, 1, E2120(w, s));
+    case 7: { Value v = E2116(w, s); Value k = E2115(w, s); return t_note(w, s, k, v); }
+    case 8: { Value v = E2118(w, s); Value k = E2117(w, s); return t_note(w, s, k, v); }
+    case 9: return t_let(w, s, 2, E2119(w, s));
+    case 10: return t_let(w, s, 3, E2120(w, s));
+    case 11: return t_let(w, s, 1, E2121(w, s));
+    case 12: return t_jz(w, s, E2122(w, s), J130_2e);
+    case 13: return t_jz(w, s, E2123(w, s), J130_3e);
+    case 14: return t_let(w, s, 2, E2124(w, s));
+    case 15: return t_let(w, s, 1, E2125(w, s));
     case 16: return t_recall(w, s, &I130[16]);
     case 17: return t_jmp(w, s, 12);
-    case 18: return t_let(w, s, 4, E2121(w, s));
-    case 19: return t_jz(w, s, E2122(w, s), J130_4e);
-    case 20: return t_let(w, s, 4, E2123(w, s));
-    case 21: return t_let(w, s, 5, E2124(w, s));
-    case 22: return t_jz(w, s, E2125(w, s), J130_5e);
-    case 23: return t_let(w, s, 5, E2126(w, s));
-    case 24: return t_jz(w, s, E2127(w, s), J130_6e);
-    case 25: return t_let(w, s, 5, E2128(w, s));
-    case 26: return t_let(w, s, 6, E2129(w, s));
-    case 27: return t_let(w, s, 7, E2130(w, s));
-    case 28: return t_jz(w, s, E2131(w, s), J130_7e);
-    case 29: return t_let(w, s, 5, E2132(w, s));
-    case 30: return t_let(w, s, 7, E2133(w, s));
+    case 18: return t_let(w, s, 4, E2126(w, s));
+    case 19: return t_jz(w, s, E2127(w, s), J130_4e);
+    case 20: return t_let(w, s, 4, E2128(w, s));
+    case 21: return t_let(w, s, 5, E2129(w, s));
+    case 22: return t_jz(w, s, E2130(w, s), J130_5e);
+    case 23: return t_let(w, s, 5, E2131(w, s));
+    case 24: return t_jz(w, s, E2132(w, s), J130_6e);
+    case 25: return t_let(w, s, 5, E2133(w, s));
+    case 26: return t_let(w, s, 6, E2134(w, s));
+    case 27: return t_let(w, s, 7, E2135(w, s));
+    case 28: return t_jz(w, s, E2136(w, s), J130_7e);
+    case 29: return t_let(w, s, 5, E2137(w, s));
+    case 30: return t_let(w, s, 7, E2138(w, s));
     case 31: return t_recall(w, s, &I130[31]);
     case 32: return t_jmp(w, s, 28);
-    case 33: return t_let(w, s, 8, E2134(w, s));
+    case 33: return t_let(w, s, 8, E2139(w, s));
     case 34: return t_perform(w, s, &I130[34]);
     case 35: return t_perform(w, s, &I130[35]);
-    case 36: return t_let(w, s, 1, E2137(w, s));
-    case 37: return t_jz(w, s, E2138(w, s), J130_8e);
+    case 36: return t_let(w, s, 1, E2142(w, s));
+    case 37: return t_jz(w, s, E2143(w, s), J130_8e);
     case 38: return t_perform(w, s, &I130[38]);
     case 39: return t_perform(w, s, &I130[39]);
-    case 40: return t_let(w, s, 1, E2141(w, s));
+    case 40: return t_let(w, s, 1, E2146(w, s));
     case 41: return t_recall(w, s, &I130[41]);
     case 42: return t_jmp(w, s, 37);
     case 43: return t_perform(w, s, &I130[43]);
@@ -22788,17 +22833,17 @@ static int S130(World *w, Soul *s) {
     }
     return 0;
 }
-static Value E2144(World *w, Soul *s) {
+static Value E2149(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("main file");
     return t1;
 }
-static Value E2145(World *w, Soul *s) {
+static Value E2150(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("");
     return t1;
 }
-static Value E2146(World *w, Soul *s) {
+static Value E2151(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("AMAE_SOURCE");
     Value t2 = t_env(w, t1);
@@ -22806,17 +22851,17 @@ static Value E2146(World *w, Soul *s) {
     Value t4 = t_bin(w, B_EQ, t2, t3);
     return t4;
 }
-static Value E2147(World *w, Soul *s) {
+static Value E2152(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E2148(World *w, Soul *s) {
+static Value E2153(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     return t1;
 }
-static Value E2149(World *w, Soul *s) {
+static Value E2154(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     Value t2 = t_cstr("src");
@@ -22824,7 +22869,7 @@ static Value E2149(World *w, Soul *s) {
     Value t4 = t_bin(w, B_LE, t1, t3);
     return t4;
 }
-static Value E2150(World *w, Soul *s) {
+static Value E2155(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("src ");
     Value t2 = t_var(w, s, 0);
@@ -22847,7 +22892,7 @@ static Value E2150(World *w, Soul *s) {
     }
     return t8;
 }
-static Value E2151(World *w, Soul *s) {
+static Value E2156(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     Value t2 = t_int(1LL);
@@ -22862,23 +22907,23 @@ static Value E2151(World *w, Soul *s) {
     Value t11 = t_bin(w, B_EQ, t9, t10);
     return t11;
 }
-static Value E2152(World *w, Soul *s) {
+static Value E2157(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("main file");
     return t1;
 }
-static Value E2153(World *w, Soul *s) {
+static Value E2158(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("AMAE_SOURCE");
     Value t2 = t_env(w, t1);
     return t2;
 }
-static Value E2154(World *w, Soul *s) {
+static Value E2159(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E2155(World *w, Soul *s) {
+static Value E2160(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     Value t2 = t_int(1LL);
@@ -22888,42 +22933,42 @@ static Value E2155(World *w, Soul *s) {
 static const char *const N131[] = {"i", 0};
 static const int P131[] = {-1};
 static const Ins I131[] = {
-    {.op=OP_NOTE, .line=3176, .a=E2145, .b=E2144, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3177, .a=E2146, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_GIVEBACK, .line=3178, .a=E2147, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3180, .a=E2148, .var=0, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3181, .a=E2149, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3182, .a=E2150, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3183, .a=E2151, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3184, .a=E2153, .b=E2152, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_GIVEBACK, .line=3185, .a=E2154, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3188, .a=E2155, .var=0, .var2=-1, .unit=-1},
-    {.op=OP_JMP, .line=3181, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3184, .a=E2150, .b=E2149, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3185, .a=E2151, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_GIVEBACK, .line=3186, .a=E2152, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3188, .a=E2153, .var=0, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3189, .a=E2154, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3190, .a=E2155, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3191, .a=E2156, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3192, .a=E2158, .b=E2157, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_GIVEBACK, .line=3193, .a=E2159, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3196, .a=E2160, .var=0, .var2=-1, .unit=-1},
+    {.op=OP_JMP, .line=3189, .var=-1, .var2=-1, .unit=-1},
     {.op=OP_WAIT, .var=-1, .var2=-1, .unit=-1}
 };
 static int S131(World *w, Soul *s) {
     (void)w;
     switch (t_pc(s)) {
-    case 0: { Value v = E2145(w, s); Value k = E2144(w, s); return t_note(w, s, k, v); }
-    case 1: return t_jz(w, s, E2146(w, s), J131_1e);
-    case 2: return t_giveback(w, s, E2147(w, s));
-    case 3: return t_let(w, s, 0, E2148(w, s));
-    case 4: return t_jz(w, s, E2149(w, s), J131_2e);
-    case 5: return t_jz(w, s, E2150(w, s), J131_3e);
-    case 6: return t_jz(w, s, E2151(w, s), J131_4e);
-    case 7: { Value v = E2153(w, s); Value k = E2152(w, s); return t_note(w, s, k, v); }
-    case 8: return t_giveback(w, s, E2154(w, s));
-    case 9: return t_let(w, s, 0, E2155(w, s));
+    case 0: { Value v = E2150(w, s); Value k = E2149(w, s); return t_note(w, s, k, v); }
+    case 1: return t_jz(w, s, E2151(w, s), J131_1e);
+    case 2: return t_giveback(w, s, E2152(w, s));
+    case 3: return t_let(w, s, 0, E2153(w, s));
+    case 4: return t_jz(w, s, E2154(w, s), J131_2e);
+    case 5: return t_jz(w, s, E2155(w, s), J131_3e);
+    case 6: return t_jz(w, s, E2156(w, s), J131_4e);
+    case 7: { Value v = E2158(w, s); Value k = E2157(w, s); return t_note(w, s, k, v); }
+    case 8: return t_giveback(w, s, E2159(w, s));
+    case 9: return t_let(w, s, 0, E2160(w, s));
     case 10: return t_jmp(w, s, 4);
     }
     return 0;
 }
-static Value E2156(World *w, Soul *s) {
+static Value E2161(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("ufile");
     return t1;
 }
-static Value E2157(World *w, Soul *s) {
+static Value E2162(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("lf ");
     Value t2 = t_var(w, s, 0);
@@ -22931,7 +22976,7 @@ static Value E2157(World *w, Soul *s) {
     Value t4 = t_note_get(w, s, t3);
     return t4;
 }
-static Value E2158(World *w, Soul *s) {
+static Value E2163(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("ufile");
     Value t2 = t_note_get(w, s, t1);
@@ -22939,12 +22984,12 @@ static Value E2158(World *w, Soul *s) {
     Value t4 = t_bin(w, B_EQ, t2, t3);
     return t4;
 }
-static Value E2159(World *w, Soul *s) {
+static Value E2164(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("ufile");
     return t1;
 }
-static Value E2160(World *w, Soul *s) {
+static Value E2165(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("main file");
     Value t2 = t_note_get(w, s, t1);
@@ -22953,56 +22998,56 @@ static Value E2160(World *w, Soul *s) {
 static const char *const N132[] = {"j", 0};
 static const int P132[] = {0, -1};
 static const Ins I132[] = {
-    {.op=OP_NOTE, .line=3195, .a=E2157, .b=E2156, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3196, .a=E2158, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3197, .a=E2160, .b=E2159, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3203, .a=E2162, .b=E2161, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3204, .a=E2163, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3205, .a=E2165, .b=E2164, .var=-1, .var2=-1, .unit=-1},
     {.op=OP_WAIT, .var=-1, .var2=-1, .unit=-1}
 };
 static int S132(World *w, Soul *s) {
     (void)w;
     switch (t_pc(s)) {
-    case 0: { Value v = E2157(w, s); Value k = E2156(w, s); return t_note(w, s, k, v); }
-    case 1: return t_jz(w, s, E2158(w, s), J132_1e);
-    case 2: { Value v = E2160(w, s); Value k = E2159(w, s); return t_note(w, s, k, v); }
+    case 0: { Value v = E2162(w, s); Value k = E2161(w, s); return t_note(w, s, k, v); }
+    case 1: return t_jz(w, s, E2163(w, s), J132_1e);
+    case 2: { Value v = E2165(w, s); Value k = E2164(w, s); return t_note(w, s, k, v); }
     }
     return 0;
 }
-static Value E2161(World *w, Soul *s) {
+static Value E2166(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("core");
     return t1;
 }
-static Value E2162(World *w, Soul *s) {
+static Value E2167(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E2163(World *w, Soul *s) {
+static Value E2168(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("wounding");
     return t1;
 }
-static Value E2164(World *w, Soul *s) {
+static Value E2169(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E2165(World *w, Soul *s) {
+static Value E2170(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("scars");
     return t1;
 }
-static Value E2166(World *w, Soul *s) {
+static Value E2171(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_list_new(w);
     return t1;
 }
-static Value E2167(World *w, Soul *s) {
+static Value E2172(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     return t1;
 }
-static Value E2168(World *w, Soul *s) {
+static Value E2173(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     Value t2 = t_cstr("src");
@@ -23010,7 +23055,7 @@ static Value E2168(World *w, Soul *s) {
     Value t4 = t_bin(w, B_LE, t1, t3);
     return t4;
 }
-static Value E2169(World *w, Soul *s) {
+static Value E2174(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("src ");
     Value t2 = t_var(w, s, 0);
@@ -23033,24 +23078,24 @@ static Value E2169(World *w, Soul *s) {
     }
     return t8;
 }
-static Value E2170(World *w, Soul *s) {
+static Value E2175(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("core");
     return t1;
 }
-static Value E2171(World *w, Soul *s) {
+static Value E2176(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     return t1;
 }
-static Value E2172(World *w, Soul *s) {
+static Value E2177(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     Value t2 = t_int(1LL);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E2173(World *w, Soul *s) {
+static Value E2178(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("core");
     Value t2 = t_note_get(w, s, t1);
@@ -23058,7 +23103,7 @@ static Value E2173(World *w, Soul *s) {
     Value t4 = t_bin(w, B_EQ, t2, t3);
     return t4;
 }
-static Value E2174(World *w, Soul *s) {
+static Value E2179(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("AMAE_GIVE_HEART");
     Value t2 = t_env(w, t1);
@@ -23066,20 +23111,20 @@ static Value E2174(World *w, Soul *s) {
     Value t4 = t_bin(w, B_EQ, t2, t3);
     return t4;
 }
-static Value E2175(World *w, Soul *s) {
+static Value E2180(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("amae: this is the heart of a compiler, and a compiler rebuilds its own heart only when it gives its heart to itself: --give-heart");
     return t1;
 }
-static const Expr A133_11[] = {E2175};
-static Value E2176(World *w, Soul *s) {
+static const Expr A133_11[] = {E2180};
+static Value E2181(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 1);
     Value t2 = t_cstr("wounds");
     Value t3 = t_index(w, t1, t2);
     return t3;
 }
-static Value E2177(World *w, Soul *s) {
+static Value E2182(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 2);
     Value t2 = t_length(w, t1);
@@ -23087,7 +23132,7 @@ static Value E2177(World *w, Soul *s) {
     Value t4 = t_bin(w, B_GT, t2, t3);
     return t4;
 }
-static Value E2178(World *w, Soul *s) {
+static Value E2183(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("AMAE_FORGIVE");
     Value t2 = t_env(w, t1);
@@ -23095,7 +23140,7 @@ static Value E2178(World *w, Soul *s) {
     Value t4 = t_bin(w, B_EQ, t2, t3);
     return t4;
 }
-static Value E2179(World *w, Soul *s) {
+static Value E2184(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("amae: the compiler was wounded the last time it rebuilt its heart (");
     Value t2 = t_var(w, s, 2);
@@ -23107,65 +23152,65 @@ static Value E2179(World *w, Soul *s) {
     Value t8 = t_bin(w, B_ADD, t6, t7);
     return t8;
 }
-static const Expr A133_16[] = {E2179};
-static Value E2180(World *w, Soul *s) {
+static const Expr A133_16[] = {E2184};
+static Value E2185(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("scars");
     return t1;
 }
-static Value E2181(World *w, Soul *s) {
+static Value E2186(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 2);
     return t1;
 }
-static Value E2182(World *w, Soul *s) {
+static Value E2187(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("wounds");
     return t1;
 }
-static Value E2183(World *w, Soul *s) {
+static Value E2188(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_list_new(w);
     return t1;
 }
-static Value E2184(World *w, Soul *s) {
+static Value E2189(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 1);
     return t1;
 }
-static const Expr A133_19[] = {E2184};
-static Value E2185(World *w, Soul *s) {
+static const Expr A133_19[] = {E2189};
+static Value E2190(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("wounding");
     return t1;
 }
-static Value E2186(World *w, Soul *s) {
+static Value E2191(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     return t1;
 }
-static Value E2187(World *w, Soul *s) {
+static Value E2192(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E2188(World *w, Soul *s) {
+static Value E2193(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_lineage(w);
     Value t2 = t_lines(w, t1);
     return t2;
 }
-static Value E2189(World *w, Soul *s) {
+static Value E2194(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E2190(World *w, Soul *s) {
+static Value E2195(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     return t1;
 }
-static Value E2191(World *w, Soul *s) {
+static Value E2196(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     Value t2 = t_var(w, s, 3);
@@ -23173,7 +23218,7 @@ static Value E2191(World *w, Soul *s) {
     Value t4 = t_bin(w, B_LE, t1, t3);
     return t4;
 }
-static Value E2192(World *w, Soul *s) {
+static Value E2197(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     Value t2 = t_int(11LL);
@@ -23185,7 +23230,7 @@ static Value E2192(World *w, Soul *s) {
     Value t8 = t_bin(w, B_EQ, t6, t7);
     return t8;
 }
-static Value E2193(World *w, Soul *s) {
+static Value E2198(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 3);
     Value t2 = t_var(w, s, 0);
@@ -23198,7 +23243,7 @@ static Value E2193(World *w, Soul *s) {
     Value t9 = t_number(w, t8);
     return t9;
 }
-static Value E2194(World *w, Soul *s) {
+static Value E2199(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     Value t2 = t_int(1LL);
@@ -23206,7 +23251,7 @@ static Value E2194(World *w, Soul *s) {
     return t3;
 }
 static const int V133_29[] = {3, 4};
-static Value E2195(World *w, Soul *s) {
+static Value E2200(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_now(w);
     Value t2 = t_var(w, s, 4);
@@ -23216,7 +23261,7 @@ static Value E2195(World *w, Soul *s) {
     Value t6 = t_whole(w, t5);
     return t6;
 }
-static Value E2196(World *w, Soul *s) {
+static Value E2201(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 4);
     Value t2 = t_int(0LL);
@@ -23230,7 +23275,7 @@ static Value E2196(World *w, Soul *s) {
     }
     return t4;
 }
-static Value E2197(World *w, Soul *s) {
+static Value E2202(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("amae: this compiler was made ");
     Value t2 = t_var(w, s, 5);
@@ -23239,92 +23284,92 @@ static Value E2197(World *w, Soul *s) {
     Value t5 = t_bin(w, B_ADD, t3, t4);
     return t5;
 }
-static const Expr A133_33[] = {E2197};
+static const Expr A133_33[] = {E2202};
 static const char *const N133[] = {"i", "known", "wounds", "all", "made_at", "days", 0};
 static const int P133[] = {-1};
 static const Ins I133[] = {
-    {.op=OP_NOTE, .line=3202, .a=E2162, .b=E2161, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3203, .a=E2164, .b=E2163, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3204, .a=E2166, .b=E2165, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3205, .a=E2167, .var=0, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3206, .a=E2168, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3207, .a=E2169, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3208, .a=E2171, .b=E2170, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3210, .a=E2172, .var=0, .var2=-1, .unit=-1},
-    {.op=OP_JMP, .line=3206, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3212, .a=E2173, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3213, .a=E2174, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=3214, .var=-1, .var2=-1, .unit=RT_refuse, .name="refuse", .nargs=1, .args=A133_11},
-    {.op=OP_PERFORM, .line=3216, .var=1, .var2=-1, .unit=RT_recollect, .name="recollect"},
-    {.op=OP_LET, .line=3217, .a=E2176, .var=2, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3218, .a=E2177, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3219, .a=E2178, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=3220, .var=-1, .var2=-1, .unit=RT_refuse, .name="refuse", .nargs=1, .args=A133_16},
-    {.op=OP_NOTE, .line=3222, .a=E2181, .b=E2180, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_SET, .line=3223, .a=E2183, .var=1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=3224, .var=-1, .var2=-1, .unit=RT_keep_memory, .name="keep_memory", .nargs=1, .args=A133_19},
-    {.op=OP_NOTE, .line=3226, .a=E2186, .b=E2185, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_GIVEBACK, .line=3227, .a=E2187, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3229, .a=E2188, .var=3, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3230, .a=E2189, .var=4, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3231, .a=E2190, .var=0, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3232, .a=E2191, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3233, .a=E2192, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3234, .a=E2193, .var=4, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3236, .a=E2194, .var=0, .var2=-1, .unit=-1},
-    {.op=OP_RECALL, .line=3237, .var=-1, .var2=-1, .unit=-1, .nvars=2, .vars=V133_29},
-    {.op=OP_JMP, .line=3232, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3239, .a=E2195, .var=5, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3210, .a=E2167, .b=E2166, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3211, .a=E2169, .b=E2168, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3212, .a=E2171, .b=E2170, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3213, .a=E2172, .var=0, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3214, .a=E2173, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3215, .a=E2174, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3216, .a=E2176, .b=E2175, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3218, .a=E2177, .var=0, .var2=-1, .unit=-1},
+    {.op=OP_JMP, .line=3214, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3220, .a=E2178, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3221, .a=E2179, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=3222, .var=-1, .var2=-1, .unit=RT_refuse, .name="refuse", .nargs=1, .args=A133_11},
+    {.op=OP_PERFORM, .line=3224, .var=1, .var2=-1, .unit=RT_recollect, .name="recollect"},
+    {.op=OP_LET, .line=3225, .a=E2181, .var=2, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3226, .a=E2182, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3227, .a=E2183, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=3228, .var=-1, .var2=-1, .unit=RT_refuse, .name="refuse", .nargs=1, .args=A133_16},
+    {.op=OP_NOTE, .line=3230, .a=E2186, .b=E2185, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_SET, .line=3231, .a=E2188, .var=1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=3232, .var=-1, .var2=-1, .unit=RT_keep_memory, .name="keep_memory", .nargs=1, .args=A133_19},
+    {.op=OP_NOTE, .line=3234, .a=E2191, .b=E2190, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_GIVEBACK, .line=3235, .a=E2192, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3237, .a=E2193, .var=3, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3238, .a=E2194, .var=4, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3239, .a=E2195, .var=0, .var2=-1, .unit=-1},
     {.op=OP_JZ, .line=3240, .a=E2196, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=3241, .var=-1, .var2=-1, .unit=RT_refuse, .name="refuse", .nargs=1, .args=A133_33},
+    {.op=OP_JZ, .line=3241, .a=E2197, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3242, .a=E2198, .var=4, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3244, .a=E2199, .var=0, .var2=-1, .unit=-1},
+    {.op=OP_RECALL, .line=3245, .var=-1, .var2=-1, .unit=-1, .nvars=2, .vars=V133_29},
+    {.op=OP_JMP, .line=3240, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3247, .a=E2200, .var=5, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3248, .a=E2201, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=3249, .var=-1, .var2=-1, .unit=RT_refuse, .name="refuse", .nargs=1, .args=A133_33},
     {.op=OP_WAIT, .var=-1, .var2=-1, .unit=-1}
 };
 static int S133(World *w, Soul *s) {
     (void)w;
     switch (t_pc(s)) {
-    case 0: { Value v = E2162(w, s); Value k = E2161(w, s); return t_note(w, s, k, v); }
-    case 1: { Value v = E2164(w, s); Value k = E2163(w, s); return t_note(w, s, k, v); }
-    case 2: { Value v = E2166(w, s); Value k = E2165(w, s); return t_note(w, s, k, v); }
-    case 3: return t_let(w, s, 0, E2167(w, s));
-    case 4: return t_jz(w, s, E2168(w, s), J133_1e);
-    case 5: return t_jz(w, s, E2169(w, s), J133_2e);
-    case 6: { Value v = E2171(w, s); Value k = E2170(w, s); return t_note(w, s, k, v); }
-    case 7: return t_let(w, s, 0, E2172(w, s));
+    case 0: { Value v = E2167(w, s); Value k = E2166(w, s); return t_note(w, s, k, v); }
+    case 1: { Value v = E2169(w, s); Value k = E2168(w, s); return t_note(w, s, k, v); }
+    case 2: { Value v = E2171(w, s); Value k = E2170(w, s); return t_note(w, s, k, v); }
+    case 3: return t_let(w, s, 0, E2172(w, s));
+    case 4: return t_jz(w, s, E2173(w, s), J133_1e);
+    case 5: return t_jz(w, s, E2174(w, s), J133_2e);
+    case 6: { Value v = E2176(w, s); Value k = E2175(w, s); return t_note(w, s, k, v); }
+    case 7: return t_let(w, s, 0, E2177(w, s));
     case 8: return t_jmp(w, s, 4);
-    case 9: return t_jz(w, s, E2173(w, s), J133_3e);
-    case 10: return t_jz(w, s, E2174(w, s), J133_4e);
+    case 9: return t_jz(w, s, E2178(w, s), J133_3e);
+    case 10: return t_jz(w, s, E2179(w, s), J133_4e);
     case 11: return t_perform(w, s, &I133[11]);
     case 12: return t_perform(w, s, &I133[12]);
-    case 13: return t_let(w, s, 2, E2176(w, s));
-    case 14: return t_jz(w, s, E2177(w, s), J133_5e);
-    case 15: return t_jz(w, s, E2178(w, s), J133_6e);
+    case 13: return t_let(w, s, 2, E2181(w, s));
+    case 14: return t_jz(w, s, E2182(w, s), J133_5e);
+    case 15: return t_jz(w, s, E2183(w, s), J133_6e);
     case 16: return t_perform(w, s, &I133[16]);
-    case 17: { Value v = E2181(w, s); Value k = E2180(w, s); return t_note(w, s, k, v); }
-    case 18: { Value v = E2183(w, s); Value p[1]; p[0] = E2182(w, s); return t_set(w, s, 1, 1, p, v); }
+    case 17: { Value v = E2186(w, s); Value k = E2185(w, s); return t_note(w, s, k, v); }
+    case 18: { Value v = E2188(w, s); Value p[1]; p[0] = E2187(w, s); return t_set(w, s, 1, 1, p, v); }
     case 19: return t_perform(w, s, &I133[19]);
-    case 20: { Value v = E2186(w, s); Value k = E2185(w, s); return t_note(w, s, k, v); }
-    case 21: return t_giveback(w, s, E2187(w, s));
-    case 22: return t_let(w, s, 3, E2188(w, s));
-    case 23: return t_let(w, s, 4, E2189(w, s));
-    case 24: return t_let(w, s, 0, E2190(w, s));
-    case 25: return t_jz(w, s, E2191(w, s), J133_7e);
-    case 26: return t_jz(w, s, E2192(w, s), J133_8e);
-    case 27: return t_let(w, s, 4, E2193(w, s));
-    case 28: return t_let(w, s, 0, E2194(w, s));
+    case 20: { Value v = E2191(w, s); Value k = E2190(w, s); return t_note(w, s, k, v); }
+    case 21: return t_giveback(w, s, E2192(w, s));
+    case 22: return t_let(w, s, 3, E2193(w, s));
+    case 23: return t_let(w, s, 4, E2194(w, s));
+    case 24: return t_let(w, s, 0, E2195(w, s));
+    case 25: return t_jz(w, s, E2196(w, s), J133_7e);
+    case 26: return t_jz(w, s, E2197(w, s), J133_8e);
+    case 27: return t_let(w, s, 4, E2198(w, s));
+    case 28: return t_let(w, s, 0, E2199(w, s));
     case 29: return t_recall(w, s, &I133[29]);
     case 30: return t_jmp(w, s, 25);
-    case 31: return t_let(w, s, 5, E2195(w, s));
-    case 32: return t_jz(w, s, E2196(w, s), J133_9e);
+    case 31: return t_let(w, s, 5, E2200(w, s));
+    case 32: return t_jz(w, s, E2201(w, s), J133_9e);
     case 33: return t_perform(w, s, &I133[33]);
     }
     return 0;
 }
-static Value E2198(World *w, Soul *s) {
+static Value E2203(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     return t1;
 }
-static Value E2199(World *w, Soul *s) {
+static Value E2204(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     Value t2 = t_cstr("hn");
@@ -23332,7 +23377,7 @@ static Value E2199(World *w, Soul *s) {
     Value t4 = t_bin(w, B_LE, t1, t3);
     return t4;
 }
-static Value E2200(World *w, Soul *s) {
+static Value E2205(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("h ");
     Value t2 = t_var(w, s, 0);
@@ -23340,19 +23385,19 @@ static Value E2200(World *w, Soul *s) {
     Value t4 = t_note_get(w, s, t3);
     return t4;
 }
-static Value E2201(World *w, Soul *s) {
+static Value E2206(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     Value t2 = t_int(1LL);
     Value t3 = t_bin(w, B_ADD, t1, t2);
     return t3;
 }
-static Value E2202(World *w, Soul *s) {
+static Value E2207(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     return t1;
 }
-static Value E2203(World *w, Soul *s) {
+static Value E2208(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     Value t2 = t_cstr("bn");
@@ -23360,7 +23405,7 @@ static Value E2203(World *w, Soul *s) {
     Value t4 = t_bin(w, B_LE, t1, t3);
     return t4;
 }
-static Value E2204(World *w, Soul *s) {
+static Value E2209(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("b ");
     Value t2 = t_var(w, s, 0);
@@ -23368,7 +23413,7 @@ static Value E2204(World *w, Soul *s) {
     Value t4 = t_note_get(w, s, t3);
     return t4;
 }
-static Value E2205(World *w, Soul *s) {
+static Value E2210(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     Value t2 = t_int(1LL);
@@ -23378,329 +23423,329 @@ static Value E2205(World *w, Soul *s) {
 static const char *const N134[] = {"i", 0};
 static const int P134[] = {-1};
 static const Ins I134[] = {
-    {.op=OP_LET, .line=3246, .a=E2198, .var=0, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3247, .a=E2199, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_SAY, .line=3248, .a=E2200, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3249, .a=E2201, .var=0, .var2=-1, .unit=-1},
-    {.op=OP_JMP, .line=3247, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3251, .a=E2202, .var=0, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3252, .a=E2203, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_SAY, .line=3253, .a=E2204, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_LET, .line=3254, .a=E2205, .var=0, .var2=-1, .unit=-1},
-    {.op=OP_JMP, .line=3252, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3254, .a=E2203, .var=0, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3255, .a=E2204, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_SAY, .line=3256, .a=E2205, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3257, .a=E2206, .var=0, .var2=-1, .unit=-1},
+    {.op=OP_JMP, .line=3255, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3259, .a=E2207, .var=0, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3260, .a=E2208, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_SAY, .line=3261, .a=E2209, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_LET, .line=3262, .a=E2210, .var=0, .var2=-1, .unit=-1},
+    {.op=OP_JMP, .line=3260, .var=-1, .var2=-1, .unit=-1},
     {.op=OP_WAIT, .var=-1, .var2=-1, .unit=-1}
 };
 static int S134(World *w, Soul *s) {
     (void)w;
     switch (t_pc(s)) {
-    case 0: return t_let(w, s, 0, E2198(w, s));
-    case 1: return t_jz(w, s, E2199(w, s), J134_1e);
-    case 2: return t_say(w, s, E2200(w, s));
-    case 3: return t_let(w, s, 0, E2201(w, s));
+    case 0: return t_let(w, s, 0, E2203(w, s));
+    case 1: return t_jz(w, s, E2204(w, s), J134_1e);
+    case 2: return t_say(w, s, E2205(w, s));
+    case 3: return t_let(w, s, 0, E2206(w, s));
     case 4: return t_jmp(w, s, 1);
-    case 5: return t_let(w, s, 0, E2202(w, s));
-    case 6: return t_jz(w, s, E2203(w, s), J134_2e);
-    case 7: return t_say(w, s, E2204(w, s));
-    case 8: return t_let(w, s, 0, E2205(w, s));
+    case 5: return t_let(w, s, 0, E2207(w, s));
+    case 6: return t_jz(w, s, E2208(w, s), J134_2e);
+    case 7: return t_say(w, s, E2209(w, s));
+    case 8: return t_let(w, s, 0, E2210(w, s));
     case 9: return t_jmp(w, s, 6);
     }
     return 0;
 }
-static Value E2206(World *w, Soul *s) {
+static Value E2211(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("platform");
     return t1;
 }
-static Value E2207(World *w, Soul *s) {
+static Value E2212(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("AMAE_PLATFORM");
     Value t2 = t_env(w, t1);
     return t2;
 }
-static Value E2208(World *w, Soul *s) {
+static Value E2213(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("platform errors");
     return t1;
 }
-static Value E2209(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_int(0LL);
-    return t1;
-}
-static Value E2210(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_cstr("keywords");
-    return t1;
-}
-static Value E2211(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_cstr("soul end let say meet tell confide hear into anyone warm cool to promise give heart wound forgive leave wait mark return if else while first time goodbye and or not trust intimacy passion commitment bond with scars scar of runs afraid world recall length part me note word words place in number named kind bring from silence for as ritual perform back cry ask telling listen read write append file seconds endure when hurts learn keys json meaning whole fate now put remove lines send receive letters thank hope hoping resentment toward apologize tenderly take distance jealous ashamed before longing admit consent withdraw together apart guard crossings is anxious avoidant secure eros ludus storge pragma mania agape knowingly deterministic chemistry love phase core lineage hash source written by bytes durable interrupt");
-    return t1;
-}
-static Value E2212(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_cstr("joins");
-    return t1;
-}
-static Value E2213(World *w, Soul *s) {
-    (void)w; (void)s;
-    Value t1 = t_cstr("into of to and or with seconds tenderly telling in from for as named at else end by is band bor bxor shl shr sar rotl rotr udiv urem div ult ule");
-    return t1;
-}
 static Value E2214(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("none");
+    Value t1 = t_int(0LL);
     return t1;
 }
 static Value E2215(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr(", .var=-1, .var2=-1, .unit=-1");
+    Value t1 = t_cstr("keywords");
     return t1;
 }
 static Value E2216(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("hn");
+    Value t1 = t_cstr("soul end let say meet tell confide hear into anyone warm cool to promise give heart wound forgive leave wait mark return if else while first time goodbye and or not trust intimacy passion commitment bond with scars scar of runs afraid world recall length part me note word words place in number named kind bring from silence for as ritual perform back cry ask telling listen read write append file seconds endure when hurts learn keys json meaning whole fate now put remove lines send receive letters thank hope hoping resentment toward apologize tenderly take distance jealous ashamed before longing admit consent withdraw together apart guard crossings is anxious avoidant secure eros ludus storge pragma mania agape knowingly deterministic chemistry love phase core lineage hash source written by bytes durable interrupt");
     return t1;
 }
 static Value E2217(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_int(0LL);
+    Value t1 = t_cstr("joins");
     return t1;
 }
 static Value E2218(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("bn");
+    Value t1 = t_cstr("into of to and or with seconds tenderly telling in from for as named at else end by is band bor bxor shl shr sar rotl rotr udiv urem div ult ule");
     return t1;
 }
 static Value E2219(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_int(0LL);
+    Value t1 = t_cstr("none");
     return t1;
 }
 static Value E2220(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("en");
+    Value t1 = t_cstr(", .var=-1, .var2=-1, .unit=-1");
     return t1;
 }
 static Value E2221(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_int(0LL);
+    Value t1 = t_cstr("hn");
     return t1;
 }
 static Value E2222(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("lines");
+    Value t1 = t_int(0LL);
     return t1;
 }
 static Value E2223(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_int(0LL);
+    Value t1 = t_cstr("bn");
     return t1;
 }
 static Value E2224(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("units");
+    Value t1 = t_int(0LL);
     return t1;
 }
 static Value E2225(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_int(0LL);
+    Value t1 = t_cstr("en");
     return t1;
 }
 static Value E2226(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("souls");
+    Value t1 = t_int(0LL);
     return t1;
 }
 static Value E2227(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_int(0LL);
+    Value t1 = t_cstr("lines");
     return t1;
 }
 static Value E2228(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("declared");
+    Value t1 = t_int(0LL);
     return t1;
 }
 static Value E2229(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("");
+    Value t1 = t_cstr("units");
     return t1;
 }
 static Value E2230(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("elsewhere");
+    Value t1 = t_int(0LL);
     return t1;
 }
 static Value E2231(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("");
+    Value t1 = t_cstr("souls");
     return t1;
 }
 static Value E2232(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("faces");
+    Value t1 = t_int(0LL);
     return t1;
 }
 static Value E2233(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_list_new(w);
+    Value t1 = t_cstr("declared");
     return t1;
 }
 static Value E2234(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("kinds used");
+    Value t1 = t_cstr("");
     return t1;
 }
 static Value E2235(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("");
+    Value t1 = t_cstr("elsewhere");
     return t1;
 }
 static Value E2236(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("rituals used");
+    Value t1 = t_cstr("");
     return t1;
 }
 static Value E2237(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("");
+    Value t1 = t_cstr("faces");
     return t1;
 }
 static Value E2238(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("learned");
+    Value t1 = t_list_new(w);
     return t1;
 }
 static Value E2239(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_list_new(w);
+    Value t1 = t_cstr("kinds used");
     return t1;
 }
 static Value E2240(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("deterministic");
+    Value t1 = t_cstr("");
     return t1;
 }
 static Value E2241(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_int(0LL);
+    Value t1 = t_cstr("rituals used");
     return t1;
 }
 static Value E2242(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("author");
+    Value t1 = t_cstr("");
     return t1;
 }
 static Value E2243(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("");
+    Value t1 = t_cstr("learned");
     return t1;
 }
 static Value E2244(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("lexfile");
+    Value t1 = t_list_new(w);
     return t1;
 }
 static Value E2245(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("");
+    Value t1 = t_cstr("deterministic");
     return t1;
 }
 static Value E2246(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("c functions");
+    Value t1 = t_int(0LL);
     return t1;
 }
 static Value E2247(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("");
+    Value t1 = t_cstr("author");
     return t1;
 }
 static Value E2248(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("c code");
+    Value t1 = t_cstr("");
     return t1;
 }
 static Value E2249(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_list_new(w);
+    Value t1 = t_cstr("lexfile");
     return t1;
 }
 static Value E2250(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("entry soul");
+    Value t1 = t_cstr("");
     return t1;
 }
 static Value E2251(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("");
+    Value t1 = t_cstr("c functions");
     return t1;
 }
 static Value E2252(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("fade warnings");
+    Value t1 = t_cstr("");
     return t1;
 }
 static Value E2253(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_list_new(w);
+    Value t1 = t_cstr("c code");
     return t1;
 }
 static Value E2254(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("fw");
+    Value t1 = t_list_new(w);
     return t1;
 }
 static Value E2255(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_list_new(w);
+    Value t1 = t_cstr("entry soul");
     return t1;
 }
 static Value E2256(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("fb");
+    Value t1 = t_cstr("");
     return t1;
 }
 static Value E2257(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("");
+    Value t1 = t_cstr("fade warnings");
     return t1;
 }
 static Value E2258(World *w, Soul *s) {
     (void)w; (void)s;
-    Value t1 = t_cstr("fc");
+    Value t1 = t_list_new(w);
     return t1;
 }
 static Value E2259(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_cstr("fw");
+    return t1;
+}
+static Value E2260(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_list_new(w);
+    return t1;
+}
+static Value E2261(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_cstr("fb");
+    return t1;
+}
+static Value E2262(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_cstr("");
+    return t1;
+}
+static Value E2263(World *w, Soul *s) {
+    (void)w; (void)s;
+    Value t1 = t_cstr("fc");
+    return t1;
+}
+static Value E2264(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     Value t2 = t_neg(w, t1);
     return t2;
 }
-static Value E2260(World *w, Soul *s) {
+static Value E2265(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("src");
     return t1;
 }
-static Value E2261(World *w, Soul *s) {
+static Value E2266(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E2262(World *w, Soul *s) {
+static Value E2267(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     Value t2 = t_int(0LL);
     Value t3 = t_bin(w, B_NE, t1, t2);
     return t3;
 }
-static Value E2263(World *w, Soul *s) {
+static Value E2268(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("src");
     return t1;
 }
-static Value E2264(World *w, Soul *s) {
+static Value E2269(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("src");
     Value t2 = t_note_get(w, s, t1);
@@ -23708,7 +23753,7 @@ static Value E2264(World *w, Soul *s) {
     Value t4 = t_bin(w, B_ADD, t2, t3);
     return t4;
 }
-static Value E2265(World *w, Soul *s) {
+static Value E2270(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("src ");
     Value t2 = t_cstr("src");
@@ -23716,33 +23761,33 @@ static Value E2265(World *w, Soul *s) {
     Value t4 = t_bin(w, B_ADD, t1, t3);
     return t4;
 }
-static Value E2266(World *w, Soul *s) {
+static Value E2271(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 0);
     return t1;
 }
-static Value E2267(World *w, Soul *s) {
+static Value E2272(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("n");
     return t1;
 }
-static Value E2268(World *w, Soul *s) {
+static Value E2273(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     return t1;
 }
-static Value E2269(World *w, Soul *s) {
+static Value E2274(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("main");
     return t1;
 }
-static Value E2270(World *w, Soul *s) {
+static Value E2275(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("src");
     Value t2 = t_note_get(w, s, t1);
     return t2;
 }
-static Value E2271(World *w, Soul *s) {
+static Value E2276(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("n");
     Value t2 = t_note_get(w, s, t1);
@@ -23751,7 +23796,7 @@ static Value E2271(World *w, Soul *s) {
     Value t5 = t_bin(w, B_LE, t2, t4);
     return t5;
 }
-static Value E2272(World *w, Soul *s) {
+static Value E2277(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("src ");
     Value t2 = t_cstr("n");
@@ -23760,19 +23805,19 @@ static Value E2272(World *w, Soul *s) {
     Value t5 = t_note_get(w, s, t4);
     return t5;
 }
-static Value E2273(World *w, Soul *s) {
+static Value E2278(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("n");
     Value t2 = t_note_get(w, s, t1);
     return t2;
 }
-static const Expr A135_39[] = {E2272, E2273};
-static Value E2274(World *w, Soul *s) {
+static const Expr A135_39[] = {E2277, E2278};
+static Value E2279(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("n");
     return t1;
 }
-static Value E2275(World *w, Soul *s) {
+static Value E2280(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("n");
     Value t2 = t_note_get(w, s, t1);
@@ -23780,17 +23825,17 @@ static Value E2275(World *w, Soul *s) {
     Value t4 = t_bin(w, B_ADD, t2, t3);
     return t4;
 }
-static Value E2276(World *w, Soul *s) {
+static Value E2281(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("j");
     return t1;
 }
-static Value E2277(World *w, Soul *s) {
+static Value E2282(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     return t1;
 }
-static Value E2278(World *w, Soul *s) {
+static Value E2283(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("j");
     Value t2 = t_note_get(w, s, t1);
@@ -23799,7 +23844,7 @@ static Value E2278(World *w, Soul *s) {
     Value t5 = t_bin(w, B_LE, t2, t4);
     return t5;
 }
-static Value E2279(World *w, Soul *s) {
+static Value E2284(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("platform errors");
     Value t2 = t_note_get(w, s, t1);
@@ -23807,12 +23852,12 @@ static Value E2279(World *w, Soul *s) {
     Value t4 = t_bin(w, B_GT, t2, t3);
     return t4;
 }
-static Value E2280(World *w, Soul *s) {
+static Value E2285(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     return t1;
 }
-static Value E2281(World *w, Soul *s) {
+static Value E2286(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("units");
     Value t2 = t_note_get(w, s, t1);
@@ -23820,23 +23865,23 @@ static Value E2281(World *w, Soul *s) {
     Value t4 = t_bin(w, B_EQ, t2, t3);
     return t4;
 }
-static Value E2282(World *w, Soul *s) {
+static Value E2287(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("a program needs at least one soul");
     return t1;
 }
-static const Expr A135_49[] = {E2282};
-static Value E2283(World *w, Soul *s) {
+static const Expr A135_49[] = {E2287};
+static Value E2288(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("n");
     return t1;
 }
-static Value E2284(World *w, Soul *s) {
+static Value E2289(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E2285(World *w, Soul *s) {
+static Value E2290(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("n");
     Value t2 = t_note_get(w, s, t1);
@@ -23845,7 +23890,7 @@ static Value E2285(World *w, Soul *s) {
     Value t5 = t_bin(w, B_LT, t2, t4);
     return t5;
 }
-static Value E2286(World *w, Soul *s) {
+static Value E2291(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("merr ");
     Value t2 = t_cstr("n");
@@ -23856,7 +23901,7 @@ static Value E2286(World *w, Soul *s) {
     Value t7 = t_bin(w, B_NE, t5, t6);
     return t7;
 }
-static Value E2287(World *w, Soul *s) {
+static Value E2292(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("amae: ");
     Value t2 = t_cstr("merr ");
@@ -23867,13 +23912,13 @@ static Value E2287(World *w, Soul *s) {
     Value t7 = t_bin(w, B_ADD, t1, t6);
     return t7;
 }
-static const Expr A135_53[] = {E2287};
-static Value E2288(World *w, Soul *s) {
+static const Expr A135_53[] = {E2292};
+static Value E2293(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("n");
     return t1;
 }
-static Value E2289(World *w, Soul *s) {
+static Value E2294(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("n");
     Value t2 = t_note_get(w, s, t1);
@@ -23881,7 +23926,7 @@ static Value E2289(World *w, Soul *s) {
     Value t4 = t_bin(w, B_ADD, t2, t3);
     return t4;
 }
-static Value E2290(World *w, Soul *s) {
+static Value E2295(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("souls");
     Value t2 = t_note_get(w, s, t1);
@@ -23889,73 +23934,73 @@ static Value E2290(World *w, Soul *s) {
     Value t4 = t_bin(w, B_EQ, t2, t3);
     return t4;
 }
-static Value E2291(World *w, Soul *s) {
+static Value E2296(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("a program needs at least one soul");
     return t1;
 }
-static const Expr A135_57[] = {E2291};
-static Value E2292(World *w, Soul *s) {
+static const Expr A135_57[] = {E2296};
+static Value E2297(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("/* Compiled from Amae by compiler.amae. */");
     return t1;
 }
-static const Expr A135_62[] = {E2292};
-static Value E2293(World *w, Soul *s) {
+static const Expr A135_62[] = {E2297};
+static Value E2298(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("#include \"amae.h\"");
     return t1;
 }
-static const Expr A135_63[] = {E2293};
-static Value E2294(World *w, Soul *s) {
+static const Expr A135_63[] = {E2298};
+static Value E2299(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("kinds used");
     return t1;
 }
-static Value E2295(World *w, Soul *s) {
+static Value E2300(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("K");
     return t1;
 }
-static Value E2296(World *w, Soul *s) {
+static Value E2301(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("kind");
     return t1;
 }
-static const Expr A135_64[] = {E2294, E2295, E2296};
-static Value E2297(World *w, Soul *s) {
+static const Expr A135_64[] = {E2299, E2300, E2301};
+static Value E2302(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("rituals used");
     return t1;
 }
-static Value E2298(World *w, Soul *s) {
+static Value E2303(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("RT");
     return t1;
 }
-static Value E2299(World *w, Soul *s) {
+static Value E2304(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("ritual");
     return t1;
 }
-static const Expr A135_65[] = {E2297, E2298, E2299};
-static Value E2300(World *w, Soul *s) {
+static const Expr A135_65[] = {E2302, E2303, E2304};
+static Value E2305(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("c code");
     Value t2 = t_note_get(w, s, t1);
     return t2;
 }
-static Value E2301(World *w, Soul *s) {
+static Value E2306(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("n");
     return t1;
 }
-static Value E2302(World *w, Soul *s) {
+static Value E2307(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     return t1;
 }
-static Value E2303(World *w, Soul *s) {
+static Value E2308(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("n");
     Value t2 = t_note_get(w, s, t1);
@@ -23964,7 +24009,7 @@ static Value E2303(World *w, Soul *s) {
     Value t5 = t_bin(w, B_LE, t2, t4);
     return t5;
 }
-static Value E2304(World *w, Soul *s) {
+static Value E2309(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 1);
     Value t2 = t_cstr("n");
@@ -23972,13 +24017,13 @@ static Value E2304(World *w, Soul *s) {
     Value t4 = t_index(w, t1, t3);
     return t4;
 }
-static const Expr A135_69[] = {E2304};
-static Value E2305(World *w, Soul *s) {
+static const Expr A135_69[] = {E2309};
+static Value E2310(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("n");
     return t1;
 }
-static Value E2306(World *w, Soul *s) {
+static Value E2311(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("n");
     Value t2 = t_note_get(w, s, t1);
@@ -23987,23 +24032,23 @@ static Value E2306(World *w, Soul *s) {
     return t4;
 }
 static const int V135_71[] = {1};
-static Value E2307(World *w, Soul *s) {
+static Value E2312(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("static const Unit UNITS[] = {");
     return t1;
 }
-static const Expr A135_73[] = {E2307};
-static Value E2308(World *w, Soul *s) {
+static const Expr A135_73[] = {E2312};
+static Value E2313(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("n");
     return t1;
 }
-static Value E2309(World *w, Soul *s) {
+static Value E2314(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(0LL);
     return t1;
 }
-static Value E2310(World *w, Soul *s) {
+static Value E2315(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("n");
     Value t2 = t_note_get(w, s, t1);
@@ -24012,7 +24057,7 @@ static Value E2310(World *w, Soul *s) {
     Value t5 = t_bin(w, B_LT, t2, t4);
     return t5;
 }
-static Value E2311(World *w, Soul *s) {
+static Value E2316(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("unit ");
     Value t2 = t_cstr("n");
@@ -24021,13 +24066,13 @@ static Value E2311(World *w, Soul *s) {
     Value t5 = t_note_get(w, s, t4);
     return t5;
 }
-static const Expr A135_76[] = {E2311};
-static Value E2312(World *w, Soul *s) {
+static const Expr A135_76[] = {E2316};
+static Value E2317(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("n");
     return t1;
 }
-static Value E2313(World *w, Soul *s) {
+static Value E2318(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("n");
     Value t2 = t_note_get(w, s, t1);
@@ -24035,29 +24080,29 @@ static Value E2313(World *w, Soul *s) {
     Value t4 = t_bin(w, B_ADD, t2, t3);
     return t4;
 }
-static Value E2314(World *w, Soul *s) {
+static Value E2319(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("};");
     return t1;
 }
-static const Expr A135_79[] = {E2314};
-static Value E2315(World *w, Soul *s) {
+static const Expr A135_79[] = {E2319};
+static Value E2320(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("static const char SOURCE[] =");
     return t1;
 }
-static const Expr A135_80[] = {E2315};
-static Value E2316(World *w, Soul *s) {
+static const Expr A135_80[] = {E2320};
+static Value E2321(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("n");
     return t1;
 }
-static Value E2317(World *w, Soul *s) {
+static Value E2322(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     return t1;
 }
-static Value E2318(World *w, Soul *s) {
+static Value E2323(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("n");
     Value t2 = t_note_get(w, s, t1);
@@ -24066,7 +24111,7 @@ static Value E2318(World *w, Soul *s) {
     Value t5 = t_bin(w, B_LE, t2, t4);
     return t5;
 }
-static Value E2319(World *w, Soul *s) {
+static Value E2324(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("src ");
     Value t2 = t_cstr("n");
@@ -24075,8 +24120,8 @@ static Value E2319(World *w, Soul *s) {
     Value t5 = t_note_get(w, s, t4);
     return t5;
 }
-static const Expr A135_83[] = {E2319};
-static Value E2320(World *w, Soul *s) {
+static const Expr A135_83[] = {E2324};
+static Value E2325(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("    \"");
     Value t2 = t_var(w, s, 2);
@@ -24085,13 +24130,13 @@ static Value E2320(World *w, Soul *s) {
     Value t5 = t_bin(w, B_ADD, t3, t4);
     return t5;
 }
-static const Expr A135_84[] = {E2320};
-static Value E2321(World *w, Soul *s) {
+static const Expr A135_84[] = {E2325};
+static Value E2326(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("n");
     return t1;
 }
-static Value E2322(World *w, Soul *s) {
+static Value E2327(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("n");
     Value t2 = t_note_get(w, s, t1);
@@ -24099,13 +24144,13 @@ static Value E2322(World *w, Soul *s) {
     Value t4 = t_bin(w, B_ADD, t2, t3);
     return t4;
 }
-static Value E2323(World *w, Soul *s) {
+static Value E2328(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("    \"\";");
     return t1;
 }
-static const Expr A135_87[] = {E2323};
-static Value E2324(World *w, Soul *s) {
+static const Expr A135_87[] = {E2328};
+static Value E2329(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("static const Program PROGRAM = {");
     Value t2 = t_cstr("units");
@@ -24120,8 +24165,8 @@ static Value E2324(World *w, Soul *s) {
     Value t11 = t_bin(w, B_ADD, t9, t10);
     return t11;
 }
-static const Expr A135_90[] = {E2324};
-static Value E2325(World *w, Soul *s) {
+static const Expr A135_90[] = {E2329};
+static Value E2330(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("platform");
     Value t2 = t_note_get(w, s, t1);
@@ -24145,25 +24190,25 @@ static Value E2325(World *w, Soul *s) {
     }
     return t10;
 }
-static Value E2326(World *w, Soul *s) {
+static Value E2331(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("const Program *amae_program(void) { return &PROGRAM; }");
     return t1;
 }
-static const Expr A135_92[] = {E2326};
-static Value E2327(World *w, Soul *s) {
+static const Expr A135_92[] = {E2331};
+static Value E2332(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("int main(int argc, char **argv) { return amae_main(&PROGRAM, argc, argv); }");
     return t1;
 }
-static const Expr A135_94[] = {E2327};
-static Value E2328(World *w, Soul *s) {
+static const Expr A135_94[] = {E2332};
+static Value E2333(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("fade warnings");
     Value t2 = t_note_get(w, s, t1);
     return t2;
 }
-static Value E2329(World *w, Soul *s) {
+static Value E2334(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("AMAE_FADE_WARNINGS");
     Value t2 = t_env(w, t1);
@@ -24171,17 +24216,17 @@ static Value E2329(World *w, Soul *s) {
     Value t4 = t_bin(w, B_NE, t2, t3);
     return t4;
 }
-static Value E2330(World *w, Soul *s) {
+static Value E2335(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("n");
     return t1;
 }
-static Value E2331(World *w, Soul *s) {
+static Value E2336(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_int(1LL);
     return t1;
 }
-static Value E2332(World *w, Soul *s) {
+static Value E2337(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("n");
     Value t2 = t_note_get(w, s, t1);
@@ -24190,7 +24235,7 @@ static Value E2332(World *w, Soul *s) {
     Value t5 = t_bin(w, B_LE, t2, t4);
     return t5;
 }
-static Value E2333(World *w, Soul *s) {
+static Value E2338(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_var(w, s, 3);
     Value t2 = t_cstr("n");
@@ -24198,12 +24243,12 @@ static Value E2333(World *w, Soul *s) {
     Value t4 = t_index(w, t1, t3);
     return t4;
 }
-static Value E2334(World *w, Soul *s) {
+static Value E2339(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("n");
     return t1;
 }
-static Value E2335(World *w, Soul *s) {
+static Value E2340(World *w, Soul *s) {
     (void)w; (void)s;
     Value t1 = t_cstr("n");
     Value t2 = t_note_get(w, s, t1);
@@ -24215,172 +24260,172 @@ static const int V135_101[] = {3};
 static const char *const N135[] = {"line", "made", "quoted", "warnings", 0};
 static const int P135[] = {-1};
 static const Ins I135[] = {
-    {.op=OP_NOTE, .line=3259, .a=E2207, .b=E2206, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3260, .a=E2209, .b=E2208, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3261, .a=E2211, .b=E2210, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3262, .a=E2213, .b=E2212, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3263, .a=E2215, .b=E2214, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3264, .a=E2217, .b=E2216, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3265, .a=E2219, .b=E2218, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3266, .a=E2221, .b=E2220, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3267, .a=E2223, .b=E2222, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3268, .a=E2225, .b=E2224, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3269, .a=E2227, .b=E2226, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3270, .a=E2229, .b=E2228, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3271, .a=E2231, .b=E2230, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3272, .a=E2233, .b=E2232, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3273, .a=E2235, .b=E2234, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3274, .a=E2237, .b=E2236, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3275, .a=E2239, .b=E2238, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3276, .a=E2241, .b=E2240, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3277, .a=E2243, .b=E2242, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3278, .a=E2245, .b=E2244, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3279, .a=E2247, .b=E2246, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3280, .a=E2249, .b=E2248, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3281, .a=E2251, .b=E2250, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3282, .a=E2253, .b=E2252, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3283, .a=E2255, .b=E2254, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3284, .a=E2257, .b=E2256, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3285, .a=E2259, .b=E2258, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3287, .a=E2261, .b=E2260, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_HEAR, .line=3288, .mode=TO_WORLD, .target=0, .var=0, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3289, .a=E2262, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3290, .a=E2264, .b=E2263, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3291, .a=E2266, .b=E2265, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_HEAR, .line=3292, .mode=TO_WORLD, .target=0, .var=0, .var2=-1, .unit=-1},
-    {.op=OP_JMP, .line=3289, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=3295, .var=-1, .var2=-1, .unit=RT_before_compiling, .name="before_compiling"},
-    {.op=OP_PERFORM, .line=3296, .var=-1, .var2=-1, .unit=RT_name_main_file, .name="name_main_file"},
-    {.op=OP_NOTE, .line=3297, .a=E2268, .b=E2267, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3298, .a=E2270, .b=E2269, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3299, .a=E2271, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=3300, .var=-1, .var2=-1, .unit=RT_lex, .name="lex", .nargs=2, .args=A135_39},
-    {.op=OP_NOTE, .line=3301, .a=E2275, .b=E2274, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JMP, .line=3299, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3304, .a=E2277, .b=E2276, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3305, .a=E2278, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=3306, .var=-1, .var2=-1, .unit=RT_declaration, .name="declaration"},
-    {.op=OP_JMP, .line=3305, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3308, .a=E2279, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_GOODBYE, .line=3309, .a=E2280, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3311, .a=E2281, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=3312, .var=-1, .var2=-1, .unit=RT_fail_plain, .name="fail_plain", .nargs=1, .args=A135_49},
-    {.op=OP_NOTE, .line=3314, .a=E2284, .b=E2283, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3315, .a=E2285, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3316, .a=E2286, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=3317, .var=-1, .var2=-1, .unit=RT_refuse, .name="refuse", .nargs=1, .args=A135_53},
-    {.op=OP_NOTE, .line=3319, .a=E2289, .b=E2288, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JMP, .line=3315, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3321, .a=E2290, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=3322, .var=-1, .var2=-1, .unit=RT_fail_plain, .name="fail_plain", .nargs=1, .args=A135_57},
-    {.op=OP_PERFORM, .line=3324, .var=-1, .var2=-1, .unit=RT_check_hearts, .name="check_hearts"},
-    {.op=OP_PERFORM, .line=3325, .var=-1, .var2=-1, .unit=RT_check_elsewhere, .name="check_elsewhere"},
-    {.op=OP_PERFORM, .line=3326, .var=-1, .var2=-1, .unit=RT_check_dialogues, .name="check_dialogues"},
-    {.op=OP_PERFORM, .line=3327, .var=-1, .var2=-1, .unit=RT_meet_the_author, .name="meet_the_author"},
-    {.op=OP_PERFORM, .line=3329, .var=-1, .var2=-1, .unit=RT_out_head, .name="out_head", .nargs=1, .args=A135_62},
-    {.op=OP_PERFORM, .line=3330, .var=-1, .var2=-1, .unit=RT_out_head, .name="out_head", .nargs=1, .args=A135_63},
-    {.op=OP_PERFORM, .line=3331, .var=-1, .var2=-1, .unit=RT_define_uses, .name="define_uses", .nargs=3, .args=A135_64},
-    {.op=OP_PERFORM, .line=3332, .var=-1, .var2=-1, .unit=RT_define_uses, .name="define_uses", .nargs=3, .args=A135_65},
-    {.op=OP_LET, .line=3333, .a=E2300, .var=1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3334, .a=E2302, .b=E2301, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3335, .a=E2303, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=3336, .var=-1, .var2=-1, .unit=RT_out_head, .name="out_head", .nargs=1, .args=A135_69},
-    {.op=OP_NOTE, .line=3337, .a=E2306, .b=E2305, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_RECALL, .line=3338, .var=-1, .var2=-1, .unit=-1, .nvars=1, .vars=V135_71},
-    {.op=OP_JMP, .line=3335, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=3341, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A135_73},
-    {.op=OP_NOTE, .line=3342, .a=E2309, .b=E2308, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3343, .a=E2310, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=3344, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A135_76},
-    {.op=OP_NOTE, .line=3345, .a=E2313, .b=E2312, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3267, .a=E2212, .b=E2211, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3268, .a=E2214, .b=E2213, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3269, .a=E2216, .b=E2215, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3270, .a=E2218, .b=E2217, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3271, .a=E2220, .b=E2219, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3272, .a=E2222, .b=E2221, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3273, .a=E2224, .b=E2223, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3274, .a=E2226, .b=E2225, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3275, .a=E2228, .b=E2227, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3276, .a=E2230, .b=E2229, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3277, .a=E2232, .b=E2231, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3278, .a=E2234, .b=E2233, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3279, .a=E2236, .b=E2235, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3280, .a=E2238, .b=E2237, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3281, .a=E2240, .b=E2239, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3282, .a=E2242, .b=E2241, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3283, .a=E2244, .b=E2243, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3284, .a=E2246, .b=E2245, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3285, .a=E2248, .b=E2247, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3286, .a=E2250, .b=E2249, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3287, .a=E2252, .b=E2251, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3288, .a=E2254, .b=E2253, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3289, .a=E2256, .b=E2255, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3290, .a=E2258, .b=E2257, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3291, .a=E2260, .b=E2259, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3292, .a=E2262, .b=E2261, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3293, .a=E2264, .b=E2263, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3295, .a=E2266, .b=E2265, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_HEAR, .line=3296, .mode=TO_WORLD, .target=0, .var=0, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3297, .a=E2267, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3298, .a=E2269, .b=E2268, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3299, .a=E2271, .b=E2270, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_HEAR, .line=3300, .mode=TO_WORLD, .target=0, .var=0, .var2=-1, .unit=-1},
+    {.op=OP_JMP, .line=3297, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=3303, .var=-1, .var2=-1, .unit=RT_before_compiling, .name="before_compiling"},
+    {.op=OP_PERFORM, .line=3304, .var=-1, .var2=-1, .unit=RT_name_main_file, .name="name_main_file"},
+    {.op=OP_NOTE, .line=3305, .a=E2273, .b=E2272, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3306, .a=E2275, .b=E2274, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3307, .a=E2276, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=3308, .var=-1, .var2=-1, .unit=RT_lex, .name="lex", .nargs=2, .args=A135_39},
+    {.op=OP_NOTE, .line=3309, .a=E2280, .b=E2279, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JMP, .line=3307, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3312, .a=E2282, .b=E2281, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3313, .a=E2283, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=3314, .var=-1, .var2=-1, .unit=RT_declaration, .name="declaration"},
+    {.op=OP_JMP, .line=3313, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3316, .a=E2284, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_GOODBYE, .line=3317, .a=E2285, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3319, .a=E2286, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=3320, .var=-1, .var2=-1, .unit=RT_fail_plain, .name="fail_plain", .nargs=1, .args=A135_49},
+    {.op=OP_NOTE, .line=3322, .a=E2289, .b=E2288, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3323, .a=E2290, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3324, .a=E2291, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=3325, .var=-1, .var2=-1, .unit=RT_refuse, .name="refuse", .nargs=1, .args=A135_53},
+    {.op=OP_NOTE, .line=3327, .a=E2294, .b=E2293, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JMP, .line=3323, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3329, .a=E2295, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=3330, .var=-1, .var2=-1, .unit=RT_fail_plain, .name="fail_plain", .nargs=1, .args=A135_57},
+    {.op=OP_PERFORM, .line=3332, .var=-1, .var2=-1, .unit=RT_check_hearts, .name="check_hearts"},
+    {.op=OP_PERFORM, .line=3333, .var=-1, .var2=-1, .unit=RT_check_elsewhere, .name="check_elsewhere"},
+    {.op=OP_PERFORM, .line=3334, .var=-1, .var2=-1, .unit=RT_check_dialogues, .name="check_dialogues"},
+    {.op=OP_PERFORM, .line=3335, .var=-1, .var2=-1, .unit=RT_meet_the_author, .name="meet_the_author"},
+    {.op=OP_PERFORM, .line=3337, .var=-1, .var2=-1, .unit=RT_out_head, .name="out_head", .nargs=1, .args=A135_62},
+    {.op=OP_PERFORM, .line=3338, .var=-1, .var2=-1, .unit=RT_out_head, .name="out_head", .nargs=1, .args=A135_63},
+    {.op=OP_PERFORM, .line=3339, .var=-1, .var2=-1, .unit=RT_define_uses, .name="define_uses", .nargs=3, .args=A135_64},
+    {.op=OP_PERFORM, .line=3340, .var=-1, .var2=-1, .unit=RT_define_uses, .name="define_uses", .nargs=3, .args=A135_65},
+    {.op=OP_LET, .line=3341, .a=E2305, .var=1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3342, .a=E2307, .b=E2306, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3343, .a=E2308, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=3344, .var=-1, .var2=-1, .unit=RT_out_head, .name="out_head", .nargs=1, .args=A135_69},
+    {.op=OP_NOTE, .line=3345, .a=E2311, .b=E2310, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_RECALL, .line=3346, .var=-1, .var2=-1, .unit=-1, .nvars=1, .vars=V135_71},
     {.op=OP_JMP, .line=3343, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=3347, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A135_79},
-    {.op=OP_PERFORM, .line=3348, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A135_80},
-    {.op=OP_NOTE, .line=3349, .a=E2317, .b=E2316, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3350, .a=E2318, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=3351, .var=2, .var2=-1, .unit=RT_cquote, .name="cquote", .nargs=1, .args=A135_83},
-    {.op=OP_PERFORM, .line=3352, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A135_84},
-    {.op=OP_NOTE, .line=3353, .a=E2322, .b=E2321, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JMP, .line=3350, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=3355, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A135_87},
-    {.op=OP_PERFORM, .line=3356, .var=-1, .var2=-1, .unit=RT_remember_making, .name="remember_making"},
-    {.op=OP_PERFORM, .line=3357, .var=-1, .var2=-1, .unit=RT_trust_the_author, .name="trust_the_author"},
-    {.op=OP_PERFORM, .line=3358, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A135_90},
-    {.op=OP_JZ, .line=3359, .a=E2325, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=3360, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A135_92},
-    {.op=OP_JMP, .line=3359, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=3362, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A135_94},
-    {.op=OP_LET, .line=3364, .a=E2328, .var=3, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3365, .a=E2329, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3366, .a=E2331, .b=E2330, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_JZ, .line=3367, .a=E2332, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_CRY, .line=3368, .a=E2333, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_NOTE, .line=3369, .a=E2335, .b=E2334, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_RECALL, .line=3370, .var=-1, .var2=-1, .unit=-1, .nvars=1, .vars=V135_101},
+    {.op=OP_PERFORM, .line=3349, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A135_73},
+    {.op=OP_NOTE, .line=3350, .a=E2314, .b=E2313, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3351, .a=E2315, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=3352, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A135_76},
+    {.op=OP_NOTE, .line=3353, .a=E2318, .b=E2317, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JMP, .line=3351, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=3355, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A135_79},
+    {.op=OP_PERFORM, .line=3356, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A135_80},
+    {.op=OP_NOTE, .line=3357, .a=E2322, .b=E2321, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3358, .a=E2323, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=3359, .var=2, .var2=-1, .unit=RT_cquote, .name="cquote", .nargs=1, .args=A135_83},
+    {.op=OP_PERFORM, .line=3360, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A135_84},
+    {.op=OP_NOTE, .line=3361, .a=E2327, .b=E2326, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JMP, .line=3358, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=3363, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A135_87},
+    {.op=OP_PERFORM, .line=3364, .var=-1, .var2=-1, .unit=RT_remember_making, .name="remember_making"},
+    {.op=OP_PERFORM, .line=3365, .var=-1, .var2=-1, .unit=RT_trust_the_author, .name="trust_the_author"},
+    {.op=OP_PERFORM, .line=3366, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A135_90},
+    {.op=OP_JZ, .line=3367, .a=E2330, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=3368, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A135_92},
     {.op=OP_JMP, .line=3367, .var=-1, .var2=-1, .unit=-1},
-    {.op=OP_PERFORM, .line=3373, .var=-1, .var2=-1, .unit=RT_say_all, .name="say_all"},
+    {.op=OP_PERFORM, .line=3370, .var=-1, .var2=-1, .unit=RT_out_body, .name="out_body", .nargs=1, .args=A135_94},
+    {.op=OP_LET, .line=3372, .a=E2333, .var=3, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3373, .a=E2334, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3374, .a=E2336, .b=E2335, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_JZ, .line=3375, .a=E2337, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_CRY, .line=3376, .a=E2338, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_NOTE, .line=3377, .a=E2340, .b=E2339, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_RECALL, .line=3378, .var=-1, .var2=-1, .unit=-1, .nvars=1, .vars=V135_101},
+    {.op=OP_JMP, .line=3375, .var=-1, .var2=-1, .unit=-1},
+    {.op=OP_PERFORM, .line=3381, .var=-1, .var2=-1, .unit=RT_say_all, .name="say_all"},
     {.op=OP_WAIT, .var=-1, .var2=-1, .unit=-1}
 };
 static int S135(World *w, Soul *s) {
     (void)w;
     switch (t_pc(s)) {
-    case 0: { Value v = E2207(w, s); Value k = E2206(w, s); return t_note(w, s, k, v); }
-    case 1: { Value v = E2209(w, s); Value k = E2208(w, s); return t_note(w, s, k, v); }
-    case 2: { Value v = E2211(w, s); Value k = E2210(w, s); return t_note(w, s, k, v); }
-    case 3: { Value v = E2213(w, s); Value k = E2212(w, s); return t_note(w, s, k, v); }
-    case 4: { Value v = E2215(w, s); Value k = E2214(w, s); return t_note(w, s, k, v); }
-    case 5: { Value v = E2217(w, s); Value k = E2216(w, s); return t_note(w, s, k, v); }
-    case 6: { Value v = E2219(w, s); Value k = E2218(w, s); return t_note(w, s, k, v); }
-    case 7: { Value v = E2221(w, s); Value k = E2220(w, s); return t_note(w, s, k, v); }
-    case 8: { Value v = E2223(w, s); Value k = E2222(w, s); return t_note(w, s, k, v); }
-    case 9: { Value v = E2225(w, s); Value k = E2224(w, s); return t_note(w, s, k, v); }
-    case 10: { Value v = E2227(w, s); Value k = E2226(w, s); return t_note(w, s, k, v); }
-    case 11: { Value v = E2229(w, s); Value k = E2228(w, s); return t_note(w, s, k, v); }
-    case 12: { Value v = E2231(w, s); Value k = E2230(w, s); return t_note(w, s, k, v); }
-    case 13: { Value v = E2233(w, s); Value k = E2232(w, s); return t_note(w, s, k, v); }
-    case 14: { Value v = E2235(w, s); Value k = E2234(w, s); return t_note(w, s, k, v); }
-    case 15: { Value v = E2237(w, s); Value k = E2236(w, s); return t_note(w, s, k, v); }
-    case 16: { Value v = E2239(w, s); Value k = E2238(w, s); return t_note(w, s, k, v); }
-    case 17: { Value v = E2241(w, s); Value k = E2240(w, s); return t_note(w, s, k, v); }
-    case 18: { Value v = E2243(w, s); Value k = E2242(w, s); return t_note(w, s, k, v); }
-    case 19: { Value v = E2245(w, s); Value k = E2244(w, s); return t_note(w, s, k, v); }
-    case 20: { Value v = E2247(w, s); Value k = E2246(w, s); return t_note(w, s, k, v); }
-    case 21: { Value v = E2249(w, s); Value k = E2248(w, s); return t_note(w, s, k, v); }
-    case 22: { Value v = E2251(w, s); Value k = E2250(w, s); return t_note(w, s, k, v); }
-    case 23: { Value v = E2253(w, s); Value k = E2252(w, s); return t_note(w, s, k, v); }
-    case 24: { Value v = E2255(w, s); Value k = E2254(w, s); return t_note(w, s, k, v); }
-    case 25: { Value v = E2257(w, s); Value k = E2256(w, s); return t_note(w, s, k, v); }
-    case 26: { Value v = E2259(w, s); Value k = E2258(w, s); return t_note(w, s, k, v); }
-    case 27: { Value v = E2261(w, s); Value k = E2260(w, s); return t_note(w, s, k, v); }
+    case 0: { Value v = E2212(w, s); Value k = E2211(w, s); return t_note(w, s, k, v); }
+    case 1: { Value v = E2214(w, s); Value k = E2213(w, s); return t_note(w, s, k, v); }
+    case 2: { Value v = E2216(w, s); Value k = E2215(w, s); return t_note(w, s, k, v); }
+    case 3: { Value v = E2218(w, s); Value k = E2217(w, s); return t_note(w, s, k, v); }
+    case 4: { Value v = E2220(w, s); Value k = E2219(w, s); return t_note(w, s, k, v); }
+    case 5: { Value v = E2222(w, s); Value k = E2221(w, s); return t_note(w, s, k, v); }
+    case 6: { Value v = E2224(w, s); Value k = E2223(w, s); return t_note(w, s, k, v); }
+    case 7: { Value v = E2226(w, s); Value k = E2225(w, s); return t_note(w, s, k, v); }
+    case 8: { Value v = E2228(w, s); Value k = E2227(w, s); return t_note(w, s, k, v); }
+    case 9: { Value v = E2230(w, s); Value k = E2229(w, s); return t_note(w, s, k, v); }
+    case 10: { Value v = E2232(w, s); Value k = E2231(w, s); return t_note(w, s, k, v); }
+    case 11: { Value v = E2234(w, s); Value k = E2233(w, s); return t_note(w, s, k, v); }
+    case 12: { Value v = E2236(w, s); Value k = E2235(w, s); return t_note(w, s, k, v); }
+    case 13: { Value v = E2238(w, s); Value k = E2237(w, s); return t_note(w, s, k, v); }
+    case 14: { Value v = E2240(w, s); Value k = E2239(w, s); return t_note(w, s, k, v); }
+    case 15: { Value v = E2242(w, s); Value k = E2241(w, s); return t_note(w, s, k, v); }
+    case 16: { Value v = E2244(w, s); Value k = E2243(w, s); return t_note(w, s, k, v); }
+    case 17: { Value v = E2246(w, s); Value k = E2245(w, s); return t_note(w, s, k, v); }
+    case 18: { Value v = E2248(w, s); Value k = E2247(w, s); return t_note(w, s, k, v); }
+    case 19: { Value v = E2250(w, s); Value k = E2249(w, s); return t_note(w, s, k, v); }
+    case 20: { Value v = E2252(w, s); Value k = E2251(w, s); return t_note(w, s, k, v); }
+    case 21: { Value v = E2254(w, s); Value k = E2253(w, s); return t_note(w, s, k, v); }
+    case 22: { Value v = E2256(w, s); Value k = E2255(w, s); return t_note(w, s, k, v); }
+    case 23: { Value v = E2258(w, s); Value k = E2257(w, s); return t_note(w, s, k, v); }
+    case 24: { Value v = E2260(w, s); Value k = E2259(w, s); return t_note(w, s, k, v); }
+    case 25: { Value v = E2262(w, s); Value k = E2261(w, s); return t_note(w, s, k, v); }
+    case 26: { Value v = E2264(w, s); Value k = E2263(w, s); return t_note(w, s, k, v); }
+    case 27: { Value v = E2266(w, s); Value k = E2265(w, s); return t_note(w, s, k, v); }
     case 28: return t_hear(w, s, &I135[28]);
-    case 29: return t_jz(w, s, E2262(w, s), J135_1e);
-    case 30: { Value v = E2264(w, s); Value k = E2263(w, s); return t_note(w, s, k, v); }
-    case 31: { Value v = E2266(w, s); Value k = E2265(w, s); return t_note(w, s, k, v); }
+    case 29: return t_jz(w, s, E2267(w, s), J135_1e);
+    case 30: { Value v = E2269(w, s); Value k = E2268(w, s); return t_note(w, s, k, v); }
+    case 31: { Value v = E2271(w, s); Value k = E2270(w, s); return t_note(w, s, k, v); }
     case 32: return t_hear(w, s, &I135[32]);
     case 33: return t_jmp(w, s, 29);
     case 34: return t_perform(w, s, &I135[34]);
     case 35: return t_perform(w, s, &I135[35]);
-    case 36: { Value v = E2268(w, s); Value k = E2267(w, s); return t_note(w, s, k, v); }
-    case 37: { Value v = E2270(w, s); Value k = E2269(w, s); return t_note(w, s, k, v); }
-    case 38: return t_jz(w, s, E2271(w, s), J135_2e);
+    case 36: { Value v = E2273(w, s); Value k = E2272(w, s); return t_note(w, s, k, v); }
+    case 37: { Value v = E2275(w, s); Value k = E2274(w, s); return t_note(w, s, k, v); }
+    case 38: return t_jz(w, s, E2276(w, s), J135_2e);
     case 39: return t_perform(w, s, &I135[39]);
-    case 40: { Value v = E2275(w, s); Value k = E2274(w, s); return t_note(w, s, k, v); }
+    case 40: { Value v = E2280(w, s); Value k = E2279(w, s); return t_note(w, s, k, v); }
     case 41: return t_jmp(w, s, 38);
-    case 42: { Value v = E2277(w, s); Value k = E2276(w, s); return t_note(w, s, k, v); }
-    case 43: return t_jz(w, s, E2278(w, s), J135_3e);
+    case 42: { Value v = E2282(w, s); Value k = E2281(w, s); return t_note(w, s, k, v); }
+    case 43: return t_jz(w, s, E2283(w, s), J135_3e);
     case 44: return t_perform(w, s, &I135[44]);
     case 45: return t_jmp(w, s, 43);
-    case 46: return t_jz(w, s, E2279(w, s), J135_4e);
-    case 47: return t_goodbye_with(w, s, E2280(w, s));
-    case 48: return t_jz(w, s, E2281(w, s), J135_5e);
+    case 46: return t_jz(w, s, E2284(w, s), J135_4e);
+    case 47: return t_goodbye_with(w, s, E2285(w, s));
+    case 48: return t_jz(w, s, E2286(w, s), J135_5e);
     case 49: return t_perform(w, s, &I135[49]);
-    case 50: { Value v = E2284(w, s); Value k = E2283(w, s); return t_note(w, s, k, v); }
-    case 51: return t_jz(w, s, E2285(w, s), J135_6e);
-    case 52: return t_jz(w, s, E2286(w, s), J135_7e);
+    case 50: { Value v = E2289(w, s); Value k = E2288(w, s); return t_note(w, s, k, v); }
+    case 51: return t_jz(w, s, E2290(w, s), J135_6e);
+    case 52: return t_jz(w, s, E2291(w, s), J135_7e);
     case 53: return t_perform(w, s, &I135[53]);
-    case 54: { Value v = E2289(w, s); Value k = E2288(w, s); return t_note(w, s, k, v); }
+    case 54: { Value v = E2294(w, s); Value k = E2293(w, s); return t_note(w, s, k, v); }
     case 55: return t_jmp(w, s, 51);
-    case 56: return t_jz(w, s, E2290(w, s), J135_8e);
+    case 56: return t_jz(w, s, E2295(w, s), J135_8e);
     case 57: return t_perform(w, s, &I135[57]);
     case 58: return t_perform(w, s, &I135[58]);
     case 59: return t_perform(w, s, &I135[59]);
@@ -24390,41 +24435,41 @@ static int S135(World *w, Soul *s) {
     case 63: return t_perform(w, s, &I135[63]);
     case 64: return t_perform(w, s, &I135[64]);
     case 65: return t_perform(w, s, &I135[65]);
-    case 66: return t_let(w, s, 1, E2300(w, s));
-    case 67: { Value v = E2302(w, s); Value k = E2301(w, s); return t_note(w, s, k, v); }
-    case 68: return t_jz(w, s, E2303(w, s), J135_9e);
+    case 66: return t_let(w, s, 1, E2305(w, s));
+    case 67: { Value v = E2307(w, s); Value k = E2306(w, s); return t_note(w, s, k, v); }
+    case 68: return t_jz(w, s, E2308(w, s), J135_9e);
     case 69: return t_perform(w, s, &I135[69]);
-    case 70: { Value v = E2306(w, s); Value k = E2305(w, s); return t_note(w, s, k, v); }
+    case 70: { Value v = E2311(w, s); Value k = E2310(w, s); return t_note(w, s, k, v); }
     case 71: return t_recall(w, s, &I135[71]);
     case 72: return t_jmp(w, s, 68);
     case 73: return t_perform(w, s, &I135[73]);
-    case 74: { Value v = E2309(w, s); Value k = E2308(w, s); return t_note(w, s, k, v); }
-    case 75: return t_jz(w, s, E2310(w, s), J135_10e);
+    case 74: { Value v = E2314(w, s); Value k = E2313(w, s); return t_note(w, s, k, v); }
+    case 75: return t_jz(w, s, E2315(w, s), J135_10e);
     case 76: return t_perform(w, s, &I135[76]);
-    case 77: { Value v = E2313(w, s); Value k = E2312(w, s); return t_note(w, s, k, v); }
+    case 77: { Value v = E2318(w, s); Value k = E2317(w, s); return t_note(w, s, k, v); }
     case 78: return t_jmp(w, s, 75);
     case 79: return t_perform(w, s, &I135[79]);
     case 80: return t_perform(w, s, &I135[80]);
-    case 81: { Value v = E2317(w, s); Value k = E2316(w, s); return t_note(w, s, k, v); }
-    case 82: return t_jz(w, s, E2318(w, s), J135_11e);
+    case 81: { Value v = E2322(w, s); Value k = E2321(w, s); return t_note(w, s, k, v); }
+    case 82: return t_jz(w, s, E2323(w, s), J135_11e);
     case 83: return t_perform(w, s, &I135[83]);
     case 84: return t_perform(w, s, &I135[84]);
-    case 85: { Value v = E2322(w, s); Value k = E2321(w, s); return t_note(w, s, k, v); }
+    case 85: { Value v = E2327(w, s); Value k = E2326(w, s); return t_note(w, s, k, v); }
     case 86: return t_jmp(w, s, 82);
     case 87: return t_perform(w, s, &I135[87]);
     case 88: return t_perform(w, s, &I135[88]);
     case 89: return t_perform(w, s, &I135[89]);
     case 90: return t_perform(w, s, &I135[90]);
-    case 91: return t_jz(w, s, E2325(w, s), J135_12e);
+    case 91: return t_jz(w, s, E2330(w, s), J135_12e);
     case 92: return t_perform(w, s, &I135[92]);
     case 93: return t_jmp(w, s, J135_12x);
     case 94: return t_perform(w, s, &I135[94]);
-    case 95: return t_let(w, s, 3, E2328(w, s));
-    case 96: return t_jz(w, s, E2329(w, s), J135_13e);
-    case 97: { Value v = E2331(w, s); Value k = E2330(w, s); return t_note(w, s, k, v); }
-    case 98: return t_jz(w, s, E2332(w, s), J135_14e);
-    case 99: return t_cry(w, s, E2333(w, s));
-    case 100: { Value v = E2335(w, s); Value k = E2334(w, s); return t_note(w, s, k, v); }
+    case 95: return t_let(w, s, 3, E2333(w, s));
+    case 96: return t_jz(w, s, E2334(w, s), J135_13e);
+    case 97: { Value v = E2336(w, s); Value k = E2335(w, s); return t_note(w, s, k, v); }
+    case 98: return t_jz(w, s, E2337(w, s), J135_14e);
+    case 99: return t_cry(w, s, E2338(w, s));
+    case 100: { Value v = E2340(w, s); Value k = E2339(w, s); return t_note(w, s, k, v); }
     case 101: return t_recall(w, s, &I135[101]);
     case 102: return t_jmp(w, s, 98);
     case 103: return t_perform(w, s, &I135[103]);
@@ -24541,7 +24586,7 @@ static const Unit UNITS[] = {
     {.decl=D_RITUAL, .name="statement_of", .nins=279, .ins=I106, .nslots=37, .slots=N106, .nparams=2, .params=P106, .step=S106, .file=0, .style=0},
     {.decl=D_RITUAL, .name="ask_machine", .nins=6, .ins=I107, .nslots=3, .slots=N107, .nparams=0, .params=P107, .step=S107, .file=0, .style=0},
     {.decl=D_RITUAL, .name="perform_c", .nins=27, .ins=I108, .nslots=10, .slots=N108, .nparams=1, .params=P108, .step=S108, .file=0, .style=0},
-    {.decl=D_RITUAL, .name="statement_of_world", .nins=214, .ins=I109, .nslots=32, .slots=N109, .nparams=2, .params=P109, .step=S109, .file=0, .style=0},
+    {.decl=D_RITUAL, .name="statement_of_world", .nins=220, .ins=I109, .nslots=34, .slots=N109, .nparams=2, .params=P109, .step=S109, .file=0, .style=0},
     {.decl=D_RITUAL, .name="when_interrupt", .nins=13, .ins=I110, .nslots=5, .slots=N110, .nparams=0, .params=P110, .step=S110, .file=0, .style=0},
     {.decl=D_RITUAL, .name="at_when", .nins=5, .ins=I111, .nslots=0, .slots=N111, .nparams=0, .params=P111, .step=S111, .file=0, .style=0},
     {.decl=D_RITUAL, .name="finish_unit", .nins=53, .ins=I112, .nslots=9, .slots=N112, .nparams=0, .params=P112, .step=S112, .file=0, .style=0},
@@ -26779,13 +26824,21 @@ static const char SOURCE[] =
     "        give back 0\n"
     "    end\n"
     "    if head == \"read\"\n"
-    "        perform needs_host with \"read file\"\n"
+    "        # read bytes file f into x keeps every byte of f, as bytes.\n"
+    "        perform is_word with \"bytes\" into as_bytes\n"
+    "        let reader = \"t_read\"\n"
+    "        if as_bytes\n"
+    "            perform needs_host with \"read bytes file\"\n"
+    "            reader = \"t_read_bytes\"\n"
+    "        else\n"
+    "            perform needs_host with \"read file\"\n"
+    "        end\n"
     "        perform expect_word with \"file\"\n"
     "        perform expr_fn into e\n"
     "        perform expect_word with \"into\"\n"
     "        perform a_name into name\n"
     "        perform slot_of with name into slot\n"
-    "        perform add_ins with \"OP_READ\", \", .a=\" + e + \", .var=\" + slot + \", .var2=-1, .unit=-1\", \"return t_read(w, s, \" + slot + \", \" + e + \"(w, s));\"\n"
+    "        perform add_ins with \"OP_READ\", \", .a=\" + e + \", .var=\" + slot + \", .var2=-1, .unit=-1\", \"return \" + reader + \"(w, s, \" + slot + \", \" + e + \"(w, s));\"\n"
     "        perform line_done\n"
     "        give back 0\n"
     "    end\n"
@@ -27993,6 +28046,9 @@ static const char LINEAGE[] =
     "generation 42 of the compiler, from 57125cb03413, made by generation 41, at 1798528440\n"
     "generation 43 of the compiler, from 57125cb03413, made by generation 42, at 1798528449\n"
     "generation 44 of the compiler, from 57125cb03413, made by generation 43, at 1798528459\n"
+    "generation 45 of the compiler, from d450e67884f5, made by generation 44, at 1798539879\n"
+    "generation 46 of the compiler, from d450e67884f5, made by generation 45, at 1798539890\n"
+    "generation 47 of the compiler, from d450e67884f5, made by generation 46, at 1798539900\n"
     "";
 /* end of lineage */
 static const Program PROGRAM = {136, UNITS, SOURCE, 0, LINEAGE};

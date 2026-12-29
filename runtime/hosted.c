@@ -118,18 +118,44 @@ int t_listen(World *w, Soul *s, Value command) {
     return 1;
 }
 
-int t_read(World *w, Soul *s, int slot, Value file) {
-    if (w->poisoned) return 0;
+/* Reads the whole file into t, or poisons the world when it cannot. */
+static void read_whole(World *w, Value file, Text *t) {
+    if (w->poisoned) return;
     needs_word(w, "read", file);
-    if (w->poisoned) return 0;
+    if (w->poisoned) return;
     FILE *f = fopen(cs(file), "rb");
-    if (!f) { t_fail(w, "there is no reading %s: %s", cs(file), strerror(errno)); return 0; }
-    Text t = {0};
+    if (!f) { t_fail(w, "there is no reading %s: %s", cs(file), strerror(errno)); return; }
     char buf[65536];
     size_t got;
-    while ((got = fread(buf, 1, sizeof buf, f)) > 0) text_add(&t, buf, got);
+    while ((got = fread(buf, 1, sizeof buf, f)) > 0) text_add(t, buf, got);
     fclose(f);
+}
+
+int t_read(World *w, Soul *s, int slot, Value file) {
+    if (w->poisoned) return 0;
+    Text t = {0};
+    read_whole(w, file, &t);
+    if (w->poisoned) return 0;
     store(&s->mem[slot], text_value(&t), s->step);
+    advance(s);
+    return 1;
+}
+
+/* read bytes file: the same reading, kept as bytes, so that a binary file is
+ * read byte by byte instead of as a string. */
+int t_read_bytes(World *w, Soul *s, int slot, Value file) {
+    if (w->poisoned) return 0;
+    Text t = {0};
+    read_whole(w, file, &t);
+    if (w->poisoned) return 0;
+    Value n = {0};
+    n.tag = T_INT;
+    n.i = (int64_t)t.n;
+    Value v = t_bytes(w, n);
+    if (w->poisoned) { pf_free(t.p); return 0; }
+    if (t.n) amae_memcpy((char *)v.s, t.p, t.n);
+    pf_free(t.p);
+    store(&s->mem[slot], v, s->step);
     advance(s);
     return 1;
 }

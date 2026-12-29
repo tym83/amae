@@ -79,7 +79,7 @@ $(BUILD)/counsel: kube/counsel.amae lib/kube.amae lib/bonds.amae $(BUILD)/tc-cor
 $(BUILD)/mediator: kube/mediator.amae lib/kube.amae lib/bonds.amae $(BUILD)/tc-core
 	AMAE_MEMORY=$(abspath $(BUILD))/compiler-memory.json AMAE_HISTORY=$(HISTORY) bin/tc $< -o $@
 
-$(BUILD)/cronjob: operators/cronjob.amae lib/kube.amae lib/bonds.amae $(BUILD)/tc-core
+$(BUILD)/cronjob: operators/cronjob.amae lib/kube.amae lib/bonds.amae lib/zoneinfo.amae $(BUILD)/tc-core
 	AMAE_MEMORY=$(abspath $(BUILD))/compiler-memory.json AMAE_HISTORY=$(HISTORY) bin/tc $< -o $@
 
 $(BUILD)/external-dns: operators/external-dns.amae lib/external-dns-providers.amae lib/kube.amae lib/bonds.amae $(BUILD)/tc-core
