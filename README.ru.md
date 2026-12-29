@@ -782,74 +782,171 @@ status. Старые Order и Challenge доступны до удаления �
 контроллер с fake kubectl и локальным ACME-сервером, проверяющим RSA-подписи,
 повторное использование nonce, POST-as-GET и key authorization HTTP-01.
 
-<!-- TODO ru: Postgres: storage, failover and switchover, minor upgrades, backups and point-in-time recovery, deployment -->
-### Postgres failover
+### Postgres
 
-`operators/postgres.amae` управляет Cluster `postgres.amae.io/v1`: два или три
-отдельных Pod, Secret с паролем и Service `<name>-rw` / `<name>-ro`.
-Первый экземпляр выполняет `initdb`, реплики — `pg_basebackup -R` и потоковую
-репликацию. `spec.image` фиксирует минорную версию PostgreSQL 17 с вариантом
-`-bookworm`, например `postgres:17.9-bookworm`. Сейчас поддерживается только
-**emptyDir**: удаление всех экземпляров уничтожает базу. Постоянное хранилище
-и резервное копирование не входят в эту реализацию для стенда.
+`operators/postgres.amae` управляет Cluster `postgres.amae.io/v1` из двух или
+трёх экземпляров PostgreSQL, Secret с паролем и Services `<name>-rw` /
+`<name>-ro`. `spec.image` должен фиксировать минорную версию PostgreSQL 17 с
+вариантом `-bookworm`, например `postgres:17.12-bookworm`.
+
+#### Хранилище
+
+Каждый экземпляр хранит данные на собственном PersistentVolumeClaim, названном
+по экземпляру (`demo-1`, `demo-2`, ...). `spec.storage.size` по умолчанию равен
+`1Gi`, `spec.storage.storageClass` выбирает класс хранилища, а
+`spec.storage.reclaimPolicy` решает, что станет с томами при удалении Cluster:
+`Retain` (по умолчанию) их сохраняет, `Delete` назначает им владельца, и они
+удаляются вместе с Cluster. Экземпляр 1 выполняет `initdb` с контрольными суммами
+данных, реплики копируют primary через `pg_basebackup -R` и получают от него
+поток WAL. Пропавший Pod создаётся заново на своём томе. Если удалить все Pods,
+подменить primary некому, поэтому оператор сначала возвращает primary, а за ним
+реплики, и данные остаются на месте.
+
+Экземпляр, который возвращается репликой без `standby.signal` (так выглядит
+бывший primary после failover или планового переключения), перед запуском
+перематывается через `pg_rewind` на линию времени нынешнего primary; если
+`pg_rewind` не справляется, экземпляр вместо этого копирует свежий base backup.
+
+#### Failover и плановое переключение
 
 Оператор записывает начало отказа primary в `status.unhealthySince` и ждёт
 `PG_FAILOVER_DELAY` (10 секунд). Изменения выполняет только владелец Lease
-`amaenetes/postgres`. Перед каждым переходом намерение сохраняется через
-подресурс status: `Failover: fencing` → `Failover: promoting` →
-`Failover: switching` → `Failover: rebuilding`. Fencing записывает аннотацию
+`amaenetes/postgres`. Каждый переход записывается в журнал через подресурс
+status: `Failover: fencing` → `Failover: promoting` → `Failover: switching` →
+`Failover: rebuilding`. Fencing записывает аннотацию
 `postgres.amae.io/fencedInstances`, исключает старый primary из селектора rw,
-создаёт файл блокировки, переживающий перезапуск контейнера, и останавливает
-PostgreSQL. Если существующий primary недоступен, promotion блокируется:
-одного изменения метки недостаточно. Проверки готовности Pod и exec также
-обнаруживают недоступность узла без прав на Node.
+создаёт файл блокировки с UID Pod и останавливает PostgreSQL. Блокировка
+переживает перезапуск контейнера, а новый Pod на том же томе её снимает. Если
+существующий primary недоступен, promotion блокируется: одного снятия метки
+маршрутизации недостаточно. Проверки готовности Pod и ошибки exec обнаруживают
+и недоступные ноды, не требуя прав на Node.
 
-После fencing выбирается доступная реплика с наибольшим полученным или
-применённым WAL LSN. Её имя и UID Pod сохраняются вместе с `targetPrimary`;
-после перезапуска оператор продолжает с той же целью, даже если promotion
-успел выполниться, но ответ потерялся. Когда `pg_is_in_recovery()` возвращает
-false, меняются метка primary и `currentPrimary`, у остальных реплик
-обновляется `primary_conninfo` и перезапускается PostgreSQL. Старый primary
-восстанавливается из нового base backup. Fencing снимается после готовности
-всех экземпляров в ожидаемых ролях. Status содержит роли, готовность, LSN и
-отставание replay в байтах (`-1`, если неизвестно), conditions и время фаз;
-Events фиксируют переходы. При асинхронном failover возможна потеря записей,
-не дошедших до сохранившихся реплик.
+После fencing выбирается доступная реплика с наибольшим полученным и
+применённым WAL LSN. Её имя и UID Pod сохраняются как `targetPrimary`; после
+перезапуска оператор продолжает с той же целью, даже если promotion выполнился,
+а ответ потерялся. Когда `pg_is_in_recovery()` возвращает false, оператор
+переносит метку primary и `currentPrimary`, обновляет у остальных реплик
+`primary_conninfo`, перезапускает их и пересоздаёт старый primary репликой на
+его томе. Блокировка снимается, когда все экземпляры готовы в ожидаемых ролях.
+Status показывает роль, готовность, LSN и отставание replay каждого экземпляра в
+байтах (`-1`, если неизвестно), а также conditions и время фаз; Events фиксируют
+переходы. При асинхронном failover могут потеряться записи, которые не дошли до
+уцелевших реплик.
 
-Плановое переключение использует тот же журнал: запрещает новые клиентские
-подключения, завершает существующие сессии, выполняет checkpoint, сохраняет
-барьер flush LSN и останавливает primary до promotion. Целевая реплика должна
-применить WAL до барьера. Недоступность исходного сервера или отставание цели
-блокируют переход. После восстановления реплик аннотация очищается:
+Плановое переключение пользуется тем же журналом и не теряет ни одной
+подтверждённой транзакции. Оно запрещает новые клиентские подключения,
+завершает существующие клиентские сессии, выполняет checkpoint на primary,
+сохраняет барьер flush LSN и останавливает primary до promotion. Старый primary
+сохраняет метку rw, пока не остановится, чтобы реплики, получающие поток через
+Service rw, приняли его завершающий checkpoint. Выбранная реплика должна
+применить WAL до барьера; недоступный источник или отстающая цель блокируют
+переход. Нужный экземпляр задаётся в `spec.primary` (например, `demo-2`). Это
+поле главнее разовой аннотации ниже и остаётся в spec после переключения,
+поэтому после очередного failover оператор переключится обратно на него.
+Аннотация очищается, когда завершается шаг rebuilding:
 
 ```sh
 kubectl --context <ctx> annotate clusters.postgres.amae.io demo \
   postgres.amae.io/switchover-to=demo-2 --overwrite
 ```
 
-[Манифест](kube/operators/postgres.yaml) содержит CRD, колонки вывода,
-подресурс status, ServiceAccount, RBAC (включая pods/exec и create/patch для
-Events) и Deployment `amaenetes-postgres`. Нужны namespace `amaenetes` и
-ConfigMap `amaenetes-kubeconfig` из `kube/deploy.yaml`. `make kube` и Dockerfile
-собирают `/opt/amae/bin/postgres`; для работы нужны kubectl, jq и OpenSSL
-(генерация случайных паролей). Минимальный Cluster:
+#### Минорные обновления
+
+Если заменить `spec.image` на другую минорную версию PostgreSQL 17, Cluster
+обновляется на месте. Оператор пересоздаёт реплики на новом образе по одной,
+каждую на её томе, и ждёт, пока реплика снова будет готова (фаза
+`Upgrading: <instance>`). Затем он переключается на самую продвинутую реплику с
+барьером, описанным выше, а шаг rebuilding пересоздаёт старый primary репликой
+на новом образе. Клиенты видят такую же короткую паузу, как при плановом
+переключении.
+
+#### Резервные копии и восстановление на момент времени
+
+`spec.backup.s3` включает непрерывное архивирование WAL и base backups в
+S3-совместимое хранилище:
+
+```yaml
+spec:
+  backup:
+    s3: {endpoint: 'http://minio.pg-e2e:9000', bucket: pgbackups, path: demo, secret: s3-creds}
+    schedule: '0 3 * * *'
+```
+
+Secret содержит `accessKeyId` и `secretAccessKey`, `region` необязателен.
+Init-контейнер копирует в каждый экземпляр статически собранный `rclone` из
+`rclone/rclone:1.71.2` (образ меняют `spec.backup.toolsImage` или
+`PG_TOOLS_IMAGE`). PostgreSQL архивирует каждый сегмент WAL в `<path>/wal/` с
+`archive_timeout = 60`, реплики берут оттуда недостающие сегменты, а
+`status.archive` показывает последний заархивированный и последний неудавшийся
+сегмент.
+
+Backup `postgres.amae.io/v1` снимает base backup по запросу:
+
+```yaml
+apiVersion: postgres.amae.io/v1
+kind: Backup
+metadata: {name: b1, namespace: pg-e2e}
+spec: {cluster: {name: demo}}
+```
+
+Оператор запускает его, только пока Cluster в состоянии `Healthy`. Job,
+принадлежащий Backup, выполняет `pg_basebackup` через Service rw, загружает
+результат в `<path>/base/<backup>/` и ждёт, пока последний сегмент WAL этой
+копии окажется в архиве. Статус Backup переходит из `Running` в `Completed` или
+`Failed` и записывает `startedAt`, `stoppedAt`, первый и последний LSN и
+сегмент WAL, линию времени и место в архиве. `spec.backup.schedule` — выражение
+cron в UTC; в каждую назначенную минуту создаётся обычный Backup с именем
+`<cluster>-<YYYYMMDDHHMM>`, а пропущенные запуски не наверстываются.
+
+Новый Cluster восстанавливает завершённый Backup и применяет заархивированный
+WAL:
+
+```yaml
+spec:
+  bootstrap:
+    recovery:
+      backup: {name: b1}
+      targetTime: '2026-12-29T06:51:30Z'
+  backup:
+    s3: {endpoint: 'http://minio.pg-e2e:9000', bucket: pgbackups, path: restored, secret: s3-creds}
+```
+
+Оператор копирует место Backup в архиве в `status.recoverySource`, поэтому
+Backup можно удалить, как только восстановление началось. Экземпляр 1
+распаковывает base backup, применяет WAL из исходного архива до `targetTime`
+(без него — до конца архива) и становится primary на новой линии времени; реплики
+создаются только после этого. Cluster отказывается архивировать туда, откуда
+восстанавливается, и отказывается от `targetTime` раньше конца Backup, сообщая
+об этом в условии Ready.
+
+#### Установка и локальный запуск
+
+[Манифест](kube/operators/postgres.yaml) содержит CRD Cluster и Backup,
+колонки вывода, подресурсы status, ServiceAccount, RBAC (включая pods/exec,
+PersistentVolumeClaims, Jobs и create/patch для Events) и Deployment
+`amaenetes-postgres`. Нужны namespace `amaenetes` и ConfigMap
+`amaenetes-kubeconfig` из `kube/deploy.yaml`. `make kube` и Dockerfile собирают
+`/opt/amae/bin/postgres`; для работы нужны kubectl, jq и OpenSSL (для случайных
+паролей). Минимальный Cluster:
 
 ```yaml
 apiVersion: postgres.amae.io/v1
 kind: Cluster
 metadata: {name: demo, namespace: pg-e2e}
-spec: {instances: 3, image: 'postgres:17.9-bookworm', storage: emptyDir}
+spec: {instances: 3, image: 'postgres:17.12-bookworm', storage: {size: 2Gi}}
 ```
 
 Для локального запуска задайте `KUBECTL` / `KUBE_CONTEXT`, как у других
-операторов, `PG_NAMESPACE=pg-e2e` для ограничения наблюдения и
-`PG_LEASE_NAMESPACE=pg-e2e` для Lease стенда. По умолчанию наблюдаются все
-namespace, Lease находится в `amaenetes`. `PG_INTERVAL` — 2 секунды, максимум
-10; `PG_LOOKS` ограничивает число итераций в тестах. Lease действует 120 секунд
-и продлевается перед изменениями; после гибели контроллера новый процесс ждёт
-истечения срока. Ошибки API приводят к повтору записанного шага.
-`tests/test_postgres.py` проверяет перезапуски, fencing и лидерство через
-fake kubectl с сохраняемым состоянием и потерей ответов после отдельных шагов.
+операторов, `PG_NAMESPACE=pg-e2e`, чтобы ограничить наблюдаемые Clusters, и
+`PG_LEASE_NAMESPACE=pg-e2e`, чтобы Lease оставался на стенде. По умолчанию
+наблюдаются все namespace, а Lease лежит в `amaenetes`. `PG_INTERVAL` по
+умолчанию равен 2 секундам (не больше 10); `PG_LOOKS` ограничивает число
+проходов в тестах. Lease действует 120 секунд и продлевается перед изменениями;
+после гибели контроллера новый процесс ждёт истечения срока. Ошибки API
+приводят к повтору записанного шага, а не к пропуску. `tests/test_postgres.py`
+проверяет перезапуски, fencing и лидерство через fake kubectl с сохраняемым
+состоянием и потерей ответов после отдельных шагов, а на той же имитации —
+тома, резервные копии, расписание, восстановление и обновления.
 
 ### Helm releases and fluxcd/pkg#934
 
