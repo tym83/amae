@@ -54,10 +54,69 @@ spec:
                 description: Desired primary instance; switchover waits for its WAL replay barrier.
                 pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?-[1-3]$
               storage:
-                type: string
-                enum:
-                - emptyDir
-                default: emptyDir
+                type: object
+                description: One PersistentVolumeClaim per instance, named after the instance.
+                default:
+                  size: 1Gi
+                properties:
+                  size:
+                    type: string
+                    default: 1Gi
+                    pattern: ^[0-9]+(Mi|Gi|Ti)$
+                  storageClass:
+                    type: string
+                  reclaimPolicy:
+                    type: string
+                    description: Retain keeps the volumes after the Cluster is deleted; Delete lets them go with it.
+                    enum:
+                    - Retain
+                    - Delete
+                    default: Retain
+              backup:
+                type: object
+                properties:
+                  s3:
+                    type: object
+                    description: Continuous WAL archive and base backups; the Secret holds accessKeyId and secretAccessKey.
+                    required:
+                    - endpoint
+                    - bucket
+                    - secret
+                    properties:
+                      endpoint:
+                        type: string
+                      bucket:
+                        type: string
+                      path:
+                        type: string
+                      region:
+                        type: string
+                      secret:
+                        type: string
+                  schedule:
+                    type: string
+                    description: UTC cron expression for scheduled Backups.
+                  toolsImage:
+                    type: string
+                    description: Image whose /usr/local/bin/rclone is copied into instances and backup Jobs.
+              bootstrap:
+                type: object
+                properties:
+                  recovery:
+                    type: object
+                    required:
+                    - backup
+                    properties:
+                      backup:
+                        type: object
+                        required:
+                        - name
+                        properties:
+                          name:
+                            type: string
+                      targetTime:
+                        type: string
+                        description: Replay WAL up to this RFC 3339 time, then promote; without it, to the end of the archive.
           status:
             type: object
             properties:
@@ -90,6 +149,33 @@ spec:
               unhealthySince:
                 type: integer
                 format: int64
+              lastScheduledBackup:
+                type: integer
+                format: int64
+              archive:
+                type: object
+                properties:
+                  lastArchivedWAL:
+                    type: string
+                  lastFailedWAL:
+                    type: string
+              recoverySource:
+                type: object
+                properties:
+                  backup:
+                    type: string
+                  targetTime:
+                    type: string
+                  endpoint:
+                    type: string
+                  bucket:
+                    type: string
+                  path:
+                    type: string
+                  region:
+                    type: string
+                  secret:
+                    type: string
               instances:
                 type: array
                 items:
@@ -120,6 +206,10 @@ spec:
                       type: string
                     flushLSN:
                       type: string
+                    lastArchivedWAL:
+                      type: string
+                    lastFailedWAL:
+                      type: string
               conditions:
                 type: array
                 x-kubernetes-list-type: map
@@ -149,3 +239,106 @@ spec:
                     lastTransitionTime:
                       type: string
                       format: date-time
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: backups.postgres.amae.io
+spec:
+  group: postgres.amae.io
+  scope: Namespaced
+  names:
+    plural: backups
+    singular: backup
+    kind: Backup
+    shortNames:
+    - apgb
+  versions:
+  - name: v1
+    served: true
+    storage: true
+    subresources:
+      status: {}
+    additionalPrinterColumns:
+    - name: Cluster
+      type: string
+      jsonPath: .spec.cluster.name
+    - name: Phase
+      type: string
+      jsonPath: .status.phase
+    - name: Begin WAL
+      type: string
+      jsonPath: .status.beginWal
+    - name: End WAL
+      type: string
+      jsonPath: .status.endWal
+    - name: Stopped
+      type: string
+      jsonPath: .status.stoppedAt
+    - name: Age
+      type: date
+      jsonPath: .metadata.creationTimestamp
+    schema:
+      openAPIV3Schema:
+        type: object
+        required:
+        - spec
+        properties:
+          spec:
+            type: object
+            required:
+            - cluster
+            properties:
+              cluster:
+                type: object
+                required:
+                - name
+                properties:
+                  name:
+                    type: string
+          status:
+            type: object
+            properties:
+              phase:
+                type: string
+                enum:
+                - Running
+                - Completed
+                - Failed
+              message:
+                type: string
+              cluster:
+                type: string
+              job:
+                type: string
+              backupPath:
+                type: string
+              destination:
+                type: object
+                properties:
+                  endpoint:
+                    type: string
+                  bucket:
+                    type: string
+                  path:
+                    type: string
+                  region:
+                    type: string
+                  secret:
+                    type: string
+              startedAt:
+                type: string
+                format: date-time
+              stoppedAt:
+                type: string
+                format: date-time
+              beginLSN:
+                type: string
+              endLSN:
+                type: string
+              beginWal:
+                type: string
+              endWal:
+                type: string
+              timeline:
+                type: integer

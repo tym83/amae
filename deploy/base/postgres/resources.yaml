@@ -14,6 +14,7 @@ rules:
   resources:
   - clusters
   - clusters/status
+  - backups/status
   verbs:
   - get
   - list
@@ -21,15 +22,35 @@ rules:
 - apiGroups:
   - postgres.amae.io
   resources:
+  - backups
+  verbs:
+  - get
+  - list
+  - create
+  - patch
+- apiGroups:
+  - postgres.amae.io
+  resources:
   - clusters/finalizers
+  - backups/finalizers
   verbs:
   - update
+- apiGroups:
+  - batch
+  resources:
+  - jobs
+  verbs:
+  - get
+  - list
+  - create
+  - delete
 - apiGroups:
   - ''
   resources:
   - pods
   - secrets
   - services
+  - persistentvolumeclaims
   verbs:
   - get
   - list

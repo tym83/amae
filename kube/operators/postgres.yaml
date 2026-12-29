@@ -2,6 +2,109 @@
 apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
+  name: backups.postgres.amae.io
+spec:
+  group: postgres.amae.io
+  names:
+    kind: Backup
+    plural: backups
+    shortNames:
+    - apgb
+    singular: backup
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.cluster.name
+      name: Cluster
+      type: string
+    - jsonPath: .status.phase
+      name: Phase
+      type: string
+    - jsonPath: .status.beginWal
+      name: Begin WAL
+      type: string
+    - jsonPath: .status.endWal
+      name: End WAL
+      type: string
+    - jsonPath: .status.stoppedAt
+      name: Stopped
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1
+    schema:
+      openAPIV3Schema:
+        properties:
+          spec:
+            properties:
+              cluster:
+                properties:
+                  name:
+                    type: string
+                required:
+                - name
+                type: object
+            required:
+            - cluster
+            type: object
+          status:
+            properties:
+              backupPath:
+                type: string
+              beginLSN:
+                type: string
+              beginWal:
+                type: string
+              cluster:
+                type: string
+              destination:
+                properties:
+                  bucket:
+                    type: string
+                  endpoint:
+                    type: string
+                  path:
+                    type: string
+                  region:
+                    type: string
+                  secret:
+                    type: string
+                type: object
+              endLSN:
+                type: string
+              endWal:
+                type: string
+              job:
+                type: string
+              message:
+                type: string
+              phase:
+                enum:
+                - Running
+                - Completed
+                - Failed
+                type: string
+              startedAt:
+                format: date-time
+                type: string
+              stoppedAt:
+                format: date-time
+                type: string
+              timeline:
+                type: integer
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
   name: clusters.postgres.amae.io
 spec:
   group: postgres.amae.io
@@ -32,6 +135,54 @@ spec:
         properties:
           spec:
             properties:
+              backup:
+                properties:
+                  s3:
+                    description: Continuous WAL archive and base backups; the Secret
+                      holds accessKeyId and secretAccessKey.
+                    properties:
+                      bucket:
+                        type: string
+                      endpoint:
+                        type: string
+                      path:
+                        type: string
+                      region:
+                        type: string
+                      secret:
+                        type: string
+                    required:
+                    - endpoint
+                    - bucket
+                    - secret
+                    type: object
+                  schedule:
+                    description: UTC cron expression for scheduled Backups.
+                    type: string
+                  toolsImage:
+                    description: Image whose /usr/local/bin/rclone is copied into
+                      instances and backup Jobs.
+                    type: string
+                type: object
+              bootstrap:
+                properties:
+                  recovery:
+                    properties:
+                      backup:
+                        properties:
+                          name:
+                            type: string
+                        required:
+                        - name
+                        type: object
+                      targetTime:
+                        description: Replay WAL up to this RFC 3339 time, then promote;
+                          without it, to the end of the archive.
+                        type: string
+                    required:
+                    - backup
+                    type: object
+                type: object
               image:
                 pattern: ^postgres:17\.[0-9]+-bookworm(@sha256:[a-f0-9]{64})?$
                 type: string
@@ -45,16 +196,39 @@ spec:
                 pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?-[1-3]$
                 type: string
               storage:
-                default: emptyDir
-                enum:
-                - emptyDir
-                type: string
+                default:
+                  size: 1Gi
+                description: One PersistentVolumeClaim per instance, named after the
+                  instance.
+                properties:
+                  reclaimPolicy:
+                    default: Retain
+                    description: Retain keeps the volumes after the Cluster is deleted;
+                      Delete lets them go with it.
+                    enum:
+                    - Retain
+                    - Delete
+                    type: string
+                  size:
+                    default: 1Gi
+                    pattern: ^[0-9]+(Mi|Gi|Ti)$
+                    type: string
+                  storageClass:
+                    type: string
+                type: object
             required:
             - instances
             - image
             type: object
           status:
             properties:
+              archive:
+                properties:
+                  lastArchivedWAL:
+                    type: string
+                  lastFailedWAL:
+                    type: string
+                type: object
               barrierLSN:
                 type: string
               conditions:
@@ -101,6 +275,10 @@ spec:
                     lag:
                       format: int64
                       type: integer
+                    lastArchivedWAL:
+                      type: string
+                    lastFailedWAL:
+                      type: string
                     name:
                       type: string
                     ready:
@@ -123,6 +301,9 @@ spec:
                   - lag
                   type: object
                 type: array
+              lastScheduledBackup:
+                format: int64
+                type: integer
               oldPrimary:
                 type: string
               operation:
@@ -132,6 +313,23 @@ spec:
               phaseStartedAt:
                 format: date-time
                 type: string
+              recoverySource:
+                properties:
+                  backup:
+                    type: string
+                  bucket:
+                    type: string
+                  endpoint:
+                    type: string
+                  path:
+                    type: string
+                  region:
+                    type: string
+                  secret:
+                    type: string
+                  targetTime:
+                    type: string
+                type: object
               requestedPrimary:
                 type: string
               targetLSN:
@@ -190,6 +388,7 @@ rules:
   resources:
   - clusters
   - clusters/status
+  - backups/status
   verbs:
   - get
   - list
@@ -197,15 +396,35 @@ rules:
 - apiGroups:
   - postgres.amae.io
   resources:
+  - backups
+  verbs:
+  - get
+  - list
+  - create
+  - patch
+- apiGroups:
+  - postgres.amae.io
+  resources:
   - clusters/finalizers
+  - backups/finalizers
   verbs:
   - update
+- apiGroups:
+  - batch
+  resources:
+  - jobs
+  verbs:
+  - get
+  - list
+  - create
+  - delete
 - apiGroups:
   - ""
   resources:
   - pods
   - secrets
   - services
+  - persistentvolumeclaims
   verbs:
   - get
   - list

@@ -2,6 +2,7 @@
 written by "amae"
 deterministic
 learn "kube.amae"
+learn "cron.amae"
 
 ritual pg_quote value
     ask world "jq -r @sh" telling json of value into quoted
@@ -110,7 +111,7 @@ ritual pg_probe name
     end
     endure
         perform pg_exec with name, "pg_isready -q -t 2 -U postgres" into unused
-        perform pg_sql with name, "SELECT json_build_object('recovery',pg_is_in_recovery(),'receivedLSN',coalesce(pg_last_wal_receive_lsn()::text,'0/0'),'replayedLSN',coalesce(pg_last_wal_replay_lsn()::text,'0/0'),'flushLSN',CASE WHEN pg_is_in_recovery() THEN '0/0' ELSE pg_current_wal_flush_lsn()::text END)" into raw
+        perform pg_sql with name, "SELECT json_build_object('recovery',pg_is_in_recovery(),'receivedLSN',coalesce(pg_last_wal_receive_lsn()::text,'0/0'),'replayedLSN',coalesce(pg_last_wal_replay_lsn()::text,'0/0'),'flushLSN',CASE WHEN pg_is_in_recovery() THEN '0/0' ELSE pg_current_wal_flush_lsn()::text END,'archived',coalesce((SELECT last_archived_wal FROM pg_stat_archiver),''),'archiveFailed',coalesce((SELECT last_failed_wal FROM pg_stat_archiver),''))" into raw
         let info = meaning of raw
         result["ready"] = 1
         result["role"] = "primary"
@@ -121,6 +122,10 @@ ritual pg_probe name
         result["replayedLSN"] = info["replayedLSN"]
         result["flushLSN"] = info["flushLSN"]
         result["uid"] = pod["metadata"]["uid"]
+        perform field with info, "archived", "" into archived
+        perform field with info, "archiveFailed", "" into archive_failed
+        result["lastArchivedWAL"] = archived
+        result["lastFailedWAL"] = archive_failed
     when it hurts as pain
         result["ready"] = 0
     end
@@ -147,6 +152,9 @@ ritual pg_observe
     perform pg_probe with st["currentPrimary"] into primary
     if primary["ready"] and primary["role"] == "primary"
         perform pg_lsn with primary["flushLSN"] into head
+        perform field with primary, "lastArchivedWAL", "" into archived
+        perform field with primary, "lastFailedWAL", "" into archive_failed
+        st["archive"] = {"lastArchivedWAL": archived, "lastFailedWAL": archive_failed}
         let j = 1
         while j <= length of items
             let entry = items[j]
@@ -170,7 +178,7 @@ end
 ritual pg_create body
     perform pg_guard
     # jq restores the native API booleans without roundtripping them through Amae.
-    ask world "jq -c 'if .metadata.ownerReferences then .metadata.ownerReferences |= map(.controller=true | .blockOwnerDeletion=true) else . end | if .kind == \"Pod\" then .spec.automountServiceAccountToken=false else . end'" telling json of body into raw
+    ask world "jq -c 'if .metadata.ownerReferences then .metadata.ownerReferences |= map(.controller=true | .blockOwnerDeletion=true) else . end | if .kind == \"Pod\" then .spec.automountServiceAccountToken=false else . end | if .kind == \"Job\" then .spec.template.spec.automountServiceAccountToken=false else . end'" telling json of body into raw
     perform kubectl_telling with "create -f - -n " + note "ns" + " --request-timeout=10s", raw into unused
 end
 
@@ -209,28 +217,30 @@ ritual pg_pod name, primary
     if length of existing > 0
         give back 0
     end
+    perform pg_pvc with name
     perform pg_meta with name into meta
-    let st = note "st"
     meta["annotations"] = {"postgres.amae.io/upstream": primary}
+    let role = "replica"
+    if name == primary
+        role = "primary"
+    end
     let labels = meta["labels"]
-    labels["role"] = "replica"
-    if name == primary
-        labels["role"] = "primary"
-    end
+    labels["role"] = role
     meta["labels"] = labels
-    let boot = "set -eu; mkdir -p /data/pg; chown -R postgres:postgres /data; chmod 700 /data/pg; "
-    let inner = "set -eu; if [ -e /data/fenced ]; then exec sleep infinity; fi; "
-    if name == primary
-        inner = inner + "if [ ! -s $PGDATA/PG_VERSION ]; then initdb -D $PGDATA --auth-local=trust --auth-host=scram-sha-256 --pwfile=/auth/password; printf \"host all all all scram-sha-256\\nhost replication all all scram-sha-256\\n\" >> $PGDATA/pg_hba.conf; fi; "
-    else
-        inner = inner + "if [ ! -s $PGDATA/PG_VERSION ]; then rm -rf /data/backup; pg_basebackup -h " + note "name" + "-rw -U postgres -D /data/backup -R -X stream --checkpoint=fast; rmdir $PGDATA; mv /data/backup $PGDATA; fi; "
-    end
-    inner = inner + "pg_ctl -D $PGDATA -l /data/postgres.log -o \"-c listen_addresses=* -c wal_keep_size=256MB -c max_wal_senders=10\" -w start; trap \"pg_ctl -D \\$PGDATA -m fast -w stop; exit 0\" TERM INT; while :; do sleep 2 & wait $!; done"
-    perform pg_quote with inner into quoted
-    boot = boot + "exec gosu postgres sh -ec " + quoted
+    perform pg_boot_script into script
+    let env = [{"name": "PGDATA", "value": "/data/pg"}, {"name": "PGPASSWORD", "valueFrom": {"secretKeyRef": {"name": note "name" + "-auth", "key": "password"}}}, {"name": "CLUSTER", "value": note "name"}, {"name": "ROLE", "value": role}, {"name": "POD_UID", "valueFrom": {"fieldRef": {"fieldPath": "metadata.uid"}}}, {"name": "PG_BOOT", "value": script}]
+    perform pg_s3_settings into extra
+    let boot = "set -eu; mkdir -p /data/pg; chown postgres:postgres /data /data/pg; chmod 700 /data/pg; exec gosu postgres sh -ec \"$PG_BOOT\""
     let object = note "object"
-    let container = {"name": "postgres", "image": object["spec"]["image"], "command": ["sh", "-ec", boot], "env": [{"name": "PGDATA", "value": "/data/pg"}, {"name": "PGPASSWORD", "valueFrom": {"secretKeyRef": {"name": note "name" + "-auth", "key": "password"}}}], "volumeMounts": [{"name": "data", "mountPath": "/data"}, {"name": "auth", "mountPath": "/auth"}], "readinessProbe": {"exec": {"command": ["sh", "-ec", "test ! -e /data/fenced && pg_isready -q -U postgres"]}, "periodSeconds": 2}, "resources": {"requests": {"cpu": "50m", "memory": "64Mi"}, "limits": {"memory": "256Mi"}}}
-    perform pg_create with {"apiVersion": "v1", "kind": "Pod", "metadata": meta, "spec": {"terminationGracePeriodSeconds": 30, "containers": [container], "volumes": [{"name": "data", "emptyDir": {}}, {"name": "auth", "secret": {"secretName": note "name" + "-auth"}}]}}
+    let mounts = [{"name": "data", "mountPath": "/data"}, {"name": "auth", "mountPath": "/auth"}, {"name": "tools", "mountPath": "/tools"}]
+    let container = {"name": "postgres", "image": object["spec"]["image"], "command": ["sh", "-ec", boot], "env": env + extra, "volumeMounts": mounts, "readinessProbe": {"exec": {"command": ["sh", "-ec", "test ! -e /data/fenced && pg_isready -q -U postgres"]}, "periodSeconds": 2}, "resources": {"requests": {"cpu": "50m", "memory": "64Mi"}, "limits": {"memory": "256Mi"}}}
+    let affinity = {"podAntiAffinity": {"preferredDuringSchedulingIgnoredDuringExecution": [{"weight": 100, "podAffinityTerm": {"topologyKey": "kubernetes.io/hostname", "labelSelector": {"matchLabels": {"postgres.amae.io/cluster": note "name"}}}}]}}
+    let spec = {"terminationGracePeriodSeconds": 30, "affinity": affinity, "containers": [container], "volumes": [{"name": "data", "persistentVolumeClaim": {"claimName": name}}, {"name": "auth", "secret": {"secretName": note "name" + "-auth"}}, {"name": "tools", "emptyDir": {}}]}
+    if length of extra > 0
+        perform pg_tools_container into tools
+        spec["initContainers"] = [tools]
+    end
+    perform pg_create with {"apiVersion": "v1", "kind": "Pod", "metadata": meta, "spec": spec}
 end
 
 ritual pg_annotate key_, value
@@ -284,7 +294,12 @@ ritual pg_fence
     perform pg_annotate with "postgres.amae.io/fencedInstances", json of [old]
     perform pg_get with "pods", old into pod
     if length of pod > 0
-        perform pg_patch with "pods", old, {"metadata": {"labels": {"role": "fenced"}}}
+        # A planned switchover keeps the rw label until the old primary has
+        # stopped: replicas stream through the rw Service, and taking the label
+        # first cuts them off before they receive the shutdown checkpoint.
+        if st["requestedPrimary"] == ""
+            perform pg_patch with "pods", old, {"metadata": {"labels": {"role": "fenced"}}}
+        end
         perform field with pod, "status", {} into pod_status
         perform field with pod_status, "phase", "" into pod_stage
         if pod_stage == "Failed" or pod_stage == "Succeeded" or pod_stage == "Pending"
@@ -294,12 +309,13 @@ ritual pg_fence
         end
         # The on-disk fence survives container restarts. Never force-delete an
         # unreachable server: removing an API object is not proof it stopped.
-        let script = "touch /data/fenced; if pg_ctl -D $PGDATA status >/dev/null 2>&1; then "
+        let script = "printf %s \"$POD_UID\" > /data/fenced; if pg_ctl -D $PGDATA status >/dev/null 2>&1; then "
         if st["requestedPrimary"] != ""
             script = script + "if [ ! -s /data/barrier ]; then printf \"local all all trust\\nhost replication all all scram-sha-256\\nhost all all all reject\\n\" > $PGDATA/pg_hba.conf; pg_ctl -D $PGDATA reload >/dev/null; sleep 1; psql -XAt -v ON_ERROR_STOP=1 -U postgres -c \"SELECT pg_terminate_backend(pid, 5000) FROM pg_stat_activity WHERE backend_type = 'client backend' AND pid <> pg_backend_pid()\" >/dev/null; test \"$(psql -XAt -v ON_ERROR_STOP=1 -U postgres -c \"SELECT count(*) FROM pg_stat_activity WHERE backend_type = 'client backend' AND pid <> pg_backend_pid()\")\" = 0; psql -XAt -v ON_ERROR_STOP=1 -U postgres -c CHECKPOINT >/dev/null; psql -XAt -v ON_ERROR_STOP=1 -U postgres -c 'SELECT pg_current_wal_flush_lsn()' > /data/barrier.tmp; mv /data/barrier.tmp /data/barrier; fi; "
         end
         script = script + "pg_ctl -D $PGDATA -m fast -t 8 -w stop >/dev/null; fi; if pg_ctl -D $PGDATA status >/dev/null 2>&1; then exit 1; fi; if [ -s /data/barrier ]; then cat /data/barrier; fi"
         perform pg_act with old, script into barrier
+        perform pg_patch with "pods", old, {"metadata": {"labels": {"role": "fenced"}}}
         if st["requestedPrimary"] != ""
             if barrier == ""
                 give back 0
@@ -417,6 +433,406 @@ ritual pg_rebuild
     end
 end
 
+ritual pg_wait_reason reason, message
+    let st = note "st"
+    perform field with st, "conditions", [] into conditions
+    if length of conditions > 0 and conditions[1]["reason"] == reason and conditions[1]["message"] == message
+        give back 0
+    end
+    perform stamp_of with now into stamp
+    st["conditions"] = [{"type": "Ready", "status": "False", "reason": reason, "message": message, "lastTransitionTime": stamp}]
+    perform pg_save with st
+end
+
+ritual pg_tools_image
+    let object = note "object"
+    perform field with object["spec"], "backup", {} into conf
+    let fallback = "rclone/rclone:1.71.2"
+    if world "PG_TOOLS_IMAGE" != ""
+        fallback = world "PG_TOOLS_IMAGE"
+    end
+    perform field with conf, "toolsImage", fallback into tools_image
+    give back tools_image
+end
+
+# The init container copies the static rclone binary next to PostgreSQL.
+ritual pg_tools_container
+    perform pg_tools_image into tools_image
+    give back {"name": "tools", "image": tools_image, "command": ["cp", "/usr/local/bin/rclone", "/tools/rclone"], "volumeMounts": [{"name": "tools", "mountPath": "/tools"}], "resources": {"requests": {"cpu": "10m", "memory": "32Mi"}, "limits": {"memory": "256Mi"}}}
+end
+
+# rclone reads a remote named <remote> from RCLONE_CONFIG_<REMOTE>_* variables.
+ritual pg_s3_env remote, s3
+    let prefix = "RCLONE_CONFIG_" + remote + "_"
+    perform field with s3, "region", "us-east-1" into zone_
+    let secret = s3["secret"]
+    give back [{"name": prefix + "TYPE", "value": "s3"}, {"name": prefix + "PROVIDER", "value": "Other"}, {"name": prefix + "ENDPOINT", "value": s3["endpoint"]}, {"name": prefix + "REGION", "value": zone_}, {"name": prefix + "FORCE_PATH_STYLE", "value": "true"}, {"name": prefix + "ACCESS_KEY_ID", "valueFrom": {"secretKeyRef": {"name": secret, "key": "accessKeyId"}}}, {"name": prefix + "SECRET_ACCESS_KEY", "valueFrom": {"secretKeyRef": {"name": secret, "key": "secretAccessKey"}}}]
+end
+
+ritual pg_s3_url remote, s3
+    perform field with s3, "path", "" into path_
+    let url = remote + ":" + s3["bucket"]
+    if path_ != ""
+        url = url + "/" + path_
+    end
+    give back url
+end
+
+# Archive settings for this cluster and, while it bootstraps from a backup,
+# the archive it recovers from.
+ritual pg_s3_settings
+    let object = note "object"
+    let st = note "st"
+    let env = []
+    perform field with object["spec"], "backup", {} into conf
+    perform field with conf, "s3", {} into s3
+    if length of s3 > 0
+        perform pg_s3_env with "DEST", s3 into more
+        perform pg_s3_url with "dest", s3 into url
+        env = more + [{"name": "S3_DEST", "value": url}]
+    end
+    perform field with st, "recoverySource", {} into origin
+    if length of origin > 0
+        perform pg_s3_env with "SRC", origin into more
+        perform pg_s3_url with "src", origin into url
+        env = env + more + [{"name": "RECOVERY_BACKUP", "value": url + "/base/" + origin["backup"]}, {"name": "RECOVERY_WAL", "value": url + "/wal"}]
+        perform field with origin, "targetTime", "" into target_time
+        if target_time != ""
+            env = env + [{"name": "RECOVERY_TARGET_TIME", "value": target_time}]
+        end
+    end
+    give back env
+end
+
+ritual pg_pvc name
+    perform pg_get with "persistentvolumeclaim", name into existing
+    if length of existing > 0
+        give back 0
+    end
+    let object = note "object"
+    perform field with object["spec"], "storage", {} into storage
+    perform field with storage, "size", "1Gi" into size
+    perform field with storage, "storageClass", "" into class_
+    perform field with storage, "reclaimPolicy", "Retain" into policy
+    perform pg_meta with name into meta
+    # Retained volumes outlive the Cluster; only Delete lets the garbage collector take them.
+    if policy != "Delete"
+        remove "ownerReferences" from meta
+    end
+    let spec = {"accessModes": ["ReadWriteOnce"], "resources": {"requests": {"storage": size}}}
+    if class_ != ""
+        spec["storageClassName"] = class_
+    end
+    perform pg_create with {"apiVersion": "v1", "kind": "PersistentVolumeClaim", "metadata": meta, "spec": spec}
+end
+
+# Runs as postgres inside every instance. The volume decides what happens:
+# an empty one is initialized, restored or cloned; a former primary that comes
+# back as a replica is rewound, or cloned again when pg_rewind cannot help.
+ritual pg_boot_script
+    let script = "set -eu\n"
+    script = script + "rc=/tools/rclone\n"
+    script = script + "if [ -e /data/fenced ]; then\n"
+    script = script + "if [ \"`cat /data/fenced`\" = \"$POD_UID\" ]; then exec sleep infinity; fi\n"
+    script = script + "rm -f /data/fenced\n"
+    script = script + "fi\n"
+    script = script + "rm -f /data/barrier /data/barrier.tmp\n"
+    script = script + "if [ -e /data/preparing ]; then rm -rf \"$PGDATA\"; mkdir -m 700 \"$PGDATA\"; rm -f /data/preparing; fi\n"
+    script = script + "wait_rw() { until pg_isready -q -t 2 -h \"$CLUSTER-rw\" -U postgres; do sleep 2; done; }\n"
+    script = script + "clone() { wait_rw; rm -rf /data/backup; pg_basebackup -h \"$CLUSTER-rw\" -U postgres -D /data/backup -R -X stream --checkpoint=fast; rm -rf \"$PGDATA\"; mv /data/backup \"$PGDATA\"; chmod 700 \"$PGDATA\"; }\n"
+    script = script + "if [ ! -s \"$PGDATA/PG_VERSION\" ]; then\n"
+    script = script + "if [ \"$ROLE\" = replica ]; then clone\n"
+    script = script + "elif [ -n \"${RECOVERY_BACKUP:-}\" ]; then\n"
+    script = script + "touch /data/preparing; rm -f /data/restore-failed\n"
+    script = script + "{ \"$rc\" cat \"$RECOVERY_BACKUP/base.tar.gz\" || touch /data/restore-failed; } | tar xzf - -C \"$PGDATA\"\n"
+    script = script + "test ! -e /data/restore-failed\n"
+    script = script + "rm -f \"$PGDATA/standby.signal\"; touch \"$PGDATA/recovery.signal\"; rm -f /data/preparing\n"
+    script = script + "else\n"
+    script = script + "touch /data/preparing\n"
+    script = script + "initdb -D \"$PGDATA\" --data-checksums --auth-local=trust --auth-host=scram-sha-256 --pwfile=/auth/password\n"
+    script = script + "printf \"host all all all scram-sha-256\\nhost replication all all scram-sha-256\\n\" >> \"$PGDATA/pg_hba.conf\"\n"
+    script = script + "rm -f /data/preparing\n"
+    script = script + "fi\n"
+    script = script + "elif [ \"$ROLE\" = replica ] && [ ! -e \"$PGDATA/standby.signal\" ]; then\n"
+    script = script + "wait_rw\n"
+    script = script + "if ! pg_rewind -D \"$PGDATA\" --source-server=\"host=$CLUSTER-rw user=postgres dbname=postgres connect_timeout=5\" -R; then echo \"pg_rewind failed; cloning a fresh base backup\" >&2; clone; fi\n"
+    script = script + "fi\n"
+    script = script + "grep -q /data/amae.conf \"$PGDATA/postgresql.conf\" || echo \"include_if_exists = '/data/amae.conf'\" >> \"$PGDATA/postgresql.conf\"\n"
+    script = script + "{\n"
+    script = script + "echo \"listen_addresses = '*'\"\n"
+    script = script + "echo \"wal_keep_size = '256MB'\"\n"
+    script = script + "echo \"max_wal_senders = 10\"\n"
+    script = script + "echo \"wal_log_hints = on\"\n"
+    script = script + "if [ -n \"${S3_DEST:-}\" ]; then\n"
+    script = script + "echo \"archive_mode = on\"\n"
+    script = script + "echo \"archive_timeout = 60\"\n"
+    script = script + "echo \"archive_command = '$rc copyto %p $S3_DEST/wal/%f'\"\n"
+    script = script + "echo \"restore_command = '$rc copyto $S3_DEST/wal/%f %p'\"\n"
+    script = script + "fi\n"
+    script = script + "if [ -e \"$PGDATA/recovery.signal\" ] && [ -n \"${RECOVERY_WAL:-}\" ]; then\n"
+    script = script + "echo \"restore_command = '$rc copyto $RECOVERY_WAL/%f %p'\"\n"
+    script = script + "echo \"recovery_target_action = 'promote'\"\n"
+    script = script + "if [ -n \"${RECOVERY_TARGET_TIME:-}\" ]; then target=`echo \"$RECOVERY_TARGET_TIME\" | sed 's/T/ /; s/Z$/+00/'`; echo \"recovery_target_time = '$target'\"; fi\n"
+    script = script + "fi\n"
+    script = script + "} > /data/amae.conf.tmp\n"
+    script = script + "mv /data/amae.conf.tmp /data/amae.conf\n"
+    script = script + "pg_ctl -D \"$PGDATA\" -l /data/postgres.log -t 86400 -w start\n"
+    script = script + "trap 'pg_ctl -D \"$PGDATA\" -m fast -w stop; exit 0' TERM INT\n"
+    script = script + "while :; do sleep 2 & wait $!; done\n"
+    give back script
+end
+
+# Runs in a backup Job: base backup, upload, wait for the last WAL segment.
+ritual pg_backup_script
+    let script = "set -eu\n"
+    script = script + "rc=/tools/rclone\n"
+    script = script + "started=`date -u +%Y-%m-%dT%H:%M:%SZ`\n"
+    script = script + "pg_basebackup -h \"$CLUSTER-rw\" -U postgres -D /work/base -Ft -z -X none --checkpoint=fast -l \"$BACKUP\"\n"
+    script = script + "m=/work/base/backup_manifest\n"
+    script = script + "tl=`sed -n 's/.*\"Timeline\": *\\([0-9]*\\).*/\\1/p' $m | head -n 1`\n"
+    script = script + "begin=`sed -n 's/.*\"Start-LSN\": *\"\\([^\"]*\\)\".*/\\1/p' $m | head -n 1`\n"
+    script = script + "end=`sed -n 's/.*\"End-LSN\": *\"\\([^\"]*\\)\".*/\\1/p' $m | head -n 1`\n"
+    script = script + "names=`psql -h \"$CLUSTER-rw\" -U postgres -XAt -F ' ' -c \"SELECT pg_walfile_name('$begin'), pg_walfile_name('$end')\"`\n"
+    script = script + "hex=`printf %08X \"$tl\"`\n"
+    script = script + "bw=$hex`echo \"$names\" | cut -d ' ' -f 1 | cut -c 9-`\n"
+    script = script + "ew=$hex`echo \"$names\" | cut -d ' ' -f 2 | cut -c 9-`\n"
+    script = script + "\"$rc\" copy /work/base \"$S3_DEST/base/$BACKUP\"\n"
+    script = script + "i=0\n"
+    script = script + "until \"$rc\" lsf \"$S3_DEST/wal/$ew\" 2>/dev/null | grep -q .; do i=`expr $i + 1`; if [ $i -ge 150 ]; then echo \"WAL $ew was not archived\" >&2; exit 1; fi; sleep 2; done\n"
+    script = script + "stopped=`date -u +%Y-%m-%dT%H:%M:%SZ`\n"
+    script = script + "printf '{\"startedAt\":\"%s\",\"stoppedAt\":\"%s\",\"beginLSN\":\"%s\",\"endLSN\":\"%s\",\"beginWal\":\"%s\",\"endWal\":\"%s\",\"timeline\":%s}' \"$started\" \"$stopped\" \"$begin\" \"$end\" \"$bw\" \"$ew\" \"$tl\" | tee /dev/termination-log\n"
+    give back script
+end
+
+ritual pg_password name
+    perform pg_act with name, "echo \"ALTER ROLE postgres PASSWORD :'pw'\" | psql -XAtq -v ON_ERROR_STOP=1 -U postgres -d postgres -v pw=\"$PGPASSWORD\"" into unused
+end
+
+# A new Cluster bootstraps from a completed Backup; its archive location is
+# copied into the journal, so the Backup may go away once recovery started.
+ritual pg_recovery_ready
+    let object = note "object"
+    let st = note "st"
+    perform field with object["spec"], "bootstrap", {} into bootstrap
+    perform field with bootstrap, "recovery", {} into recovery
+    if length of recovery == 0
+        give back 1
+    end
+    perform field with st, "recoverySource", {} into known
+    if length of known > 0
+        give back 1
+    end
+    let wanted = recovery["backup"]["name"]
+    perform pg_get with "backups.postgres.amae.io", wanted into backup
+    perform field with backup, "status", {} into bs
+    perform field with bs, "phase", "" into stage
+    if stage != "Completed"
+        perform pg_wait_reason with "RecoveryPending", "waiting for Backup " + wanted + " to complete"
+        give back 0
+    end
+    let origin = bs["destination"]
+    perform field with recovery, "targetTime", "" into target_time
+    perform field with bs, "stoppedAt", "" into stopped
+    if target_time != "" and length of target_time == 20 and length of stopped == 20 and target_time < stopped
+        perform pg_wait_reason with "RecoveryRejected", "targetTime " + target_time + " is before Backup " + wanted + " finished at " + stopped
+        give back 0
+    end
+    perform field with object["spec"], "backup", {} into conf
+    perform field with conf, "s3", {} into own
+    if length of own > 0
+        perform pg_s3_url with "x", own into mine
+        perform pg_s3_url with "x", origin into theirs
+        if mine == theirs and own["endpoint"] == origin["endpoint"]
+            perform pg_wait_reason with "RecoveryRejected", "spec.backup.s3 must differ from the archive of Backup " + wanted
+            give back 0
+        end
+    end
+    origin["backup"] = wanted
+    origin["targetTime"] = target_time
+    st["recoverySource"] = origin
+    perform pg_save with st
+    give back 1
+end
+
+ritual pg_backup_status name, body
+    perform pg_guard
+    perform kubectl_telling with "patch backups.postgres.amae.io " + name + " -n " + note "ns" + " --subresource=status --type=merge --patch-file=/dev/stdin --request-timeout=10s", json of {"status": body} into unused
+end
+
+ritual pg_backup_job backup
+    let object = note "object"
+    let s3 = object["spec"]["backup"]["s3"]
+    let name = backup["metadata"]["name"]
+    perform pg_s3_env with "DEST", s3 into env
+    perform pg_s3_url with "dest", s3 into url
+    env = env + [{"name": "S3_DEST", "value": url}, {"name": "CLUSTER", "value": note "name"}, {"name": "BACKUP", "value": name}, {"name": "PGPASSWORD", "valueFrom": {"secretKeyRef": {"name": note "name" + "-auth", "key": "password"}}}]
+    perform pg_backup_script into script
+    perform pg_tools_container into tools
+    let labels = {"postgres.amae.io/cluster": note "name", "postgres.amae.io/backup": name}
+    let meta = {"name": name + "-backup", "namespace": note "ns", "labels": labels, "ownerReferences": [{"apiVersion": "postgres.amae.io/v1", "kind": "Backup", "name": name, "uid": backup["metadata"]["uid"]}]}
+    let container = {"name": "backup", "image": object["spec"]["image"], "command": ["sh", "-ec", script], "env": env, "volumeMounts": [{"name": "tools", "mountPath": "/tools"}, {"name": "work", "mountPath": "/work"}], "resources": {"requests": {"cpu": "50m", "memory": "64Mi"}, "limits": {"memory": "256Mi"}}}
+    perform pg_create with {"apiVersion": "batch/v1", "kind": "Job", "metadata": meta, "spec": {"backoffLimit": 1, "activeDeadlineSeconds": 3600, "template": {"metadata": {"labels": labels}, "spec": {"restartPolicy": "Never", "initContainers": [tools], "containers": [container], "volumes": [{"name": "tools", "emptyDir": {}}, {"name": "work", "emptyDir": {}}]}}}}
+end
+
+# Pending -> Running (the Job exists) -> Completed or Failed. A Job starts only
+# while the Cluster is Healthy; the Job's termination message carries the WAL range.
+ritual pg_backup_one backup
+    let name = backup["metadata"]["name"]
+    perform field with backup, "status", {} into bs
+    perform field with bs, "phase", "" into stage
+    if stage == "Completed" or stage == "Failed"
+        give back 0
+    end
+    let object = note "object"
+    perform field with object["spec"], "backup", {} into conf
+    perform field with conf, "s3", {} into s3
+    if length of s3 == 0
+        perform pg_backup_status with name, {"phase": "Failed", "message": "Cluster " + note "name" + " has no spec.backup.s3"}
+        give back 0
+    end
+    perform pg_get with "jobs.batch", name + "-backup" into job
+    if length of job == 0
+        if stage == "Running"
+            perform pg_backup_status with name, {"phase": "Failed", "message": "the backup Job disappeared"}
+            give back 0
+        end
+        let st = note "st"
+        if st["phase"] == "Healthy"
+            perform pg_backup_job with backup
+        end
+        give back 0
+    end
+    if stage == ""
+        perform field with s3, "path", "" into path_
+        perform field with s3, "region", "" into zone_
+        perform pg_backup_status with name, {"phase": "Running", "cluster": note "name", "job": name + "-backup", "backupPath": "base/" + name, "destination": {"endpoint": s3["endpoint"], "bucket": s3["bucket"], "path": path_, "region": zone_, "secret": s3["secret"]}}
+        give back 0
+    end
+    perform pg_json with "[.status.conditions[]? | select(.status == \"True\") | .type] | if index(\"Complete\") then \"Complete\" elif index(\"Failed\") then \"Failed\" else \"\" end", job into outcome
+    if outcome == "Failed"
+        perform pg_backup_status with name, {"phase": "Failed", "message": "the backup Job failed; see kubectl logs job/" + name + "-backup"}
+        give back 0
+    end
+    if outcome == "Complete"
+        perform kubectl with "get pods -n " + note "ns" + " -l batch.kubernetes.io/job-name=" + name + "-backup -o json --request-timeout=10s" into raw
+        perform pg_json with "[.items[].status.containerStatuses[]? | select(.name == \"backup\") | .state.terminated | select(. != null and .exitCode == 0) | .message][0] // \"\"", meaning of raw into message
+        if message == ""
+            perform pg_backup_status with name, {"phase": "Failed", "message": "the backup Job finished without reporting its WAL range"}
+            give back 0
+        end
+        let result = meaning of message
+        result["phase"] = "Completed"
+        perform pg_backup_status with name, result
+    end
+end
+
+# Scheduled backups are ordinary Backup objects named after their minute.
+# Missed runs are not made up: the next one counts from the present minute.
+ritual pg_schedule
+    let object = note "object"
+    let st = note "st"
+    perform field with object["spec"], "backup", {} into conf
+    perform field with conf, "schedule", "" into schedule
+    if schedule == "" or st["phase"] != "Healthy"
+        give back 0
+    end
+    perform cron_parse with schedule into parsed
+    if length of parsed == 0
+        cry "postgres: invalid spec.backup.schedule " + schedule
+        give back 0
+    end
+    let at = whole of now
+    perform field with st, "lastScheduledBackup", 0 into last
+    if last == 0
+        st["lastScheduledBackup"] = at / 60 * 60
+        perform pg_save with st
+        give back 0
+    end
+    perform cron_next with parsed, last into due
+    if due == 0 or due > at
+        give back 0
+    end
+    perform stamp_of with due into stamp
+    let name = note "name" + "-" + part 1 4 of stamp + part 6 7 of stamp + part 9 10 of stamp + part 12 13 of stamp + part 15 16 of stamp
+    perform pg_get with "backups.postgres.amae.io", name into existing
+    if length of existing == 0
+        perform pg_create with {"apiVersion": "postgres.amae.io/v1", "kind": "Backup", "metadata": {"name": name, "namespace": note "ns", "labels": {"postgres.amae.io/cluster": note "name", "postgres.amae.io/scheduled": "true"}}, "spec": {"cluster": {"name": note "name"}}}
+    end
+    st = note "st"
+    st["lastScheduledBackup"] = at / 60 * 60
+    perform pg_save with st
+end
+
+ritual pg_backups
+    perform kubectl with "get backups.postgres.amae.io -n " + note "ns" + " -o json --request-timeout=10s" into raw
+    let items = (meaning of raw)["items"]
+    let i = 1
+    while i <= length of items
+        perform field with items[i]["spec"], "cluster", {} into owner
+        perform field with owner, "name", "" into owner_name
+        if owner_name == note "name"
+            endure
+                perform pg_backup_one with items[i]
+            when it hurts as pain
+                cry "postgres backup " + items[i]["metadata"]["name"] + ": " + pain
+            end
+        end
+        recall items
+        i = i + 1
+    end
+    perform pg_schedule
+end
+
+# A minor upgrade: replicas one at a time, then a planned switchover to the
+# most advanced replica, after which rebuilding recreates the old primary.
+ritual pg_upgrade items
+    let object = note "object"
+    let st = note "st"
+    let image = object["spec"]["image"]
+    let stale = ""
+    let primary_stale = 0
+    let all_ready = 1
+    let i = 1
+    while i <= length of items
+        let item = items[i]
+        if not item["ready"]
+            all_ready = 0
+        end
+        perform pg_get with "pods", item["name"] into pod
+        if length of pod > 0 and pod["spec"]["containers"][1]["image"] != image
+            if item["name"] == st["currentPrimary"]
+                primary_stale = 1
+            else
+                if stale == ""
+                    stale = item["name"]
+                end
+            end
+        end
+        recall items image stale primary_stale all_ready st
+        i = i + 1
+    end
+    if stale == "" and not primary_stale
+        if part 1 9 of st["phase"] == "Upgrading"
+            perform pg_phase with "Healthy"
+        end
+        give back 0
+    end
+    if not all_ready
+        give back 1
+    end
+    if stale != ""
+        perform pg_phase with "Upgrading: " + stale
+        perform pg_do with "delete pod " + stale + " --wait=false" into unused
+        give back 1
+    end
+    perform pg_choose with items, "" into candidate
+    if length of candidate == 0
+        give back 1
+    end
+    perform pg_begin with items, candidate["name"]
+    give back 1
+end
+
 ritual pg_reconcile object
     note "object" = object
     note "name" = object["metadata"]["name"]
@@ -427,6 +843,12 @@ ritual pg_reconcile object
         perform pg_save with {"phase": "Initializing", "currentPrimary": note "name" + "-1", "targetPrimary": "", "unhealthySince": 0}
         give back 0
     end
+    endure
+        perform pg_backups
+    when it hurts as pain
+        cry "postgres backups: " + pain
+    end
+    st = note "st"
     let stage = st["phase"]
     if stage == "Failover: fencing"
         perform pg_fence
@@ -446,11 +868,18 @@ ritual pg_reconcile object
     end
     perform pg_resources
     if stage == "Initializing"
-        perform pg_pod with st["currentPrimary"], st["currentPrimary"]
-        perform pg_probe with st["currentPrimary"] into primary
-        if not primary["ready"]
+        perform pg_recovery_ready into recovery_ready
+        if not recovery_ready
             give back 0
         end
+        st = note "st"
+        perform pg_pod with st["currentPrimary"], st["currentPrimary"]
+        perform pg_probe with st["currentPrimary"] into primary
+        # A recovering primary is still in recovery: replicas wait for promotion.
+        if not primary["ready"] or primary["role"] != "primary"
+            give back 0
+        end
+        perform pg_password with st["currentPrimary"]
         let i = 2
         while i <= object["spec"]["instances"]
             perform pg_pod with note "name" + "-" + i, st["currentPrimary"]
@@ -480,6 +909,12 @@ ritual pg_reconcile object
             st["unhealthySince"] = whole of now
             perform pg_save with st
         end
+        perform pg_choose with items, "" into candidate
+        if length of candidate == 0
+            # Nothing to fail over to: bring the primary back on its own volume.
+            perform pg_pod with st["currentPrimary"], st["currentPrimary"]
+            give back 0
+        end
         if now - st["unhealthySince"] >= note "delay"
             perform pg_begin with items, ""
         end
@@ -498,6 +933,11 @@ ritual pg_reconcile object
     perform stamp_of with now into stamp
     st["conditions"] = [{"type": "Ready", "status": "True", "reason": "PrimaryReady", "message": st["currentPrimary"], "lastTransitionTime": stamp}]
     perform pg_save with st
+    perform pg_upgrade with items into busy
+    if busy
+        give back 0
+    end
+    object = note "object"
     perform annotation with object, "postgres.amae.io/switchover-to" into requested
     perform field with object["spec"], "primary", requested into requested
     if requested != "" and requested != st["currentPrimary"]
