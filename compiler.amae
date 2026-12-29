@@ -45,10 +45,16 @@ ritual out_case text
 end
 
 # Where a line is: "line 7", or "line 7 of kube.amae" for a learned file.
+# A program that learns names its own file too ("main file"), so that no
+# line number can be read as a line of another file.
 ritual where j
     let place_name = "line " + note ("ln " + j)
     if note ("lf " + j) != ""
         place_name = place_name + " of " + note ("lf " + j)
+    else
+        if note "main file" != ""
+            place_name = place_name + " of " + note "main file"
+        end
     end
     give back place_name
 end
@@ -220,6 +226,9 @@ end
 
 ritual lex_where
     if note "lexfile" == ""
+        if note "main file" != ""
+            give back "line " + note "lxn" + " of " + note "main file"
+        end
         give back "line " + note "lxn"
     end
     give back "line " + note "lxn" + " of " + note "lexfile"
@@ -593,7 +602,7 @@ end
 # Where a line is, with the name of the program's own file when tc gives it.
 ritual fade_where j
     perform where with j into at
-    if note ("lf " + j) == "" and world "AMAE_SOURCE" != ""
+    if note ("lf " + j) == "" and note "main file" == "" and world "AMAE_SOURCE" != ""
         at = at + " of " + world "AMAE_SOURCE"
     end
     give back at
@@ -2457,6 +2466,7 @@ ritual finish_unit
         decl = "D_RITUAL"
     end
     let u2 = note "u"
+    note ("file of " + u2) = note "ufile"
     let origin = "0"
     if note "ufile" != ""
         perform cquote with note "ufile" into quoted
@@ -2545,7 +2555,7 @@ ritual declaration
         note "j" = j + 1
         give back 0
     end
-    note "ufile" = note ("lf " + j)
+    perform unit_file with j
     let decl = ""
     perform is_word with "soul" into yes
     if yes
@@ -3025,7 +3035,11 @@ ritual meet_the_author
         let i = 1
         while i <= length of reads
             if place of reads[i][1] in note ("as " + u) == 0
-                perform refuse with "amae: line " + reads[i][2] + ": " + note ("name of " + u) + " reads " + reads[i][1] + ", which it never remembers"
+                let read_at = "line " + reads[i][2]
+                if note ("file of " + u) != ""
+                    read_at = read_at + " of " + note ("file of " + u)
+                end
+                perform refuse with "amae: " + read_at + ": " + note ("name of " + u) + " reads " + reads[i][1] + ", which it never remembers"
             end
             i = i + 1
             recall reads u
@@ -3141,6 +3155,33 @@ end
 # rebuild only once it is forgiven; the forgiven wound becomes a scar of the
 # next generation. A compiler that has not been rebuilt for a long time has
 # faded, and compiles nothing but its own heart.
+# A program that learns a file is merged with it, so its own lines are named
+# with its file (AMAE_SOURCE, which tc gives) in every message, at compile
+# time and at run time, as the lines of a learned file are.
+ritual name_main_file
+    note "main file" = ""
+    if world "AMAE_SOURCE" == ""
+        give back 0
+    end
+    let i = 1
+    while i <= note "src"
+        if words of note ("src " + i) > 1 and word 1 of note ("src " + i) == "learn"
+            note "main file" = world "AMAE_SOURCE"
+            give back 0
+        end
+        i = i + 1
+    end
+end
+
+# The file a declaration on line j belongs to: a learned file, the program's
+# own named file, or "" for a program that does not name it.
+ritual unit_file j
+    note "ufile" = note ("lf " + j)
+    if note "ufile" == ""
+        note "ufile" = note "main file"
+    end
+end
+
 ritual before_compiling
     note "core" = 0
     note "wounding" = 0
@@ -3236,6 +3277,7 @@ soul compiler
     end
 
     perform before_compiling
+    perform name_main_file
     note "n" = 1
     note "main" = note "src"
     while note "n" <= note "main"

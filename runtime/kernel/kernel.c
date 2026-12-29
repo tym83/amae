@@ -157,10 +157,11 @@ void kl_fault_report(uint64_t vector, uint64_t rip, uint64_t address) {
     char b[200];
     Cpu *c = has_cpu() ? me() : 0;
     int n = amae_snprintf(b, sizeof b,
-            "FAULT kernel=relations cpu=%d vector=%llu rip=%llx address=%llx soul=%s line=%d\n",
+            "FAULT kernel=relations cpu=%d vector=%llu rip=%llx address=%llx soul=%s line=%d%s%s\n",
                           c ? c->slot : -1, (unsigned long long)vector, (unsigned long long)rip,
                           (unsigned long long)address, c && c->soul ? c->soul : "-",
-                                  c ? c->line_no : 0);
+                                  c ? c->line_no : 0, c && c->line_file ? " file=" : "",
+                                  c && c->line_file ? c->line_file : "");
     line(b, (size_t)n);
 }
 

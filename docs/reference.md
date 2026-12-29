@@ -1019,6 +1019,20 @@ mistake in a learned file names it: `line 7 of kube.amae, s: …`. The
 learned files are part of the program's source, and so of the history of its
 runs.
 
+A program that learns a file names its own file in every message as well,
+because a bare line number could then be read as a line of either file. When
+`prog.amae` learns `kube.amae`, a run-time error on line 12 of the program
+reads `amae: line 12 of prog.amae, s: …`, one on line 7 of the library reads
+`amae: line 7 of kube.amae, s: …`, and compile-time mistakes and warnings
+are named the same way. The line is always the line in that file, not in
+the merged program. The program's file name comes from `AMAE_SOURCE`, which
+`bin/tc` sets to the name of the source file; a build that pipes the program
+into `build/tc-core` should set it too, or the program's own lines stay
+unnamed (`line 12, s: …`) while the library's are still named. A program
+that learns nothing keeps the short form `line 12, s: …`. The messages are
+the same on every platform that prints them (hosted, bare and wasm); the
+kernel platform's fault report carries the file as `line=12 file=kube.amae`.
+
 ## Regions, ports and C functions
 
 An operating-system kernel written in Amae has to read memory it did not

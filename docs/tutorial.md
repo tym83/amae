@@ -787,7 +787,9 @@ sc
 rituals of another file, as if they were written in the program. The file is
 looked for next to the program, then in the library, `lib/`. A file learned
 twice is learned once, and a mistake in it is reported with its own name:
-`amae: line 3 of words.amae: expected 'of'`.
+`amae: line 3 of words.amae: expected 'of'`. Once a program learns a file,
+its own lines are named too, `amae: line 9 of greet.amae, ana: …`, so that a
+line number always belongs to one file and counts the lines of that file.
 
 ## 17. Feelings that happen
 

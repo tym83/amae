@@ -807,6 +807,8 @@ sc
 один раз, а об ошибке в нём сообщают под его собственным именем:
 `amae: line 3 of words.amae: expected 'of'`.
 
+<!-- TODO ru: 16. Learning, the program's own lines are named once it learns a file -->
+
 ## 17. Чувства случаются
 
 ```amae

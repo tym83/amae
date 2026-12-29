@@ -173,4 +173,4 @@ void pf_entered(World *w) { (void)w; }
 void pf_beat(void) {}
 void pf_released(const PfGrant *region, uint64_t offset) { (void)region; (void)offset; }
 size_t pf_bulk_piece(void) { return 0; }
-void pf_step(const char *soul, int line) { (void)soul; (void)line; }
+void pf_step(const char *soul, int line, const char *file) { (void)soul; (void)line; (void)file; }
