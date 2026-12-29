@@ -109,7 +109,7 @@ ritual acme_get resource, name, ns
 end
 
 ritual acme_apply body
-    perform acme_json with ".metadata.ownerReferences //= [] | .metadata.ownerReferences |= map(.controller = true)", body into raw
+    perform acme_json with ".metadata.ownerReferences //= [] | .metadata.ownerReferences |= map(.controller = true | if has(\"blockOwnerDeletion\") then .blockOwnerDeletion = true else . end)", body into raw
     perform acme_kubectl_telling with "apply --server-side --validate=false --field-manager=amae-acme -f -", raw into said
     give back meaning of "{}"
 end

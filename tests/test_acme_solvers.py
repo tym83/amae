@@ -72,6 +72,7 @@ elif args[0]=='apply':
  x['metadata'].setdefault('generation',old.get('metadata',{}).get('generation',1))
  if 'status' in old: x['status']=old['status']
  for owner in x['metadata'].get('ownerReferences',[]): assert owner['controller'] is True
+ for owner in x['metadata'].get('ownerReferences',[]): assert owner.get('blockOwnerDeletion', True) is True, owner
  s['objects'][k]=x; s.setdefault('writes',[]).append(x); out(x)
 elif args[0]=='patch':
  assert '--subresource=status' in args
