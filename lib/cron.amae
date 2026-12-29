@@ -162,4 +162,3 @@ ritual cron_next parsed, after_
     end
     give back 0
 end
-

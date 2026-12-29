@@ -873,8 +873,6 @@ waits for expiry. API failures retry without skipping the recorded step.
 `tests/test_postgres.py` uses persistent fake kubectl state and lost replies
 after individual steps to exercise restart, fencing and leadership failures,
 and covers volumes, backups, schedules, recovery and upgrades on the same fake.
-Recordings of the live stand scenarios are in
-[logs/postgres/casts](logs/postgres/casts).
 
 ### Helm releases and fluxcd/pkg#934
 

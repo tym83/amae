@@ -447,4 +447,3 @@ class Postgres(DurableCases, unittest.TestCase):
         s=initial(); s['pods']['demo-1']['status']['phase']='Failed'; self.write(s)
         self.once(); s=self.finish()
         self.assertLess(s['actions'].index('delete-pod'),s['actions'].index('promote'))
-
