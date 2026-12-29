@@ -13,6 +13,7 @@ rules:
   - acme.amae.io
   resources:
   - issuers
+  - clusterissuers
   - certificates
   - orders
   - challenges
@@ -24,7 +25,14 @@ rules:
 - apiGroups:
   - acme.amae.io
   resources:
+  - certificates
+  verbs:
+  - delete
+- apiGroups:
+  - acme.amae.io
+  resources:
   - issuers/status
+  - clusterissuers/status
   - certificates/status
   - orders/status
   - challenges/status
@@ -42,6 +50,12 @@ rules:
   - create
   - patch
 - apiGroups:
+  - ''
+  resources:
+  - secrets
+  verbs:
+  - delete
+- apiGroups:
   - apps
   resources:
   - deployments
@@ -49,6 +63,33 @@ rules:
   - get
   - create
   - patch
+- apiGroups:
+  - networking.k8s.io
+  resources:
+  - ingresses
+  verbs:
+  - get
+  - list
+  - create
+  - patch
+  - delete
+- apiGroups:
+  - gateway.networking.k8s.io
+  resources:
+  - httproutes
+  verbs:
+  - get
+  - create
+  - patch
+  - delete
+- apiGroups:
+  - apiextensions.k8s.io
+  resources:
+  - customresourcedefinitions
+  resourceNames:
+  - certificates.cert-manager.io
+  verbs:
+  - get
 - apiGroups:
   - ''
   resources:

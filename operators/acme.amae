@@ -1,5 +1,6 @@
-# ACME HTTP-01 reconciler. Protocol/state decisions live in Amae; shell only
-# encodes bytes, signs, makes HTTP requests and constructs typed JSON.
+# ACME reconciler with HTTP-01 and DNS-01 solvers. Protocol and state
+# decisions live in Amae; shell only encodes bytes, signs, makes HTTP and DNS
+# requests and constructs typed JSON.
 written by "amae"
 deterministic
 learn "kube.amae"
@@ -15,6 +16,13 @@ end
 ritual acme_setting name, default_
     if world name != ""
         give back number of world name
+    end
+    give back default_
+end
+
+ritual acme_tool name, default_
+    if world name != ""
+        give back world name
     end
     give back default_
 end
@@ -63,8 +71,37 @@ ritual acme_kubectl_telling what, body
     ask world "echo KubernetesRequestFailed >&2; exit 1" into ignored
 end
 
+# The API group of a Certificate, Issuer or ClusterIssuer: acme.amae.io, or
+# cert-manager.io for objects served in cert-manager's own shape.
+ritual acme_group object
+    perform field with object, "apiVersion", "acme.amae.io/v1" into version
+    if version == "cert-manager.io/v1"
+        give back "cert-manager.io"
+    end
+    give back "acme.amae.io"
+end
+
+ritual acme_resource object
+    let plural = {"Issuer": "issuers", "ClusterIssuer": "clusterissuers", "Certificate": "certificates", "Order": "orders", "Challenge": "challenges"}
+    perform acme_group with object into group_
+    give back plural[object["kind"]] + "." + group_
+end
+
+ritual acme_ns object
+    perform field with object["metadata"], "namespace", "" into ns
+    give back ns
+end
+
+ritual acme_scope ns
+    if ns == ""
+        give back ""
+    end
+    give back " -n " + ns
+end
+
 ritual acme_get resource, name, ns
-    perform acme_kubectl with "get " + resource + " " + name + " -n " + ns + " --ignore-not-found -o json" into raw
+    perform acme_scope with ns into scope
+    perform acme_kubectl with "get " + resource + " " + name + scope + " --ignore-not-found -o json" into raw
     if words of raw == 0
         give back {}
     end
@@ -77,14 +114,27 @@ ritual acme_apply body
     give back meaning of "{}"
 end
 
-ritual acme_child parent, kind_, name, spec
-    let meta = parent["metadata"]
-    let owner = {"apiVersion": parent["apiVersion"], "kind": parent["kind"], "name": meta["name"], "uid": meta["uid"]}
-    give back {"apiVersion": "acme.amae.io/v1", "kind": kind_, "metadata": {"name": name, "namespace": meta["namespace"], "ownerReferences": [owner]}, "spec": spec}
+ritual acme_delete resource, name, ns
+    perform acme_scope with ns into scope
+    perform acme_kubectl with "delete " + resource + " " + name + scope + " --ignore-not-found --wait=false" into said
 end
 
+ritual acme_child_in parent, kind_, name, spec, ns
+    let meta = parent["metadata"]
+    let owner = {"apiVersion": parent["apiVersion"], "kind": parent["kind"], "name": meta["name"], "uid": meta["uid"]}
+    give back {"apiVersion": "acme.amae.io/v1", "kind": kind_, "metadata": {"name": name, "namespace": ns, "ownerReferences": [owner]}, "spec": spec}
+end
+
+ritual acme_child parent, kind_, name, spec
+    perform acme_child_in with parent, kind_, name, spec, parent["metadata"]["namespace"] into child
+    give back child
+end
+
+# Events of cluster-scoped objects (ClusterIssuers) are kept in "default",
+# where Kubernetes keeps them for every cluster-scoped object.
 ritual acme_event object, state_, message
-    let key_ = object["metadata"]["namespace"] + "/" + object["kind"] + "/" + object["metadata"]["name"]
+    perform acme_ns with object into ns
+    let key_ = ns + "/" + object["kind"] + "/" + object["metadata"]["name"]
     let seen = note "events"
     perform field with seen, key_, "" into previous
     if previous == state_ + message
@@ -94,15 +144,19 @@ ritual acme_event object, state_, message
     if state_ == "Failed"
         type_ = "Warning"
     end
+    let about = object
+    if ns == ""
+        about["metadata"]["namespace"] = "default"
+    end
     endure
-        perform tell_event with object, type_, state_, message, "acme"
+        perform tell_event with about, type_, state_, message, "acme"
     when it hurts as pain
         # Event transport must not turn a successful ACME operation into failure.
         cry "acme event queued: " + pain
         let serial = note "eventSerial" + 1
         note "eventSerial" = serial
         let pending = note "pendingEvents"
-        pending[serial] = {"object": object, "type": type_, "state": state_, "message": message}
+        pending[serial] = {"object": about, "type": type_, "state": state_, "message": message}
         note "pendingEvents" = pending
     end
     seen = note "events"
@@ -132,22 +186,49 @@ ritual acme_flush_events
 end
 
 ritual acme_status object, st
-    let resource = object["kind"] + "s.acme.amae.io"
-    ask world "tr '[:upper:]' '[:lower:]'" telling resource into resource
-    perform acme_kubectl_telling with "patch " + resource + " " + object["metadata"]["name"] + " -n " + object["metadata"]["namespace"] + " --subresource=status --type=merge --patch-file=/dev/stdin", json of {"status": st}
+    perform acme_resource with object into resource
+    perform acme_ns with object into ns
+    perform acme_scope with ns into scope
+    perform acme_kubectl_telling with "patch " + resource + " " + object["metadata"]["name"] + scope + " --subresource=status --type=merge --patch-file=/dev/stdin", json of {"status": st}
     perform field with st, "state", "Changed" into state_
     perform field with st, "reason", state_ into message
     perform acme_event with object, state_, message
 end
 
+ritual acme_condition type_, status_, reason, message, generation, stamp
+    give back {"type": type_, "status": status_, "reason": reason, "message": message, "lastTransitionTime": stamp, "observedGeneration": generation}
+end
+
+# Conditions as cert-manager writes them: Ready always, Issuing while an
+# issuance runs (True) or after it failed (False).
 ritual acme_ready cert, st, ready_, reason
     perform acme_clock into at
     perform stamp_of with at into stamp
+    let generation = cert["metadata"]["generation"]
     let condition_reason = reason
+    let message = reason
     if reason == "Failed"
         perform field with st, "reason", reason into condition_reason
+        message = "The certificate request has failed to complete and will be retried: " + condition_reason
     end
-    st["conditions"] = [{"type": "Ready", "status": ready_, "reason": condition_reason, "message": condition_reason, "lastTransitionTime": stamp, "observedGeneration": cert["metadata"]["generation"]}]
+    if reason == "Issued"
+        condition_reason = "Ready"
+        message = "Certificate is up to date and has not expired"
+    end
+    if reason == "Issuing"
+        message = "Issuing certificate as Secret does not exist or is due for renewal"
+    end
+    perform acme_condition with "Ready", ready_, condition_reason, message, generation, stamp into ready_condition
+    let conditions = [ready_condition]
+    if reason == "Issuing"
+        perform acme_condition with "Issuing", "True", "Issuing", message, generation, stamp into issuing
+        put issuing into conditions
+    end
+    if reason == "Failed"
+        perform acme_condition with "Issuing", "False", "Failed", message, generation, stamp into issuing
+        put issuing into conditions
+    end
+    st["conditions"] = conditions
     st["state"] = reason
     if reason != "Failed"
         st["reason"] = reason
@@ -160,16 +241,30 @@ ritual acme_key
     give back pem
 end
 
+ritual acme_private_key cert
+    perform field with cert["spec"], "privateKey", {} into config
+    give back config
+end
+
 # Account signing remains RSA; certificate keys are independently configurable.
 ritual acme_certificate_key cert
-    perform field with cert["spec"], "privateKey", {} into config
+    perform acme_private_key with cert into config
     perform field with config, "algorithm", "RSA" into algorithm
     if algorithm == "RSA"
-        perform acme_key into pem
+        perform field with config, "size", 2048 into size
+        if size != 2048 and size != 3072 and size != 4096
+            ask world "echo UnsupportedPrivateKeySize >&2; exit 1" into ignored
+        end
+        ask world "openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:" + size + " 2>/dev/null" into pem
         give back pem
     end
     if algorithm == "ECDSA"
-        ask world "openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 2>/dev/null" into pem
+        let curves = {"256": "P-256", "384": "P-384", "521": "P-521"}
+        perform field with config, "size", 256 into size
+        if place of size in curves == 0
+            ask world "echo UnsupportedPrivateKeySize >&2; exit 1" into ignored
+        end
+        ask world "openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:" + curves[size] + " 2>/dev/null" into pem
         give back pem
     end
     if algorithm == "Ed25519"
@@ -177,6 +272,26 @@ ritual acme_certificate_key cert
         give back pem
     end
     ask world "echo UnsupportedPrivateKeyAlgorithm >&2; exit 1" into ignored
+end
+
+# The algorithm of an existing key, in the words of spec.privateKey.algorithm.
+ritual acme_key_algorithm pem
+    ask world "t=$(openssl pkey -noout -text 2>/dev/null); case \"$t\" in *ED25519*) printf Ed25519 ;; *'ASN1 OID'*|*NIST*) printf ECDSA ;; *) printf RSA ;; esac" telling pem into algorithm
+    give back algorithm
+end
+
+# rotationPolicy Never keeps the key while it still has the requested
+# algorithm; Always makes a new one for every issuance. cert-manager.io
+# objects default to Always, as cert-manager 1.18 does.
+ritual acme_rotates cert
+    perform acme_private_key with cert into config
+    perform acme_group with cert into group_
+    let default_ = "Never"
+    if group_ == "cert-manager.io"
+        default_ = "Always"
+    end
+    perform field with config, "rotationPolicy", default_ into policy
+    give back policy == "Always"
 end
 
 ritual acme_b64 text
@@ -190,12 +305,31 @@ ritual acme_unb64 text
 end
 
 ritual acme_secret parent, name, data_, type_
-    perform acme_child with parent, "Secret", name, {} into body
+    perform acme_secret_in with parent, name, data_, type_, parent["metadata"]["namespace"]
+end
+
+ritual acme_secret_in parent, name, data_, type_, ns
+    perform acme_child_in with parent, "Secret", name, {}, ns into body
     body["apiVersion"] = "v1"
     remove "spec" from body
     body["data"] = data_
     body["type"] = type_
     perform acme_apply with body
+end
+
+# The value of key `k` of Secret `name`, decoded.
+ritual acme_secret_value ns, ref, default_key
+    perform field with ref, "key", default_key into k
+    perform acme_get with "secrets", ref["name"], ns into secret
+    if length of secret == 0
+        ask world "echo SecretNotFound >&2; exit 1" into ignored
+    end
+    perform field with secret, "data", {} into data_
+    if place of k in data_ == 0
+        ask world "echo SecretKeyNotFound >&2; exit 1" into ignored
+    end
+    perform acme_unb64 with data_[k] into value
+    give back value
 end
 
 # Each HTTP exchange has bounded latency. Never follow redirects with a JWS.
@@ -269,8 +403,8 @@ ritual acme_jwk pem
     give back raw
 end
 
-ritual acme_csr pem, names
-    ask world "set -eu\nx=$(cat); d=$(printf '%s' \"$x\" | jq -r .dir)\nprintf '%s' \"$x\" | jq -rj .pem > \"$d/tls.key\"\nsan=$(printf '%s' \"$x\" | jq -r '.names | map(\"DNS:\"+.) | join(\",\")')\nopenssl req -new -key \"$d/tls.key\" -subj / -addext \"subjectAltName=$san\" -outform DER -out \"$d/csr\"\nopenssl base64 -A -in \"$d/csr\" | tr '+/' '-_' | tr -d '=' " telling json of {"dir": note "work", "pem": pem, "names": names} into raw
+ritual acme_csr pem, names, common_name
+    ask world "set -eu\nx=$(cat); d=$(printf '%s' \"$x\" | jq -r .dir)\nprintf '%s' \"$x\" | jq -rj .pem > \"$d/tls.key\"\nsan=$(printf '%s' \"$x\" | jq -r '.names | map(\"DNS:\"+.) | join(\",\")')\nsubj=$(printf '%s' \"$x\" | jq -r 'if .cn == \"\" then \"/\" else \"/CN=\" + .cn end')\nopenssl req -new -key \"$d/tls.key\" -subj \"$subj\" -addext \"subjectAltName=$san\" -outform DER -out \"$d/csr\"\nopenssl base64 -A -in \"$d/csr\" | tr '+/' '-_' | tr -d '=' " telling json of {"dir": note "work", "pem": pem, "names": names, "cn": common_name} into raw
     give back raw
 end
 
@@ -278,6 +412,46 @@ end
 ritual acme_dates chain
     ask world "set -eu\nexport TZ=UTC\nd=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT HUP INT TERM\ncat > \"$d/cert\"\nopenssl x509 -in \"$d/cert\" -noout -dates > \"$d/dates\"\njq -Rsc 'split(\"\\n\") | map(select(length>0) | split(\"=\")[1] | capture(\"^(?<month>[A-Z][a-z]{2}) +(?<day>[0-9]{1,2}) (?<hour>[0-9]{2}):(?<minute>[0-9]{2}):(?<second>[0-9]{2}) (?<year>[0-9]{4}) GMT$\") | .month as $month | [( .year | tonumber), ([\"Jan\",\"Feb\",\"Mar\",\"Apr\",\"May\",\"Jun\",\"Jul\",\"Aug\",\"Sep\",\"Oct\",\"Nov\",\"Dec\"] | index($month)), (.day | tonumber), (.hour | tonumber), (.minute | tonumber), (.second | tonumber), 0, 0] | mktime) | {start:.[0],finish:.[1]}' < \"$d/dates\" " telling chain into raw
     give back raw
+end
+
+# Go durations as cert-manager writes them ("2160h", "1h30m0s"), and days.
+ritual acme_seconds duration
+    ask world "jq -er 'select(test(\"^([0-9]+(h|m|s|d))+$\")) | [scan(\"([0-9]+)(h|m|s|d)\")] | map((.[0]|tonumber) * ({s:1,m:60,h:3600,d:86400}[.[1]])) | add'" telling json of duration into amount
+    give back number of amount
+end
+
+# ------------------------------------------------------------------ issuers
+
+# An issuer and where its Secrets live: the Issuer's namespace, or for a
+# ClusterIssuer the cluster resource namespace (ACME_CLUSTER_RESOURCE_NAMESPACE,
+# "amaenetes" by default), as cert-manager does with its own namespace.
+ritual acme_issuer_ns issuer
+    if issuer["kind"] == "ClusterIssuer"
+        give back note "clusterNamespace"
+    end
+    give back issuer["metadata"]["namespace"]
+end
+
+ritual acme_issuer_of cert
+    let ref = cert["spec"]["issuerRef"]
+    perform field with ref, "kind", "Issuer" into kind_
+    perform acme_group with cert into default_group
+    perform field with ref, "group", default_group into group_
+    if group_ != "acme.amae.io" and group_ != "cert-manager.io"
+        give back {}
+    end
+    if group_ == "cert-manager.io" and not note "certManager"
+        give back {}
+    end
+    if kind_ == "ClusterIssuer"
+        perform acme_get with "clusterissuers." + group_, ref["name"], "" into issuer
+        give back issuer
+    end
+    if kind_ != "Issuer"
+        give back {}
+    end
+    perform acme_get with "issuers." + group_, ref["name"], cert["metadata"]["namespace"] into issuer
+    give back issuer
 end
 
 # Account registration is idempotent for the persisted key, even after a crash
@@ -291,13 +465,13 @@ ritual acme_account issuer
         give back 0
     end
     note "directory" = meaning of response["body"]
-    let ns = issuer["metadata"]["namespace"]
+    perform acme_issuer_ns with issuer into ns
     let name = config["privateKeySecretRef"]["name"]
     perform acme_get with "secrets", name, ns into secret
     if length of secret == 0
         perform acme_key into pem
         perform acme_b64 with pem into encoded
-        perform acme_secret with issuer, name, {"tls.key": encoded}, "Opaque"
+        perform acme_secret_in with issuer, name, {"tls.key": encoded}, "Opaque", ns
         perform acme_get with "secrets", name, ns into secret
     end
     perform acme_unb64 with secret["data"]["tls.key"] into pem
@@ -315,7 +489,12 @@ ritual acme_account issuer
         note "kid" = kid
         give back 1
     end
-    perform acme_json with ". + {termsOfServiceAgreed:true}", {"contact": ["mailto:" + config["email"]]} into payload
+    let account = {"termsOfServiceAgreed": 1}
+    perform field with config, "email", "" into email
+    if email != ""
+        account["contact"] = ["mailto:" + email]
+    end
+    perform acme_json with ".termsOfServiceAgreed = true", account into payload
     perform acme_post with (note "directory")["newAccount"], payload, 1 into response
     if response["code"] != 200 and response["code"] != 201
         give back 0
@@ -326,14 +505,128 @@ ritual acme_account issuer
     let data_ = secret["data"]
     data_["accountURL"] = encoded
     data_["server"] = server
-    perform acme_secret with issuer, name, data_, "Opaque"
-    perform acme_status with issuer, {"state": "Registered", "uri": note "kid"}
+    perform acme_secret_in with issuer, name, data_, "Opaque", ns
     give back 1
 end
 
-# A separate service per Certificate, shared by all its authorization tokens.
-# DNS/routing must direct the requested names to this service on port 80.
-ritual acme_solver cert, tokens
+# Issuers become Ready once their account is registered, as cert-manager's
+# do; a failed registration is retried with a fixed delay.
+ritual acme_issuer_reconcile issuer
+    perform field with issuer, "status", {} into st
+    perform field with st, "observedGeneration", 0 into seen
+    perform field with st, "state", "" into state_
+    perform field with st, "retryAt", 0 into retry
+    perform acme_clock into at
+    let generation = issuer["metadata"]["generation"]
+    if seen == generation and (state_ == "Registered" or retry > at)
+        give back 0
+    end
+    perform stamp_of with at into stamp
+    perform acme_account with issuer into ok
+    if ok
+        perform field with issuer["spec"]["acme"], "email", "" into email
+        perform acme_condition with "Ready", "True", "ACMEAccountRegistered", "The ACME account was registered with the ACME server", generation, stamp into ready_
+        perform acme_status with issuer, {"state": "Registered", "uri": note "kid", "acme": {"uri": note "kid", "lastRegisteredEmail": email}, "conditions": [ready_], "observedGeneration": generation, "retryAt": 0}
+        give back 1
+    end
+    perform acme_condition with "Ready", "False", "ErrRegisterACMEAccount", "Failed to register ACME account", generation, stamp into ready_
+    perform acme_status with issuer, {"state": "Failed", "reason": "ErrRegisterACMEAccount", "conditions": [ready_], "observedGeneration": generation, "retryAt": at + 60}
+    give back 0
+end
+
+# ------------------------------------------------------------------ solvers
+
+# Pick the solver for one authorization the way cert-manager does: a solver
+# whose selector names the DNS name wins over one whose dnsZones contain it
+# (the longest zone first), which wins over one that matches labels only (the
+# most labels first). A wildcard can only be solved with DNS-01.
+ritual acme_solver_score solver, name, bare, wildcard, labels, offered
+    let type_ = "http-01"
+    if place of "dns01" in solver > 0
+        type_ = "dns-01"
+    else
+        if place of "http01" in solver == 0
+            give back 0 - 1
+        end
+    end
+    if wildcard and type_ != "dns-01"
+        give back 0 - 1
+    end
+    if place of type_ in offered == 0
+        give back 0 - 1
+    end
+    perform field with solver, "selector", {} into sel
+    perform field with sel, "matchLabels", {} into want
+    let label_names = keys of want
+    let score = 0
+    let i = 1
+    while i <= length of label_names
+        let k = label_names[i]
+        if place of k in labels == 0
+            give back 0 - 1
+        end
+        if labels[k] != want[k]
+            give back 0 - 1
+        end
+        score = score + 1
+        recall label_names want labels sel name bare
+        i = i + 1
+    end
+    perform field with sel, "dnsNames", [] into names
+    perform field with sel, "dnsZones", [] into zones
+    if length of names > 0 and place of name in names > 0
+        give back 1000000000 + score
+    end
+    let longest = 0
+    let j = 1
+    while j <= length of zones
+        let zone = zones[j]
+        perform ends_with with bare, "." + zone into below
+        if (bare == zone or below) and length of zone > longest
+            longest = length of zone
+        end
+        recall zones bare longest score names
+        j = j + 1
+    end
+    if longest > 0
+        give back 1000000 + longest * 1000 + score
+    end
+    if length of names > 0 or length of zones > 0
+        give back 0 - 1
+    end
+    give back score
+end
+
+ritual acme_solver_for issuer, cert, auth
+    let solvers = issuer["spec"]["acme"]["solvers"]
+    let bare = auth["identifier"]["value"]
+    perform field with auth, "wildcard", 0 into wildcard
+    let name = bare
+    if wildcard
+        name = "*." + bare
+    end
+    perform field with cert["metadata"], "labels", {} into labels
+    perform acme_json with "[.challenges[].type]", auth into raw
+    let offered = meaning of raw
+    let best = {}
+    let best_score = 0 - 1
+    let i = 1
+    while i <= length of solvers
+        perform acme_solver_score with solvers[i], name, bare, wildcard, labels, offered into score
+        if score > best_score
+            best = {"index": i, "solver": solvers[i]}
+            best_score = score
+        end
+        recall solvers name bare wildcard labels offered best best_score
+        i = i + 1
+    end
+    give back best
+end
+
+# A separate service per Certificate, shared by all its HTTP-01 tokens.
+# Standalone: DNS/routing must direct the requested names to this service on
+# port 80. Ingress and Gateway API solvers route to it as well.
+ritual acme_solver cert, tokens, service_type
     let name = "acme-" + part 1 23 of cert["metadata"]["uid"]
     perform acme_child with cert, "ConfigMap", name, {} into cm
     cm["apiVersion"] = "v1"
@@ -342,6 +635,9 @@ ritual acme_solver cert, tokens
     perform acme_apply with cm
     let labels = {"acme.amae.io/solver": name}
     let spec = {"selector": labels, "ports": [{"port": 80, "targetPort": 8080}]}
+    if service_type != ""
+        spec["type"] = service_type
+    end
     perform acme_child with cert, "Service", name, spec into svc
     svc["apiVersion"] = "v1"
     perform acme_apply with svc
@@ -354,7 +650,189 @@ ritual acme_solver cert, tokens
     deploy["apiVersion"] = "apps/v1"
     perform acme_json with ".spec.template.spec.automountServiceAccountToken = false | .spec.template.spec.containers[0].volumeMounts[0].readOnly = true | .metadata.ownerReferences |= map(.controller = true)", deploy into raw
     perform acme_kubectl_telling with "apply --server-side --validate=false --field-manager=amae-acme -f -", raw
+    give back name
 end
+
+# HTTP-01 through an Ingress of the given class, or through an HTTPRoute
+# attached to the given Gateways. Each routes /.well-known/acme-challenge/
+# <token> of every name to the solver Service; it is removed after the order.
+ritual acme_route cert, group_, index, service
+    let config = group_["solver"]
+    let name = "acme-" + part 1 23 of cert["metadata"]["uid"] + "-" + index
+    let pairs = group_["pairs"]
+    if place of "gatewayHTTPRoute" in config > 0
+        let route = config["gatewayHTTPRoute"]
+        perform field with route, "parentRefs", [] into parents
+        perform field with route, "labels", {} into labels
+        let rules = []
+        let hosts = []
+        let i = 1
+        while i <= length of pairs
+            put {"matches": [{"path": {"type": "Exact", "value": "/.well-known/acme-challenge/" + pairs[i]["token"]}}], "backendRefs": [{"name": service, "port": 80}]} into rules
+            if place of pairs[i]["host"] in hosts == 0
+                put pairs[i]["host"] into hosts
+            end
+            recall pairs rules hosts service labels name cert parents
+            i = i + 1
+        end
+        labels["acme.amae.io/solver"] = name
+        perform acme_child with cert, "HTTPRoute", name, {"parentRefs": parents, "hostnames": hosts, "rules": rules} into object
+        object["apiVersion"] = "gateway.networking.k8s.io/v1"
+        object["metadata"]["labels"] = labels
+        perform acme_apply with object
+        give back "httproutes.gateway.networking.k8s.io/" + name
+    end
+    let ingress = config["ingress"]
+    let spec = {"rules": []}
+    perform field with ingress, "ingressClassName", "" into class_name
+    if class_name != ""
+        spec["ingressClassName"] = class_name
+    end
+    let i = 1
+    while i <= length of pairs
+        let path_ = {"path": "/.well-known/acme-challenge/" + pairs[i]["token"], "pathType": "Exact", "backend": {"service": {"name": service, "port": {"number": 80}}}}
+        let rules = spec["rules"]
+        put {"host": pairs[i]["host"], "http": {"paths": [path_]}} into rules
+        spec["rules"] = rules
+        recall pairs spec service cert name ingress
+        i = i + 1
+    end
+    perform acme_child with cert, "Ingress", name, spec into object
+    object["apiVersion"] = "networking.k8s.io/v1"
+    object["metadata"]["labels"] = {"acme.amae.io/solver": name}
+    perform field with ingress, "class", "" into legacy
+    if legacy != ""
+        object["metadata"]["annotations"] = {"kubernetes.io/ingress.class": legacy}
+    end
+    perform acme_apply with object
+    give back "ingresses.networking.k8s.io/" + name
+end
+
+# DNS-01 providers. Credentials are read from Secrets in the issuer's
+# namespace and handed to curl and nsupdate through files in the private work
+# directory, never on a command line.
+ritual acme_dns_provider solver
+    let dns = solver["dns01"]
+    if place of "rfc2136" in dns > 0
+        give back "rfc2136"
+    end
+    if place of "cloudflare" in dns > 0
+        give back "cloudflare"
+    end
+    if place of "route53" in dns > 0
+        give back "route53"
+    end
+    give back ""
+end
+
+ritual acme_rfc2136 config, ns, fqdn, value, action
+    let tsig = ""
+    perform field with config, "tsigKeyName", "" into key_name
+    if key_name != ""
+        let algorithms = {"HMACMD5": "hmac-md5", "HMACSHA1": "hmac-sha1", "HMACSHA224": "hmac-sha224", "HMACSHA256": "hmac-sha256", "HMACSHA384": "hmac-sha384", "HMACSHA512": "hmac-sha512"}
+        perform field with config, "tsigAlgorithm", "HMACMD5" into algorithm
+        if place of algorithm in algorithms == 0
+            ask world "echo UnsupportedTSIGAlgorithm >&2; exit 1" into ignored
+        end
+        perform acme_secret_value with ns, config["tsigSecretSecretRef"], "" into secret
+        tsig = "key " + algorithms[algorithm] + ":" + key_name + " " + secret + "\n"
+    end
+    write tsig to file (note "work") + "/tsig"
+    perform acme_tool with "ACME_NSUPDATE", "nsupdate" into tool
+    ask world "set -eu\nx=$(cat)\ng() { printf '%s' \"$x\" | jq -r \"$1\"; }\nserver=$(g .server); fqdn=$(g .fqdn); value=$(g .value); action=$(g .action); d=$(g .dir); tool=$(g .tool)\ncase \"$server\" in\n  \\[*\\]:*) host=${server%]:*}; host=${host#[}; port=${server##*]:} ;;\n  \\[*\\]) host=${server#[}; host=${host%]}; port=53 ;;\n  *:*:*) host=$server; port=53 ;;\n  *:*) host=${server%:*}; port=${server##*:} ;;\n  *) host=$server; port=53 ;;\nesac\n{\n  printf 'server %s %s\\n' \"$host\" \"$port\"\n  [ ! -s \"$d/tsig\" ] || cat \"$d/tsig\"\n  if [ \"$action\" = add ]; then printf 'update add %s. 60 TXT \"%s\"\\n' \"$fqdn\" \"$value\"; else printf 'update delete %s. TXT \"%s\"\\n' \"$fqdn\" \"$value\"; fi\n  printf 'send\\n'\n} > \"$d/nsupdate\"\n$tool \"$d/nsupdate\" >&2\n" telling json of {"server": config["nameserver"], "fqdn": fqdn, "value": value, "action": action, "dir": note "work", "tool": tool} into ignored
+    write "" to file (note "work") + "/tsig"
+end
+
+# A curl config line, with the value quoted as curl's -K syntax wants it.
+ritual acme_curl_line option, value
+    ask world "jq -rj '\"\\(.o) = \\(.v | tojson)\\n\"'" telling json of {"o": option, "v": value} into line
+    give back line
+end
+
+ritual acme_cloudflare config, ns, fqdn, value, action
+    let cfg = ""
+    if place of "apiTokenSecretRef" in config > 0
+        perform acme_secret_value with ns, config["apiTokenSecretRef"], "api-token" into token
+        perform acme_curl_line with "header", "Authorization: Bearer " + token into cfg
+    else
+        perform acme_secret_value with ns, config["apiKeySecretRef"], "api-key" into api_key
+        perform acme_curl_line with "header", "X-Auth-Key: " + api_key into cfg
+        perform acme_curl_line with "header", "X-Auth-Email: " + config["email"] into line
+        cfg = cfg + line
+    end
+    write cfg to file (note "work") + "/cloudflare.cfg"
+    perform acme_tool with "ACME_CLOUDFLARE_API", "https://api.cloudflare.com/client/v4" into base
+    endure
+        ask world "set -eu\nx=$(cat)\ng() { printf '%s' \"$x\" | jq -r \"$1\"; }\nbase=$(g .base); fqdn=$(g .fqdn); value=$(g .value); action=$(g .action); d=$(g .dir)\napi() { curl -sS --fail-with-body --connect-timeout 10 --max-time 30 --proto '=http,https' -K \"$d/cloudflare.cfg\" -H 'Content-Type: application/json' \"$@\"; }\ncandidate=${fqdn#_acme-challenge.}\nzone=\"\"\nwhile :; do\n  zone=$(api -G \"$base/zones\" --data-urlencode \"name=$candidate\" | jq -r '.result[0].id // empty')\n  [ -z \"$zone\" ] || break\n  case \"$candidate\" in *.*.*) candidate=${candidate#*.} ;; *) break ;; esac\ndone\n[ -n \"$zone\" ] || { echo \"CloudflareZoneNotFound: $fqdn\" >&2; exit 1; }\nfound=$(api -G \"$base/zones/$zone/dns_records\" --data-urlencode type=TXT --data-urlencode \"name=$fqdn\" | jq -r --arg v \"$value\" '[.result[] | select(.content == $v or .content == (\"\\\"\" + $v + \"\\\"\")) | .id] | join(\" \")')\nif [ \"$action\" = add ]; then\n  if [ -z \"$found\" ]; then\n    jq -cn --arg n \"$fqdn\" --arg v \"$value\" '{type:\"TXT\",name:$n,content:$v,ttl:120}' | api -X POST --data-binary @- \"$base/zones/$zone/dns_records\" > /dev/null\n  fi\nelse\n  for id in $found; do api -X DELETE \"$base/zones/$zone/dns_records/$id\" > /dev/null; done\nfi\nprintf '%s' \"$zone\"\n" telling json of {"base": base, "fqdn": fqdn, "value": value, "action": action, "dir": note "work"} into zone
+    when it hurts as pain
+        write "" to file (note "work") + "/cloudflare.cfg"
+        ask world "echo " + action + "CloudflareRecordFailed >&2; exit 1" into ignored
+    end
+    write "" to file (note "work") + "/cloudflare.cfg"
+end
+
+ritual acme_route53 config, ns, fqdn, value, action
+    perform field with config, "accessKeyID", "" into access_key
+    if place of "accessKeyIDSecretRef" in config > 0
+        perform acme_secret_value with ns, config["accessKeyIDSecretRef"], "access-key-id" into access_key
+    end
+    perform acme_secret_value with ns, config["secretAccessKeySecretRef"], "secret-access-key" into secret_key
+    perform acme_curl_line with "user", access_key + ":" + secret_key into cfg
+    write cfg to file (note "work") + "/route53.cfg"
+    perform field with config, "region", "us-east-1" into region
+    perform field with config, "hostedZoneID", "" into zone
+    perform acme_tool with "ACME_ROUTE53_ENDPOINT", "https://route53.amazonaws.com" into endpoint
+    endure
+        ask world "set -eu\nx=$(cat)\ng() { printf '%s' \"$x\" | jq -r \"$1\"; }\nendpoint=$(g .endpoint); region=$(g .region); zone=$(g .zone); fqdn=$(g .fqdn); value=$(g .value); action=$(g .action); d=$(g .dir)\naws() { curl -sS --fail-with-body --connect-timeout 10 --max-time 30 --proto '=http,https' --aws-sigv4 \"aws:amz:$region:route53\" -K \"$d/route53.cfg\" \"$@\" | tr -d '\\r\\n'; }\nif [ -z \"$zone\" ]; then\n  candidate=${fqdn#_acme-challenge.}\n  while :; do\n    list=$(aws -G \"$endpoint/2013-04-01/hostedzonesbyname\" --data-urlencode \"dnsname=$candidate\" --data-urlencode maxitems=1)\n    first=$(printf '%s' \"$list\" | sed -n 's#.*<HostedZones><HostedZone><Id>\\([^<]*\\)</Id><Name>\\([^<]*\\)</Name>.*#\\1 \\2#p')\n    if [ \"${first#* }\" = \"$candidate.\" ]; then zone=${first%% *}; zone=${zone#/hostedzone/}; break; fi\n    case \"$candidate\" in *.*.*) candidate=${candidate#*.} ;; *) break ;; esac\n  done\n  [ -n \"$zone\" ] || { echo \"Route53ZoneNotFound: $fqdn\" >&2; exit 1; }\nfi\nsets=$(aws -G \"$endpoint/2013-04-01/hostedzone/$zone/rrset\" --data-urlencode \"name=$fqdn.\" --data-urlencode type=TXT --data-urlencode maxitems=1)\nset1=$(printf '%s' \"$sets\" | sed -n 's#.*<ResourceRecordSets><ResourceRecordSet>\\(.*\\)$#\\1#p' | sed 's#</ResourceRecordSet>.*##')\nold=\"\"; ttl=60\ncase \"$set1\" in\n  \"<Name>$fqdn.</Name><Type>TXT</Type>\"*)\n    ttl=$(printf '%s' \"$set1\" | sed -n 's#.*<TTL>\\([0-9]*\\)</TTL>.*#\\1#p')\n    old=$(printf '%s' \"$set1\" | grep -o '<Value>[^<]*</Value>' | sed -e 's#</*Value>##g' -e 's#^\"##' -e 's#\"$##' | sort -u | tr '\\n' ' ') ;;\nesac\nnew=$(for v in $old; do [ \"$v\" = \"$value\" ] || echo \"$v\"; done; [ \"$action\" = delete ] || echo \"$value\")\nnew=$(printf '%s\\n' $new | sed '/^$/d' | sort -u | tr '\\n' ' ')\n[ \"$new\" != \"$old\" ] || { printf '%s' \"$zone\"; exit 0; }\nrecords() { for v in $1; do printf '<ResourceRecord><Value>\"%s\"</Value></ResourceRecord>' \"$v\"; done; }\nchange() { printf '<Change><Action>%s</Action><ResourceRecordSet><Name>%s.</Name><Type>TXT</Type><TTL>%s</TTL><ResourceRecords>%s</ResourceRecords></ResourceRecordSet></Change>' \"$1\" \"$fqdn\" \"$2\" \"$(records \"$3\")\"; }\nif [ -n \"$new\" ]; then changes=$(change UPSERT 60 \"$new\"); else changes=$(change DELETE \"$ttl\" \"$old\"); fi\nprintf '<?xml version=\"1.0\" encoding=\"UTF-8\"?><ChangeResourceRecordSetsRequest xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"><ChangeBatch><Comment>amae-acme</Comment><Changes>%s</Changes></ChangeBatch></ChangeResourceRecordSetsRequest>' \"$changes\" > \"$d/route53.xml\"\naws -X POST -H 'Content-Type: text/xml' --data-binary @\"$d/route53.xml\" \"$endpoint/2013-04-01/hostedzone/$zone/rrset/\" > /dev/null\nprintf '%s' \"$zone\"\n" telling json of {"endpoint": endpoint, "region": region, "zone": zone, "fqdn": fqdn, "value": value, "action": action, "dir": note "work"} into found
+    when it hurts as pain
+        write "" to file (note "work") + "/route53.cfg"
+        ask world "echo " + action + "Route53RecordFailed >&2; exit 1" into ignored
+    end
+    write "" to file (note "work") + "/route53.cfg"
+end
+
+ritual acme_dns spec, ns, action
+    let solver = spec["solver"]
+    perform acme_dns_provider with solver into provider
+    let config = solver["dns01"][provider]
+    if provider == "rfc2136"
+        perform acme_rfc2136 with config, ns, spec["fqdn"], spec["key"], action
+        give back 1
+    end
+    if provider == "cloudflare"
+        perform acme_cloudflare with config, ns, spec["fqdn"], spec["key"], action
+        give back 1
+    end
+    if provider == "route53"
+        perform acme_route53 with config, ns, spec["fqdn"], spec["key"], action
+        give back 1
+    end
+    ask world "echo UnsupportedDNS01Provider >&2; exit 1" into ignored
+end
+
+# The TXT record is visible on every authoritative nameserver of its zone,
+# found through the recursive nameservers (ACME_DNS01_RECURSIVE_NAMESERVERS,
+# or the system's). RFC2136 solvers ask their own nameserver directly;
+# ACME_DNS01_RECURSIVE_ONLY=1 asks only the recursive nameservers.
+ritual acme_propagated spec
+    let servers = []
+    perform acme_dns_provider with spec["solver"] into provider
+    if provider == "rfc2136"
+        servers = [spec["solver"]["dns01"]["rfc2136"]["nameserver"]]
+    end
+    perform acme_json with "split(\",\") | map(select(length > 0))", world "ACME_DNS01_RECURSIVE_NAMESERVERS" into raw
+    perform acme_tool with "ACME_DIG", "dig" into tool
+    let input_ = {"fqdn": spec["fqdn"], "value": spec["key"], "tool": tool, "servers": servers, "recursive": meaning of raw, "recursiveOnly": world "ACME_DNS01_RECURSIVE_ONLY"}
+    ask world "set -eu\nx=$(cat)\ng() { printf '%s' \"$x\" | jq -r \"$1\"; }\nfqdn=$(g .fqdn); value=$(g .value); tool=$(g .tool); servers=$(g '.servers | join(\" \")'); recursive=$(g '.recursive | join(\" \")'); only=$(g .recursiveOnly)\nq() { s=$1; shift\n  case \"$s\" in\n    \\[*\\]:*) h=${s%]:*}; h=${h#[}; p=${s##*]:} ;;\n    *:*:*) h=$s; p=53 ;;\n    *:*) h=${s%:*}; p=${s##*:} ;;\n    *) h=$s; p=53 ;;\n  esac\n  $tool +short +time=3 +tries=2 -p \"$p\" \"@$h\" \"$@\"; }\nr() { if [ -n \"$recursive\" ]; then for s in $recursive; do q \"$s\" \"$@\" && return 0; done; return 1; else $tool +short +time=3 +tries=2 \"$@\"; fi; }\nif [ -z \"$servers\" ] && [ \"$only\" = 1 ]; then servers=${recursive:-system}; fi\nif [ -z \"$servers\" ]; then\n  zone=${fqdn}\n  while [ -n \"$zone\" ]; do\n    soa=$(r \"$zone\" SOA | grep -v '^;' | head -1 || true)\n    case \"$soa\" in *\" \"*) break ;; esac\n    case \"$zone\" in *.*) zone=${zone#*.} ;; *) zone=\"\" ;; esac\n  done\n  [ -n \"$zone\" ] || { printf 0; exit 0; }\n  servers=$(r \"$zone\" NS | sed 's/\\.$//' | tr '\\n' ' ')\n  [ -n \"$servers\" ] || { printf 0; exit 0; }\nfi\nfor s in $servers; do\n  if [ \"$s\" = system ]; then out=$($tool +short +time=3 +tries=2 \"$fqdn\" TXT || true); else out=$(q \"$s\" +norecurse \"$fqdn\" TXT || true); fi\n  printf '%s\\n' \"$out\" | tr -d '\"' | grep -qxF \"$value\" || { printf 0; exit 0; }\ndone\nprintf 1\n" telling json of input_ into seen
+    give back seen == "1"
+end
+
+ritual acme_dns_value key_authorization
+    ask world "openssl dgst -sha256 -binary | openssl base64 -A | tr '+/' '-_' | tr -d '='" telling key_authorization into value
+    give back value
+end
+
+# ------------------------------------------------------------------ orders
 
 ritual acme_failure cert, order, reason
     perform acme_leader into leader
@@ -376,13 +854,22 @@ ritual acme_failure cert, order, reason
         delay = cap
     end
     perform acme_clock into at
+    perform stamp_of with at into stamp
     st["failures"] = failures
+    st["failedIssuanceAttempts"] = failures
+    st["lastFailureTime"] = stamp
     st["retryAt"] = at + delay
     st["reason"] = reason
     if length of order > 0
         perform field with order, "status", {} into ost
+        endure
+            perform acme_cleanup with cert, ost
+        when it hurts as pain
+            cry "acme cleanup: " + pain
+        end
         ost["state"] = "Failed"
         ost["reason"] = reason
+        ost["cleanedUp"] = 1
         perform acme_status with order, ost
     end
     perform acme_ready with cert, st, "False", "Failed"
@@ -406,6 +893,26 @@ ritual acme_poll_later object, st
 end
 
 ritual acme_begin cert, st
+    perform field with st, "orderRef", "" into previous
+    if previous != ""
+        perform acme_get with "orders.acme.amae.io", previous, cert["metadata"]["namespace"] into old
+        if length of old > 0
+            perform field with old, "status", {} into ost
+            perform field with ost, "cleanedUp", 0 into cleaned
+            if not cleaned
+                endure
+                    perform acme_issuer_of with cert into issuer
+                    if length of issuer > 0
+                        perform acme_issuer_ns with issuer into issuer_ns
+                        note "issuerNamespace" = issuer_ns
+                    end
+                    perform acme_cleanup with cert, ost
+                when it hurts as pain
+                    cry "acme cleanup: " + pain
+                end
+            end
+        end
+    end
     perform field with st, "attempt", 0 into attempt
     attempt = attempt + 1
     let name = "acme-" + part 1 23 of cert["metadata"]["uid"] + "-" + attempt
@@ -419,46 +926,144 @@ ritual acme_begin cert, st
     perform acme_ready with cert, st, "False", "Issuing"
 end
 
-ritual acme_challenges cert, order, ost
+# Present one authorization: a Challenge object, and for DNS-01 the TXT
+# record. HTTP-01 tokens are collected and served together afterwards.
+ritual acme_present cert, order, issuer, url, index
+    perform acme_post with url, "", 0 into response
+    if response["code"] != 200
+        give back "AuthorizationRequestFailed"
+    end
+    let auth = meaning of response["body"]
+    perform acme_solver_for with issuer, cert, auth into pick
+    if length of pick == 0
+        give back "NoSolver"
+    end
+    let solver = pick["solver"]
+    let idx = "" + pick["index"]
+    let type_ = "http-01"
+    if place of "dns01" in solver > 0
+        type_ = "dns-01"
+    end
+    perform acme_json with "[.challenges[] | select(.type == \"" + type_ + "\")][0]", auth into raw
+    let challenge = meaning of raw
+    perform field with auth, "wildcard", 0 into wildcard
+    let name = order["metadata"]["name"] + "-" + index
+    let spec = {"url": challenge["url"], "authorizationURL": url, "token": challenge["token"], "dnsName": auth["identifier"]["value"], "keyAuthorization": challenge["token"] + "." + note "thumb", "type": type_, "wildcard": wildcard, "solver": solver, "solverIndex": pick["index"]}
+    if type_ == "dns-01"
+        perform acme_dns_value with spec["keyAuthorization"] into value
+        spec["key"] = value
+        spec["fqdn"] = "_acme-challenge." + spec["dnsName"]
+    end
+    perform acme_child with cert, "Challenge", name, spec into object
+    perform acme_apply with object
+    let children = note "challenges"
+    put name into children
+    note "challenges" = children
+    if auth["status"] == "valid"
+        # A reused authorization presented nothing, so there is nothing to clean up.
+        perform acme_status with object, {"state": "Valid", "authorizationState": auth["status"], "cleanedUp": 1}
+        give back ""
+    end
+    if type_ == "dns-01"
+        perform acme_dns with spec, note "issuerNamespace", "add"
+    else
+        let tokens = note "tokens"
+        tokens[spec["token"]] = spec["keyAuthorization"]
+        note "tokens" = tokens
+        if place of "ingress" in solver["http01"] > 0 or place of "gatewayHTTPRoute" in solver["http01"] > 0
+            let routes = note "routes"
+            perform field with routes, idx, {"solver": solver["http01"], "pairs": []} into group_
+            let pairs = group_["pairs"]
+            put {"host": spec["dnsName"], "token": spec["token"]} into pairs
+            group_["pairs"] = pairs
+            routes[idx] = group_
+            note "routes" = routes
+        end
+    end
+    perform acme_status with object, {"state": "Presented", "authorizationState": auth["status"]}
+    give back ""
+end
+
+ritual acme_challenges cert, order, ost, issuer
     let urls = ost["authorizations"]
     note "tokens" = {}
+    note "routes" = {}
     note "challenges" = []
     let i = 1
     while i <= length of urls
-        perform acme_post with urls[i], "", 0 into response
-        if response["code"] != 200
-            perform acme_failure with cert, order, "AuthorizationRequestFailed"
+        perform acme_present with cert, order, issuer, urls[i], i into failed
+        if failed != ""
+            ost["challenges"] = note "challenges"
+            order["status"] = ost
+            perform acme_failure with cert, order, failed
             give back 0
         end
-        let auth = meaning of response["body"]
-        perform acme_json with "[.challenges[] | select(.type == \"http-01\")][0]", auth into raw
-        let challenge = meaning of raw
-        if length of challenge == 0
-            perform acme_failure with cert, order, "HTTP01Unavailable"
-            give back 0
-        end
-        let name = order["metadata"]["name"] + "-" + i
-        let spec = {"url": challenge["url"], "authorizationURL": urls[i], "token": challenge["token"], "dnsName": auth["identifier"]["value"], "keyAuthorization": challenge["token"] + "." + note "thumb"}
-        perform acme_child with cert, "Challenge", name, spec into object
-        perform acme_apply with object
-        let tokens = note "tokens"
-        tokens[challenge["token"]] = spec["keyAuthorization"]
-        note "tokens" = tokens
-        let children = note "challenges"
-        put name into children
-        note "challenges" = children
-        perform acme_status with object, {"state": "Presented", "authorizationState": auth["status"]}
-        recall cert order ost urls
+        recall cert order ost urls issuer
         i = i + 1
     end
-    perform acme_solver with cert, note "tokens"
+    let objects = []
+    if length of (note "tokens") > 0
+        let service_type = ""
+        let routes = note "routes"
+        let indexes = keys of routes
+        if length of indexes > 0
+            let first_solver = routes[indexes[1]]["solver"]
+            if place of "ingress" in first_solver > 0
+                perform field with first_solver["ingress"], "serviceType", "" into service_type
+            end
+            if place of "gatewayHTTPRoute" in first_solver > 0
+                perform field with first_solver["gatewayHTTPRoute"], "serviceType", "" into service_type
+            end
+        end
+        perform acme_solver with cert, note "tokens", service_type into service
+        let j = 1
+        while j <= length of indexes
+            perform acme_route with cert, routes[indexes[j]], indexes[j], service into made
+            put made into objects
+            recall indexes routes objects service cert
+            j = j + 1
+        end
+    end
     ost["challenges"] = note "challenges"
+    ost["solverObjects"] = objects
     ost["state"] = "Presented"
     # Let the Deployment start and ConfigMap projection become visible.
     perform acme_setting with "ACME_PRESENT_DELAY", 10 into delay
     perform acme_clock into at
     ost["nextPoll"] = at + delay
     perform acme_status with order, ost
+end
+
+# Remove what the order presented: TXT records and Ingress or HTTPRoute
+# solver routes. The standalone Deployment stays until the Certificate goes.
+ritual acme_cleanup cert, ost
+    perform field with ost, "challenges", [] into names
+    let ns = cert["metadata"]["namespace"]
+    perform field with ost, "solverObjects", [] into objects
+    let i = 1
+    while i <= length of names
+        perform acme_get with "challenges.acme.amae.io", names[i], ns into child
+        if length of child > 0
+            perform field with child, "status", {} into cst
+            perform field with cst, "cleanedUp", 0 into cleaned
+            perform field with child["spec"], "type", "http-01" into type_
+            perform field with cst, "state", "" into state_
+            if type_ == "dns-01" and not cleaned
+                perform acme_dns with child["spec"], note "issuerNamespace", "delete"
+                perform acme_status with child, {"state": state_, "cleanedUp": 1}
+            end
+        end
+        recall names ns cert objects
+        i = i + 1
+    end
+    let j = 1
+    while j <= length of objects
+        perform acme_json with "split(\"/\")", objects[j] into raw
+        let pieces = meaning of raw
+        perform acme_delete with pieces[1], pieces[2], ns
+        recall objects ns
+        j = j + 1
+    end
 end
 
 ritual acme_validate cert, order, ost
@@ -485,12 +1090,15 @@ ritual acme_validate cert, order, ost
             else
                 all_valid = 0
                 if cst["state"] == "Presented"
-                    perform acme_post with child["spec"]["url"], "{}", 0 into response
-                    if response["code"] != 200
-                        perform acme_failure with cert, order, "ChallengeResponseFailed"
-                        give back 0
+                    perform acme_ready_to_accept with child into ready_
+                    if ready_
+                        perform acme_post with child["spec"]["url"], "{}", 0 into response
+                        if response["code"] != 200
+                            perform acme_failure with cert, order, "ChallengeResponseFailed"
+                            give back 0
+                        end
+                        perform acme_status with child, {"state": "Processing"}
                     end
-                    perform acme_status with child, {"state": "Processing"}
                 end
             end
         end
@@ -503,9 +1111,64 @@ ritual acme_validate cert, order, ost
     perform acme_poll_later with order, ost
 end
 
+# HTTP-01 challenges are accepted once presented; DNS-01 challenges once
+# their record has propagated to the authoritative nameservers.
+ritual acme_ready_to_accept child
+    perform field with child["spec"], "type", "http-01" into type_
+    if type_ != "dns-01"
+        give back 1
+    end
+    perform acme_propagated with child["spec"] into seen
+    if seen
+        give back 1
+    end
+    perform acme_status with child, {"state": "Presented", "reason": "WaitingForPropagation"}
+    give back 0
+end
+
 ritual acme_check_chain chain, pem, names
-    ask world "set -eu\nx=$(cat); d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT HUP INT TERM\nprintf '%s' \"$x\" | jq -rj .chain > \"$d/chain\"\nprintf '%s' \"$x\" | jq -rj .pem > \"$d/key\"\nopenssl x509 -in \"$d/chain\" -pubkey -noout > \"$d/cert.pub\"\nopenssl pkey -in \"$d/key\" -pubout > \"$d/key.pub\"\ncmp \"$d/cert.pub\" \"$d/key.pub\"\nprintf '%s' \"$x\" | jq -r '.names[]' > \"$d/names\"\nwhile IFS= read -r name; do openssl x509 -in \"$d/chain\" -noout -checkhost \"$name\" > \"$d/check\"; grep -q 'does match certificate' \"$d/check\"; done < \"$d/names\"\nn=$(awk -v d=\"$d\" '/-----BEGIN CERTIFICATE-----/{n++} n {print > (d \"/cert-\" n)} END {print n}' \"$d/chain\")\nlast=\"$d/cert-$n\"\nsubject=$(openssl x509 -in \"$last\" -noout -subject -nameopt RFC2253 | sed 's/^subject=//')\nissuer=$(openssl x509 -in \"$last\" -noout -issuer -nameopt RFC2253 | sed 's/^issuer=//')\nif [ \"$subject\" = \"$issuer\" ] && openssl verify -check_ss_sig -CAfile \"$last\" \"$last\" >/dev/null 2>&1; then cat \"$last\"; fi\n" telling json of {"chain": chain, "pem": pem, "names": names} into root
+    ask world "set -eu\nx=$(cat); d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT HUP INT TERM\nprintf '%s' \"$x\" | jq -rj .chain > \"$d/chain\"\nprintf '%s' \"$x\" | jq -rj .pem > \"$d/key\"\nopenssl x509 -in \"$d/chain\" -pubkey -noout > \"$d/cert.pub\"\nopenssl pkey -in \"$d/key\" -pubout > \"$d/key.pub\"\ncmp \"$d/cert.pub\" \"$d/key.pub\"\nprintf '%s' \"$x\" | jq -r '.names[] | sub(\"^\\\\*\\\\.\"; \"wildcard-check.\")' > \"$d/names\"\nwhile IFS= read -r name; do openssl x509 -in \"$d/chain\" -noout -checkhost \"$name\" > \"$d/check\"; grep -q 'does match certificate' \"$d/check\"; done < \"$d/names\"\nn=$(awk -v d=\"$d\" '/-----BEGIN CERTIFICATE-----/{n++} n {print > (d \"/cert-\" n)} END {print n}' \"$d/chain\")\nlast=\"$d/cert-$n\"\nsubject=$(openssl x509 -in \"$last\" -noout -subject -nameopt RFC2253 | sed 's/^subject=//')\nissuer=$(openssl x509 -in \"$last\" -noout -issuer -nameopt RFC2253 | sed 's/^issuer=//')\nif [ \"$subject\" = \"$issuer\" ] && openssl verify -check_ss_sig -CAfile \"$last\" \"$last\" >/dev/null 2>&1; then cat \"$last\"; fi\n" telling json of {"chain": chain, "pem": pem, "names": names} into root
     give back root
+end
+
+# The key this order signs with: a new one kept beside the order while the
+# issued Secret still holds the old pair, or the Secret's own.
+ritual acme_order_key cert, ost
+    perform field with ost, "keySecret", "" into key_secret
+    let name = cert["spec"]["secretName"]
+    if key_secret != ""
+        name = key_secret
+    end
+    perform acme_get with "secrets", name, cert["metadata"]["namespace"] into secret
+    perform acme_unb64 with secret["data"]["tls.key"] into pem
+    give back pem
+end
+
+ritual acme_secret_annotations cert
+    let ref = cert["spec"]["issuerRef"]
+    perform field with ref, "kind", "Issuer" into kind_
+    perform acme_group with cert into default_group
+    perform field with ref, "group", default_group into group_
+    perform acme_json with "join(\",\")", cert["spec"]["dnsNames"] into raw
+    perform field with cert["spec"], "commonName", "" into common_name
+    give back {"cert-manager.io/certificate-name": cert["metadata"]["name"], "cert-manager.io/issuer-name": ref["name"], "cert-manager.io/issuer-kind": kind_, "cert-manager.io/issuer-group": group_, "cert-manager.io/alt-names": meaning of raw, "cert-manager.io/common-name": common_name}
+end
+
+# renewBefore if set; otherwise 30 days for acme.amae.io and a third of the
+# lifetime for cert-manager.io, as cert-manager does. A renewBefore that is
+# not shorter than the lifetime would renew forever: a third is used then.
+ritual acme_renew_before cert, lifetime
+    perform acme_group with cert into group_
+    let fallback = "720h"
+    if group_ == "cert-manager.io" and lifetime > 0
+        fallback = (lifetime / 3) + "s"
+    end
+    perform field with cert["spec"], "renewBefore", fallback into duration
+    perform acme_seconds with duration into amount
+    if lifetime > 0 and amount >= lifetime
+        give back lifetime / 3
+    end
+    give back amount
 end
 
 ritual acme_finish cert, order, ost, result
@@ -521,7 +1184,9 @@ ritual acme_finish cert, order, ost, result
     let data_ = secret["data"]
     perform acme_b64 with chain into encoded
     data_["tls.crt"] = encoded
-    perform acme_unb64 with data_["tls.key"] into pem
+    perform acme_order_key with cert, ost into pem
+    perform acme_b64 with pem into encoded_key
+    data_["tls.key"] = encoded_key
     perform acme_check_chain with chain, pem, cert["spec"]["dnsNames"] into root
     if place of "ca.crt" in data_ > 0
         remove "ca.crt" from data_
@@ -531,26 +1196,96 @@ ritual acme_finish cert, order, ost, result
         data_["ca.crt"] = encoded
     end
     # Only an included, verified self-signed root is exposed as ca.crt.
-    perform acme_secret with cert, cert["spec"]["secretName"], data_, "kubernetes.io/tls"
+    perform acme_child with cert, "Secret", cert["spec"]["secretName"], {} into body
+    body["apiVersion"] = "v1"
+    remove "spec" from body
+    body["data"] = data_
+    body["type"] = "kubernetes.io/tls"
+    perform acme_secret_annotations with cert into annotations
+    body["metadata"]["annotations"] = annotations
+    perform acme_apply with body
+    perform field with ost, "keySecret", "" into key_secret
+    if key_secret != ""
+        perform acme_delete with "secrets", key_secret, cert["metadata"]["namespace"]
+    end
     let st = cert["status"]
     perform stamp_of with dates["start"] into stamp
     st["notBefore"] = stamp
     perform stamp_of with dates["finish"] into stamp
     st["notAfter"] = stamp
-    perform acme_renew_before with cert into renew
+    perform acme_renew_before with cert, dates["finish"] - dates["start"] into renew
     perform stamp_of with dates["finish"] - renew into stamp
     st["renewalTime"] = stamp
+    perform field with st, "revision", 0 into revision
+    st["revision"] = revision + 1
     st["failures"] = 0
+    st["failedIssuanceAttempts"] = 0
     st["retryAt"] = 0
+    endure
+        perform acme_cleanup with cert, ost
+    when it hurts as pain
+        cry "acme cleanup: " + pain
+    end
     ost["state"] = "Valid"
+    ost["cleanedUp"] = 1
     perform acme_status with order, ost
     perform acme_ready with cert, st, "True", "Issued"
 end
 
-ritual acme_renew_before cert
-    perform field with cert["spec"], "renewBefore", "720h" into duration
-    ask world "jq -er 'capture(\"^(?<n>[0-9]+)(?<u>[smhd])$\") | (.n|tonumber) * ({s:1,m:60,h:3600,d:86400}[.u])'" telling json of duration into amount
-    give back number of amount
+# The key for a new order: the Secret's own when it is missing (a first
+# issuance) or kept by rotationPolicy Never; otherwise a new key in a
+# Secret owned by the order until the certificate is issued.
+ritual acme_prepare_key cert, order, ost
+    let ns = cert["metadata"]["namespace"]
+    perform acme_get with "secrets", cert["spec"]["secretName"], ns into secret
+    if length of secret == 0
+        perform acme_certificate_key with cert into pem
+        perform acme_b64 with pem into encoded
+        perform acme_secret with cert, cert["spec"]["secretName"], {"tls.key": encoded, "tls.crt": ""}, "kubernetes.io/tls"
+        give back ost
+    end
+    perform acme_rotates with cert into rotate
+    if not rotate
+        perform acme_unb64 with secret["data"]["tls.key"] into pem
+        perform acme_key_algorithm with pem into algorithm
+        perform acme_private_key with cert into config
+        perform field with config, "algorithm", "RSA" into wanted
+        if algorithm == wanted
+            give back ost
+        end
+    end
+    perform acme_certificate_key with cert into pem
+    perform acme_b64 with pem into encoded
+    let name = order["metadata"]["name"] + "-key"
+    perform acme_secret_in with order, name, {"tls.key": encoded}, "Opaque", ns
+    ost["keySecret"] = name
+    give back ost
+end
+
+ritual acme_new_order cert, order, ost, issuer, at
+    perform acme_prepare_key with cert, order, ost into ost
+    let request = {"identifiers": []}
+    perform acme_json with "map({type:\"dns\",value:.})", cert["spec"]["dnsNames"] into raw
+    request["identifiers"] = meaning of raw
+    perform field with issuer["spec"]["acme"], "enableDurationFeature", 0 into with_duration
+    perform field with cert["spec"], "duration", "" into duration
+    if with_duration and duration != ""
+        perform acme_seconds with duration into lifetime
+        perform stamp_of with at + lifetime into stamp
+        request["notAfter"] = stamp
+    end
+    perform acme_post with (note "directory")["newOrder"], json of request, 0 into response
+    if response["code"] != 201
+        perform acme_failure with cert, order, "NewOrderFailed"
+        give back 0
+    end
+    let result = meaning of response["body"]
+    ost["state"] = "Pending"
+    ost["url"] = response["location"]
+    ost["finalize"] = result["finalize"]
+    ost["authorizations"] = result["authorizations"]
+    ost["createdAt"] = at
+    perform acme_status with order, ost
 end
 
 ritual acme_advance cert, order
@@ -561,11 +1296,13 @@ ritual acme_advance cert, order
         give back 0
     end
     let ns = cert["metadata"]["namespace"]
-    perform acme_get with "issuers.acme.amae.io", cert["spec"]["issuerRef"]["name"], ns into issuer
+    perform acme_issuer_of with cert into issuer
     if length of issuer == 0
         perform acme_failure with cert, order, "IssuerNotFound"
         give back 0
     end
+    perform acme_issuer_ns with issuer into issuer_ns
+    note "issuerNamespace" = issuer_ns
     perform acme_account with issuer into ok
     if not ok
         perform acme_failure with cert, order, "AccountRegistrationFailed"
@@ -573,21 +1310,7 @@ ritual acme_advance cert, order
     end
     let state_ = ost["state"]
     if state_ == "New"
-        perform acme_get with "secrets", cert["spec"]["secretName"], ns into secret
-        if length of secret == 0
-            perform acme_certificate_key with cert into pem
-            perform acme_b64 with pem into encoded
-            perform acme_secret with cert, cert["spec"]["secretName"], {"tls.key": encoded, "tls.crt": ""}, "kubernetes.io/tls"
-        end
-        perform acme_json with "{identifiers: map({type:\"dns\",value:.})}", cert["spec"]["dnsNames"] into payload
-        perform acme_post with (note "directory")["newOrder"], payload, 0 into response
-        if response["code"] != 201
-            perform acme_failure with cert, order, "NewOrderFailed"
-            give back 0
-        end
-        let result = meaning of response["body"]
-        ost = {"state": "Pending", "url": response["location"], "finalize": result["finalize"], "authorizations": result["authorizations"], "createdAt": at}
-        perform acme_status with order, ost
+        perform acme_new_order with cert, order, {"state": "New"}, issuer, at
         give back 0
     end
     perform field with ost, "createdAt", at into created
@@ -597,7 +1320,7 @@ ritual acme_advance cert, order
         give back 0
     end
     if state_ == "Pending"
-        perform acme_challenges with cert, order, ost
+        perform acme_challenges with cert, order, ost, issuer
         give back 0
     end
     if state_ == "Presented" or state_ == "Processing"
@@ -620,9 +1343,9 @@ ritual acme_advance cert, order
         give back 0
     end
     if result["status"] == "ready"
-        perform acme_get with "secrets", cert["spec"]["secretName"], ns into secret
-        perform acme_unb64 with secret["data"]["tls.key"] into pem
-        perform acme_csr with pem, cert["spec"]["dnsNames"] into csr
+        perform acme_order_key with cert, ost into pem
+        perform field with cert["spec"], "commonName", "" into common_name
+        perform acme_csr with pem, cert["spec"]["dnsNames"], common_name into csr
         perform acme_post with ost["finalize"], json of {"csr": csr}, 0 into response
         if response["code"] != 200
             perform acme_failure with cert, order, "FinalizeFailed"
@@ -644,7 +1367,12 @@ ritual acme_reconcile cert
     if state_ == "Issued"
         perform acme_get with "secrets", cert["spec"]["secretName"], cert["metadata"]["namespace"] into secret
         perform seconds_of with st["notAfter"] into expiry
-        perform acme_renew_before with cert into renew
+        let start = expiry
+        perform field with st, "notBefore", "" into not_before
+        if not_before != ""
+            perform seconds_of with not_before into start
+        end
+        perform acme_renew_before with cert, expiry - start into renew
         if length of secret > 0 and at < expiry - renew and st["observedGeneration"] == cert["metadata"]["generation"]
             give back 0
         end
@@ -666,6 +1394,148 @@ ritual acme_reconcile cert
     end
 end
 
+# ------------------------------------------------------------- ingress-shim
+
+# Ingresses annotated with cert-manager.io/issuer or cert-manager.io/
+# cluster-issuer get one Certificate per spec.tls entry, named after its
+# secretName and owned by the Ingress, as cert-manager's ingress-shim makes
+# them. Certificates the Ingress no longer asks for are deleted.
+ritual acme_shim_certificate ingress, tls, issuer_ref
+    let meta = ingress["metadata"]
+    let annotations = meta["annotations"]
+    let spec = {"secretName": tls["secretName"], "dnsNames": tls["hosts"], "issuerRef": issuer_ref}
+    let options = {"cert-manager.io/duration": "duration", "cert-manager.io/renew-before": "renewBefore", "cert-manager.io/common-name": "commonName"}
+    let option_names = keys of options
+    let i = 1
+    while i <= length of option_names
+        if place of option_names[i] in annotations > 0
+            spec[options[option_names[i]]] = annotations[option_names[i]]
+        end
+        recall option_names options annotations spec meta tls
+        i = i + 1
+    end
+    let key_options = {"cert-manager.io/private-key-algorithm": "algorithm", "cert-manager.io/private-key-rotation-policy": "rotationPolicy"}
+    let key_names = keys of key_options
+    let private_key = {}
+    let j = 1
+    while j <= length of key_names
+        if place of key_names[j] in annotations > 0
+            private_key[key_options[key_names[j]]] = annotations[key_names[j]]
+        end
+        recall key_names key_options annotations private_key spec meta tls
+        j = j + 1
+    end
+    if place of "cert-manager.io/private-key-size" in annotations > 0
+        private_key["size"] = number of annotations["cert-manager.io/private-key-size"]
+    end
+    if length of private_key > 0
+        spec["privateKey"] = private_key
+    end
+    let owner = {"apiVersion": "networking.k8s.io/v1", "kind": "Ingress", "name": meta["name"], "uid": meta["uid"], "blockOwnerDeletion": 1}
+    let version = "acme.amae.io/v1"
+    if note "certManager"
+        version = "cert-manager.io/v1"
+    end
+    give back {"apiVersion": version, "kind": "Certificate", "metadata": {"name": tls["secretName"], "namespace": meta["namespace"], "ownerReferences": [owner]}, "spec": spec}
+end
+
+ritual acme_owned_by object, uid
+    perform field with object["metadata"], "ownerReferences", [] into owners
+    let i = 1
+    while i <= length of owners
+        if owners[i]["uid"] == uid
+            give back 1
+        end
+        recall owners uid
+        i = i + 1
+    end
+    give back 0
+end
+
+ritual acme_shim_ingress ingress, certs
+    let meta = ingress["metadata"]
+    perform field with meta, "annotations", {} into annotations
+    let issuer_ref = {}
+    if place of "cert-manager.io/cluster-issuer" in annotations > 0
+        issuer_ref = {"name": annotations["cert-manager.io/cluster-issuer"], "kind": "ClusterIssuer"}
+    end
+    if place of "cert-manager.io/issuer" in annotations > 0
+        perform field with annotations, "cert-manager.io/issuer-kind", "Issuer" into kind_
+        issuer_ref = {"name": annotations["cert-manager.io/issuer"], "kind": kind_}
+    end
+    let wanted = []
+    if length of issuer_ref > 0
+        if place of "cert-manager.io/issuer-group" in annotations > 0
+            issuer_ref["group"] = annotations["cert-manager.io/issuer-group"]
+        end
+        perform field with ingress["spec"], "tls", [] into entries
+        let i = 1
+        while i <= length of entries
+            perform field with entries[i], "secretName", "" into secret_name
+            perform field with entries[i], "hosts", [] into hosts
+            if secret_name != "" and length of hosts > 0
+                perform acme_shim_certificate with ingress, entries[i], issuer_ref into desired
+                put secret_name into wanted
+                perform acme_shim_apply with desired, certs, meta["uid"]
+            end
+            recall entries issuer_ref wanted certs meta
+            i = i + 1
+        end
+    end
+    let j = 1
+    while j <= length of certs
+        let cert = certs[j]
+        perform acme_owned_by with cert, meta["uid"] into owned
+        if owned and cert["metadata"]["namespace"] == meta["namespace"] and place of cert["metadata"]["name"] in wanted == 0
+            perform acme_resource with cert into resource
+            perform acme_delete with resource, cert["metadata"]["name"], cert["metadata"]["namespace"]
+        end
+        recall certs meta wanted
+        j = j + 1
+    end
+end
+
+# An existing Certificate that the Ingress does not own is left alone; one it
+# owns is written only when its spec differs.
+ritual acme_shim_apply desired, certs, uid
+    let i = 1
+    while i <= length of certs
+        let cert = certs[i]
+        if cert["metadata"]["name"] == desired["metadata"]["name"] and cert["metadata"]["namespace"] == desired["metadata"]["namespace"]
+            perform acme_owned_by with cert, uid into owned
+            if not owned
+                give back 0
+            end
+            perform acme_json with "def within($a; $b): if ($a | type) == \"object\" then ($b | type) == \"object\" and all($a | keys[]; . as $k | within($a[$k]; $b[$k])) else $a == $b end; within(.[0]; .[1])", [desired["spec"], cert["spec"]] into same
+            if same == "true" and cert["apiVersion"] == desired["apiVersion"]
+                give back 0
+            end
+        end
+        recall certs desired uid
+        i = i + 1
+    end
+    perform acme_apply with desired
+end
+
+ritual acme_shim certs
+    if world "ACME_INGRESS_SHIM" == "0"
+        give back 0
+    end
+    perform get_all with "ingresses.networking.k8s.io " + note "scope" into ingresses
+    let i = 1
+    while i <= length of ingresses
+        endure
+            perform acme_shim_ingress with ingresses[i], certs
+        when it hurts as pain
+            cry "acme ingress-shim: " + pain
+        end
+        recall ingresses certs
+        i = i + 1
+    end
+end
+
+# ------------------------------------------------------------------- looks
+
 # Renew during long multi-SAN reconciliations as well as between looks.
 ritual acme_leader
     if world "ACME_NO_LEASE" == "1"
@@ -675,12 +1545,101 @@ ritual acme_leader
     give back holder == note "identity"
 end
 
+# cert-manager.io objects are served only when their CRDs were installed by
+# this project (label acme.amae.io/served-by=amae), never next to a real
+# cert-manager. ACME_CERT_MANAGER=0 or 1 overrides the check.
+ritual acme_cert_manager_mode
+    if world "ACME_CERT_MANAGER" == "0"
+        give back 0
+    end
+    if world "ACME_CERT_MANAGER" == "1"
+        give back 1
+    end
+    perform acme_kubectl with "get crd certificates.cert-manager.io --ignore-not-found -o json" into raw
+    if words of raw == 0
+        give back 0
+    end
+    perform acme_json with ".metadata.labels[\"acme.amae.io/served-by\"] == \"amae\"", meaning of raw into served
+    give back served == "true"
+end
+
+# A list that may be missing on an older installation (no ClusterIssuer CRD)
+# is reported once and then read as empty.
+ritual acme_list what
+    endure
+        perform get_all with what into items
+        give back items
+    when it hurts as pain
+        let missing = note "missing"
+        if place of what in missing == 0
+            cry "acme: cannot list " + what + ": " + pain
+            missing[what] = 1
+            note "missing" = missing
+        end
+    end
+    give back []
+end
+
+ritual acme_groups
+    if note "certManager"
+        give back ["acme.amae.io", "cert-manager.io"]
+    end
+    give back ["acme.amae.io"]
+end
+
+ritual acme_issuers
+    perform acme_groups into groups
+    let i = 1
+    while i <= length of groups
+        perform acme_list with "issuers." + groups[i] + " " + note "scope" into issuers
+        perform acme_list with "clusterissuers." + groups[i] into cluster_issuers
+        let all = issuers + cluster_issuers
+        let j = 1
+        while j <= length of all
+            endure
+                perform acme_issuer_reconcile with all[j]
+            when it hurts as pain
+                cry "acme issuer: " + pain
+            end
+            recall all groups
+            j = j + 1
+        end
+        recall groups
+        i = i + 1
+    end
+end
+
+ritual acme_certificates
+    perform acme_groups into groups
+    let certs = []
+    let i = 1
+    while i <= length of groups
+        perform acme_list with "certificates." + groups[i] + " " + note "scope" into found
+        certs = certs + found
+        recall groups certs
+        i = i + 1
+    end
+    give back certs
+end
+
 ritual acme_once
     let scope = "-A"
     if world "ACME_NAMESPACE" != ""
         scope = "-n " + world "ACME_NAMESPACE"
     end
-    perform get_all with "certificates.acme.amae.io " + scope into certs
+    note "scope" = scope
+    perform acme_leader into leader
+    if not leader
+        give back 0
+    end
+    perform acme_cert_manager_mode into mode
+    note "certManager" = mode
+    perform acme_issuers
+    perform acme_certificates into certs
+    perform acme_shim with certs
+    if world "ACME_INGRESS_SHIM" != "0"
+        perform acme_certificates into certs
+    end
     let i = 1
     while i <= length of certs
         if world "ACME_NO_LEASE" != "1"
@@ -706,6 +1665,12 @@ soul acme
     note "pendingEvents" = {}
     note "eventSerial" = 0
     note "nonce" = ""
+    note "missing" = {}
+    note "issuerNamespace" = ""
+    note "certManager" = 0
+    note "scope" = "-A"
+    perform acme_tool with "ACME_CLUSTER_RESOURCE_NAMESPACE", "amaenetes" into cluster_namespace
+    note "clusterNamespace" = cluster_namespace
     note "identity" = world "HOSTNAME" + "-" + whole of (now * 1000000)
     note "look" = 0
     perform acme_setting with "ACME_INTERVAL", 5 into every
