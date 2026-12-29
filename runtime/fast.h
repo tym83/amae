@@ -31,6 +31,13 @@
  * refuses a function whose stack height overruns its limit). Unoptimized
  * builds therefore keep the runtime's calls in statements and the F
  * functions as ordinary calls. */
+/* No hot and cold partitions of a function: the jumps between them are
+ * rel32 displacements of arbitrary bytes, and the invariant checker of the
+ * operating system's pinned commit refuses the bytes 0F 37 (GETSEC)
+ * anywhere in code, displacements included. */
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC optimize("no-reorder-blocks-and-partition")
+#endif
 #ifdef __OPTIMIZE__
 #define AMAE_HOT inline __attribute__((always_inline, unused))
 #else
