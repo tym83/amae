@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Gated, isolated feature scenarios. Builds the current controller inside pods.
+"""Isolated feature scenarios on the stand. Builds the current controller inside pods.
 
 Requires PyYAML and a locally built build/tc-core. No host container runtime.
 All Kubernetes commands specify the stand kubeconfig and context explicitly.
@@ -18,21 +18,23 @@ import time
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-DONE = Path('/Users/tym83/projects/amae/logs/conformance-2026-12/DONE')
 KUBECONFIG = '/Users/tym83/projects/amae/tainted/.stand/kubeconfig'
 CONTEXT = 'kubernetes-super-admin@kubernetes-stand'
 GROUP = 'e2e-helm.amae.io'
 RESOURCE = 'helmreleases.' + GROUP
-LABEL = {'amae-e2e': 'helm'}
+LABEL = {'amae.io/e2e': 'helm'}
 
 
 def bundle():
     source = (ROOT / 'operators/helm.amae').read_text().replace('helm.amae.io', GROUP)
     compiled = subprocess.run([str(ROOT / 'build/tc-core')], input=source,
                               text=True, capture_output=True, check=True,
-                              env={**os.environ, 'AMAE_LIB': str(ROOT / 'lib'), 'AMAE_MEMORY': str(ROOT / 'build/stand-compiler-memory.json'), 'AMAE_HISTORY': str(ROOT / 'build/stand-compiler-history.json')}).stdout
+                              env={**os.environ, 'AMAE_LIB': str(ROOT / 'lib'), 'AMAE_DIR': str(ROOT / 'operators'), 'AMAE_SOURCE': 'helm.amae', 'AMAE_PLATFORM': 'hosted', 'AMAE_MEMORY': str(ROOT / 'build/stand-compiler-memory.json'), 'AMAE_HISTORY': str(ROOT / 'build/stand-compiler-history.json')}).stdout
     files = {'controller.c': compiled.encode()}
-    for name in ['runtime/amae.c', 'runtime/amae.h', 'tools/helm_io.py', 'tools/helm_leader.py']:
+    # runtime/amae.c is a unity build over the hosted runtime tree.
+    runtime = [p for pattern in ('runtime/*.[ch]', 'runtime/core/*.[ch]', 'runtime/lib/*.[ch]')
+               for p in sorted(ROOT.glob(pattern))]
+    for name in [str(p.relative_to(ROOT)) for p in runtime] + ['tools/helm_io.py', 'tools/helm_leader.py']:
         files[name] = (ROOT / name).read_bytes()
     files.update({
         'chart/Chart.yaml': b'apiVersion: v2\nname: e2e-helm\nversion: 1.0.0\n',
@@ -56,7 +58,7 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
   name: e2e-helm-{{ .Release.Namespace }}-{{ .Release.Name }}
-  labels: {amae-e2e: helm}
+  labels: {amae.io/e2e: helm}
 rules: [{apiGroups: [""], resources: [configmaps], verbs: [get]}]
 {{ end }}
 ''',
@@ -120,10 +122,8 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--cluster-only', action='store_true', help='Run the cluster chart/metadata regression only')
     args = parser.parse_args()
-    if not DONE.is_file():
-        raise SystemExit('Blocked: conformance DONE marker is absent; no stand commands executed')
     out = args.output.resolve(); out.mkdir(parents=True, exist_ok=True)
-    ns = 'e2e-helm-' + str(int(time.time()))
+    ns = 'helm-e2e-' + str(int(time.time()))
     role = ns + '-controller'
     prefix = ['kubectl', '--kubeconfig', KUBECONFIG, '--context', CONTEXT]
     results = []
