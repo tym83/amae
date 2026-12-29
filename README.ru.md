@@ -522,6 +522,7 @@ ClusterRole mediator в `deploy/base/mediator/resources.yaml` и заново
 сгенерируйте манифесты совместимости.
 
 ### CronJob
+<!-- TODO ru: CronJob robfig/cron parser, time zones, batch/v1 mode and namespace selector (see README.md) -->
 
 `operators/cronjob.amae` реализует [учебный CronJob из kubebuilder](https://book.kubebuilder.io/cronjob-tutorial/cronjob-tutorial)
 для `batch.tutorial.kubebuilder.io/v1`. Каждый обход получает CronJobs и Jobs во

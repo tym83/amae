@@ -946,6 +946,7 @@ hosted-платформе.
 [перетерпеть](#перетерпеть); в ошибке сказано, что команда напечатала в
 стандартный поток ошибок.
 
+<!-- TODO ru: `read bytes file f into x` (table row, paragraph and the hosted-only list; see reference.md) -->
 `read file`, `write … to file` и `append … to file` читают и пишут файлы
 целиком; пути отсчитываются от того места, где запущена программа.
 
