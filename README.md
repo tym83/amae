@@ -840,10 +840,10 @@ Install local adapter/test dependencies with `python3 -m pip install -r tests/re
 replace the CLIs in deterministic tests. Listing HelmReleases across all
 namespaces requires cluster-wide read permissions. The stand runner
 `tests/helm_stand.py --stand-root <checkout-with-.stand> --output <evidence-dir>`
-is the legacy single-process regression runner. The gated feature runner
-`tests/helm_features_stand.py --output <evidence-dir>` checks the conformance
-DONE marker, builds this controller in its own pods, exercises features and
-cleans up its namespace and labelled cluster resources. `--cluster-only` runs
+is the legacy single-process regression runner. The feature runner
+`tests/helm_features_stand.py --output <evidence-dir>` builds this controller in
+its own pods, exercises features and cleans up its namespaces and labelled
+cluster resources. `--cluster-only` runs
 the CRD/ClusterRole upgrade and chart-version regression without the other
 scenarios.
 
