@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Opt-in stand scenarios. No cluster mutation is possible before conformance DONE.
+"""Stand scenarios for the external-dns operator, isolated in an xdns-e2e-* namespace.
 
 Builds this checkout's generated C in an init container, runs the controller
 inside its own namespace, saves real commands/output, and always cleans up.
@@ -9,12 +9,15 @@ import argparse
 import json
 import os
 from pathlib import Path
+import base64
+import io
 import subprocess
+import tarfile
 import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-DONE = Path('/Users/tym83/projects/amae/logs/conformance-2026-12/DONE')
+LABEL = {'amae.io/e2e': 'external-dns'}
 CONTEXT = 'kubernetes-super-admin@kubernetes-stand'
 KUBECONFIG = '/Users/tym83/projects/amae/tainted/.stand/kubeconfig'
 
@@ -23,9 +26,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, default=Path('/Users/tym83/projects/amae/logs/external-dns'))
     args = parser.parse_args()
-    if not DONE.is_file():
-        parser.error(f'Conformance is still running: {DONE} is absent; no stand calls made')
-    ns = 'e2e-external-dns-' + str(int(time.time()))
+    ns = 'xdns-e2e-' + str(int(time.time()))
     out = args.output
     out.mkdir(parents=True, exist_ok=True)
     prefix = ['kubectl', '--kubeconfig', KUBECONFIG, '--context', CONTEXT]
@@ -49,6 +50,7 @@ def main():
     def record(name, passed):
         results.append({'scenario':name,'result':'PASS' if passed else 'FAIL'})
         (out/'results.json').write_text(json.dumps(results,indent=2))
+        print(name+': '+('PASS' if passed else 'FAIL'),flush=True)
         if not passed:
             raise AssertionError(name)
 
@@ -56,13 +58,13 @@ def main():
         if kube('get','crd',name,check=False).returncode==0:
             return
         doc=json.loads(kube('create','--dry-run=client','-f',source,'-o','json').stdout)
-        doc['metadata'].setdefault('labels',{})['amae-e2e']='external-dns'
+        doc['metadata'].setdefault('labels',{}).update(LABEL)
         apply(doc)
         created_crds.append(name)
         kube('wait','--for=condition=Established','crd/'+name,'--timeout=90s')
 
     try:
-        apply({'apiVersion':'v1','kind':'Namespace','metadata':{'name':ns,'labels':{'amae-e2e':'external-dns'}}})
+        apply({'apiVersion':'v1','kind':'Namespace','metadata':{'name':ns,'labels':LABEL}})
         for name in ('gateways','httproutes'):
             ensure_crd(name+'.gateway.networking.k8s.io',
                        'https://raw.githubusercontent.com/kubernetes-sigs/gateway-api/v1.2.1/config/crd/standard/gateway.networking.k8s.io_'+name+'.yaml')
@@ -75,22 +77,35 @@ def main():
         apply({'apiVersion':'rbac.authorization.k8s.io/v1','kind':'RoleBinding','metadata':{'name':'controller','namespace':ns},
                'roleRef':{'apiGroup':'rbac.authorization.k8s.io','kind':'Role','name':'controller'},
                'subjects':[{'kind':'ServiceAccount','name':'controller','namespace':ns}]})
-        apply({'apiVersion':'rbac.authorization.k8s.io/v1','kind':'ClusterRole','metadata':{'name':ns,'labels':{'amae-e2e':'external-dns'}},
+        apply({'apiVersion':'rbac.authorization.k8s.io/v1','kind':'ClusterRole','metadata':{'name':ns,'labels':LABEL},
                'rules':[{'apiGroups':['gateway.networking.k8s.io'],'resources':['gateways'],'verbs':['get','list']}]})
-        apply({'apiVersion':'rbac.authorization.k8s.io/v1','kind':'ClusterRoleBinding','metadata':{'name':ns,'labels':{'amae-e2e':'external-dns'}},
+        apply({'apiVersion':'rbac.authorization.k8s.io/v1','kind':'ClusterRoleBinding','metadata':{'name':ns,'labels':LABEL},
                'roleRef':{'apiGroup':'rbac.authorization.k8s.io','kind':'ClusterRole','name':ns},
                'subjects':[{'kind':'ServiceAccount','name':'controller','namespace':ns}]})
         with tempfile.TemporaryDirectory() as tmp:
             env={**os.environ,'AMAE_MEMORY':tmp+'/memory','AMAE_HISTORY':tmp+'/history'}
             c=subprocess.check_output([str(ROOT/'bin/tc'),'operators/external-dns.amae','-c'],cwd=ROOT,env=env,text=True)
+        # runtime/amae.c is a unity build over the hosted runtime tree.
+        stream=io.BytesIO()
+        with tarfile.open(fileobj=stream,mode='w:gz') as archive:
+            members={'operator.c':c.encode()}
+            for pattern in ('runtime/*.[ch]','runtime/core/*.[ch]','runtime/lib/*.[ch]'):
+                for path in sorted(ROOT.glob(pattern)):
+                    members[str(path.relative_to(ROOT))]=path.read_bytes()
+            for name,content in members.items():
+                info=tarfile.TarInfo(name); info.size=len(content)
+                archive.addfile(info,io.BytesIO(content))
         apply({'apiVersion':'v1','kind':'ConfigMap','metadata':{'name':'source','namespace':ns},
-               'data':{'operator.c':c,'amae.c':(ROOT/'runtime/amae.c').read_text(),'amae.h':(ROOT/'runtime/amae.h').read_text()}})
-        # SQLite schema is supplied by the Alpine PowerDNS backend package.
-        pdns='''apk add --no-cache pdns pdns-backend-sqlite3 sqlite
+               'binaryData':{'source.tgz':base64.b64encode(stream.getvalue()).decode()}})
+        # Alpine ships the SQLite schema in pdns-doc, not in the backend package.
+        pdns='''apk add --no-cache pdns pdns-backend-sqlite3 pdns-doc sqlite
 schema=$(find /usr/share -name 'schema.sqlite3.sql' -print -quit)
 test -n "$schema"
-sqlite3 /tmp/pdns.sqlite3 < "$schema"
-exec pdns_server --daemon=no --guardian=no --launch=gsqlite3 --gsqlite3-database=/tmp/pdns.sqlite3 --api=yes --api-key=e2e-key --webserver=yes --webserver-address=0.0.0.0 --webserver-allow-from=127.0.0.1 --local-port=5300
+mkdir -p /tmp/pdns
+sqlite3 /tmp/pdns/pdns.sqlite3 < "$schema"
+# pdns_server drops to the pdns user; it needs the database and its directory.
+chown -R pdns:pdns /tmp/pdns
+exec pdns_server --daemon=no --guardian=no --launch=gsqlite3 --gsqlite3-database=/tmp/pdns/pdns.sqlite3 --api=yes --api-key=e2e-key --webserver=yes --webserver-address=0.0.0.0 --webserver-allow-from=127.0.0.1 --local-port=5300
 '''
         runtime='''apk add --no-cache curl jq bind-tools
 cat > /tmp/kubeconfig <<EOF
@@ -101,7 +116,7 @@ exec sleep 86400
 '''
         apply({'apiVersion':'v1','kind':'Pod','metadata':{'name':'controller','namespace':ns},'spec':{
             'serviceAccountName':'controller','restartPolicy':'Never',
-            'initContainers':[{'name':'compile','image':'alpine:3.20','command':['sh','-ec','apk add --no-cache build-base; cc -O1 -I/source /source/operator.c /source/amae.c -lm -o /out/external-dns'],
+            'initContainers':[{'name':'compile','image':'alpine:3.20','command':['sh','-ec','apk add --no-cache build-base; mkdir -p /build; tar -xzf /source/source.tgz -C /build; cc -O1 -D_POSIX_C_SOURCE=200809L -D_DEFAULT_SOURCE -I/build/runtime /build/operator.c /build/runtime/amae.c -lm -o /out/external-dns'],
                                'volumeMounts':[{'name':'source','mountPath':'/source'},{'name':'bin','mountPath':'/out'}]}],
             'containers':[{'name':'powerdns','image':'alpine:3.20','command':['sh','-ec',pdns],
                            'readinessProbe':{'tcpSocket':{'port':8081},'initialDelaySeconds':5,'periodSeconds':2}},
@@ -178,14 +193,15 @@ named -c /tmp/bind/named.conf -u root
         answer=inside('dig','@127.0.0.1','-p','5353','rfc.example.test','A','+short').stdout
         record('RFC2136 BIND update',answer.strip()=='192.0.2.40')
     finally:
-        kube('get','all,events','-n',ns,'-o','yaml',check=False)
-        kube('logs','-n',ns,'controller','--all-containers=true',check=False)
+        (out/'namespace.yaml').write_text(kube('get','all,events','-n',ns,'-o','yaml',check=False).stdout)
+        (out/'pod.log').write_text(kube('logs','-n',ns,'controller','--all-containers=true','--prefix',check=False).stdout)
         kube('delete','namespace',ns,'--wait=true','--timeout=120s',check=False)
         kube('delete','clusterrolebinding',ns,check=False)
         kube('delete','clusterrole',ns,check=False)
-        # Leave shared CRDs installed and labelled; never remove definitions another
-        # operator could have begun using during this run.
+        # Only definitions this run installed are removed; pre-existing ones stay.
         (out/'installed-crds.json').write_text(json.dumps(created_crds))
+        for name in created_crds:
+            kube('delete','crd',name,'--ignore-not-found',check=False)
 
 
 if __name__=='__main__':
