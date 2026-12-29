@@ -523,55 +523,100 @@ size comparison, not a claim of identical infrastructure or performance.
 
 ### external-dns
 
-`operators/external-dns.amae` reconciles Services and Ingresses with the
-[PowerDNS Authoritative HTTP API](https://doc.powerdns.com/authoritative/http-api/zone.html).
-Each look lists sources and provider records, plans changes, logs the plan,
-and sends one PATCH per changed zone. An unchanged zone needs no PATCH.
-LoadBalancer Services use the comma-separated
-`external-dns.alpha.kubernetes.io/hostname` annotation; Ingresses also use
-`spec.rules[].host`. Targets come from `status.loadBalancer.ingress`: IPs
-produce A/AAAA records, hostnames produce CNAMEs. Annotated ClusterIP and
-NodePort Services publish cluster IPs only with `EXTERNAL_DNS_PUBLISH_INTERNAL=1`
-(or `true`). The `external-dns.alpha.kubernetes.io/ttl` annotation sets seconds
-(default 300). The longest matching provider zone wins.
+`operators/external-dns.amae` reconciles DNS through provider rituals in
+`lib/external-dns-providers.amae`: PowerDNS, Cloudflare, Route 53 and RFC2136.
+Every look reads sources and DNS records before planning changes. Failed reads
+abort reconciliation; an empty desired set is never substituted for a failed
+API call. The longest matching zone wins. Domain and zone ID filters also
+protect deletion after restart.
 
-The [external-dns new TXT format](https://kubernetes-sigs.github.io/external-dns/v0.16.1/docs/registry/txt/)
-is used without custom affixes: `a-<name>`, `aaaa-<name>`, `cname-<name>`, with
-`"heritage=external-dns,external-dns/owner=<id>,external-dns/resource=service/<ns>/<name>"`
-(or `ingress/<ns>/<name>`). Only this owner's records may be updated or deleted;
-unregistered records and ambiguous TXT records are refused. A foreign owner
-produces a Warning `Refused` Event: `<name> belongs to <other owner>`.
-When sources claim the same name, the oldest creation timestamp wins, with
-resource path and UID breaking ties; the loser receives `Refused`. Incompatible
-CNAME targets are also refused. Successful changes emit `Created`, `Updated`,
-and `Deleted`. Notes suppress repeated identical Events until their condition
-changes; notes reset on restart. Removed sources can be reconstructed from TXT
-for deletion Events after a restart.
+Sources:
 
-Configuration:
+- Services use `external-dns.alpha.kubernetes.io/hostname` (comma separated).
+  LoadBalancer targets come from status; ExternalName uses `spec.externalName`.
+  ClusterIP/NodePort publication requires `EXTERNAL_DNS_PUBLISH_INTERNAL=1`.
+  With `EXTERNAL_DNS_HEADLESS=1`, EndpointSlices supply ready headless addresses,
+  aggregate records and per-pod names (`<endpoint hostname or pod name>.<hostname>`).
+  `publishNotReadyAddresses` includes unready endpoints.
+- Ingresses also use `spec.rules[].host` and load balancer status.
+- Opt-in HTTPRoute, GRPCRoute and TLSRoute sources use `spec.hostnames` and
+  their parent Gateways' `status.addresses`. Parent namespaces are respected;
+  this does not require a Gateway implementation when status is patched manually.
+- With `EXTERNAL_DNS_CRD_SOURCE=1`, `externaldns.k8s.io/v1alpha1` DNSEndpoints
+  supply `dnsName`, `recordType`, `recordTTL` and `targets`. Install the optional
+  [CRD](deploy/crds/dnsendpoint.yaml) only if it is absent. A, AAAA, CNAME, NS,
+  MX, SRV and TXT are planned; provider-specific routing options are not implemented.
+
+The `external-dns.alpha.kubernetes.io/target` annotation overrides discovered
+targets. IP addresses produce A/AAAA; other targets produce CNAME. The TTL
+annotation defaults to 300 seconds. Oldest source wins competing claims, with
+resource path and UID breaking ties. Foreign, ambiguous and unmanaged records
+are refused, as are incompatible CNAME targets.
+
+The [external-dns TXT mapper](https://github.com/kubernetes-sigs/external-dns/blob/v0.16.1/registry/txt.go)
+uses `a-<name>`, `aaaa-<name>`, `cname-<name>` by default. A custom prefix or
+suffix may contain `%{record_type}`; suffixes attach to the first label.
+Prefix and suffix are mutually exclusive. For an apex A/AAAA record, use
+`EXTERNAL_DNS_TXT_PREFIX=_dns.%{record_type}.` so its TXT stays inside the zone.
+`bin/external-dns` (also the image entrypoint executable) accepts `--txt-prefix`
+and `--txt-suffix`, with either `=value` or a separate value, before Amae flags.
+The compiled `build/external-dns` accepts configuration through environment only.
+Legacy single-name TXT ownership is recognized for non-AAAA records; an owned
+record gains the new TXT on reconciliation, retaining legacy TXT for compatibility.
+Foreign legacy ownership is never migrated. Migration does not delete records
+under upsert-only; create-only leaves existing records untouched.
+
+Policies are `sync` (create, update, delete), `upsert-only` (create/update; no
+removed-source deletion), and `create-only` (only absent records). Successful
+changes emit Created/Updated/Deleted Events; conflicts emit Refused. Identical
+Events are suppressed until the condition changes; suppression resets on restart.
 
 | Environment | Default / meaning |
 |---|---|
-| `PDNS_API_URL`, `PDNS_API_KEY` | Required API base URL and key |
-| `PDNS_SERVER_ID` | `localhost` |
-| `EXTERNAL_DNS_DOMAIN_FILTER` | Empty = all zones; comma-separated DNS suffixes, matched at label boundaries |
-| `EXTERNAL_DNS_OWNER_ID` | `amaenetes`; use a unique, stable ID per installation |
-| `EXTERNAL_DNS_POLICY` | `sync`; `upsert-only` retains removed sources' records |
-| `EXTERNAL_DNS_INTERVAL` | `30` seconds; leadership is renewed at most every 10 seconds between looks and before writes |
-| `EXTERNAL_DNS_NAMESPACE` | Empty = all namespaces; restrict sources and deletion ownership to one namespace |
-| `EXTERNAL_DNS_LEASE_NAMESPACE` | `amaenetes`; Lease name is always `external-dns` |
-| `EXTERNAL_DNS_SINGLE_INSTANCE` | `1` disables all Lease API calls for an explicitly single-instance local run; never enable for competing replicas |
-| `EXTERNAL_DNS_LOOKS` | Unset = long-lived; bounds test polling iterations |
+| `EXTERNAL_DNS_PROVIDER` | `powerdns`; also `cloudflare`, `route53`, `rfc2136` |
+| `PDNS_API_URL`, `PDNS_API_KEY`, `PDNS_SERVER_ID` | PowerDNS API credentials; server defaults to `localhost` |
+| `CF_API_TOKEN`, `CF_API_URL` | Cloudflare token; URL defaults to its public v4 API |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | Route 53 credentials; session token optional; curl signs SigV4 for us-east-1/route53 |
+| `AWS_ROUTE53_API_URL` | Public Route 53 endpoint; override for tests |
+| `RFC2136_HOST`, `RFC2136_PORT`, `RFC2136_ZONES` | DNS server, port (53), comma-separated existing zones; AXFR must be allowed |
+| `RFC2136_TSIG_KEY_FILE` | Optional BIND-format TSIG key file, passed to dig and nsupdate |
+| `EXTERNAL_DNS_CREATE_ZONES` | `1` creates missing explicit domain-filter zones in PowerDNS/Route 53; requires a nonempty domain filter and no zone ID filter |
+| `PDNS_NAMESERVERS` | Comma-separated nameservers for newly created PowerDNS Native zones |
+| `EXTERNAL_DNS_DOMAIN_FILTER` | Empty = all domains; comma-separated suffixes matched at label boundaries |
+| `EXTERNAL_DNS_ZONE_ID_FILTER` | Empty = all zones; comma-separated provider IDs (Route 53 IDs without `/hostedzone/`) |
+| `EXTERNAL_DNS_OWNER_ID` | `amaenetes`; unique stable installation ID |
+| `EXTERNAL_DNS_TXT_PREFIX`, `EXTERNAL_DNS_TXT_SUFFIX` | Empty; mutually exclusive TXT affixes |
+| `EXTERNAL_DNS_POLICY` | `sync`, `upsert-only`, or `create-only` |
+| `EXTERNAL_DNS_GATEWAY_SOURCES` | Empty; comma-separated `httproutes,grpcroutes,tlsroutes`; enabled CRDs must exist |
+| `EXTERNAL_DNS_CRD_SOURCE`, `EXTERNAL_DNS_HEADLESS` | `1` enables DNSEndpoint or EndpointSlice reads |
+| `EXTERNAL_DNS_INTERVAL` | 30 seconds |
+| `EXTERNAL_DNS_NAMESPACE` | Empty = all source namespaces; also limits deletion ownership |
+| `EXTERNAL_DNS_LEASE_NAMESPACE` | `amaenetes`; Lease name `external-dns` |
+| `EXTERNAL_DNS_SINGLE_INSTANCE` | `1` disables leases; only for explicitly single-instance deployments |
+| `EXTERNAL_DNS_LOOKS` | Unset = long-lived; bounds test polling |
 
-`make kube` and the Dockerfile build `/opt/amae/bin/external-dns`. The runtime
-image contains `curl` and `jq` (checked during image build). Provider JSON and
-PATCH booleans remain raw JSON through jq. `KUBECTL`, `KUBE_CONTEXT`, and
-`KUBECONFIG` work as for the other operators; `PDNS_CURL` replaces curl for tests.
-API failures are logged and retried on later looks; a failed source list never
-becomes an empty desired state. The controller uses the existing zones; it does
-not create zones or implement other providers, legacy TXT migration, or custom
-TXT affixes. With this fixed TXT prefix, apex names whose TXT would fall outside
-the zone require a parent zone and are not supported by this controller.
+`make kube` builds the controller. The image supplies curl, jq, dig and nsupdate.
+PowerDNS applies one PATCH per changed zone. Cloudflare paginates reads and uses
+its batch API (maximum 1000 operations per plan; larger plans fail without writes).
+Route 53 paginates XML responses and submits signed change batches; aliases and
+routing-policy records are protected from modification. RFC2136 requires a
+complete AXFR before sending an nsupdate transaction. These are polling snapshots,
+not transactions across Kubernetes and DNS. Cloudflare propagation is not atomic.
+`PDNS_CURL` and `EXTERNAL_DNS_CURL` override transports for tests.
+
+Local tests run the compiled Amae controller against persistent kubectl/PowerDNS
+fakes and real curl against local Cloudflare/Route 53 HTTP servers. The latter
+independently verifies SigV4. Run `python3 -m unittest discover -s tests -p
+'test_external_dns*.py'` from the repository root.
+
+`python3 tests/external_dns_stand.py` is an explicit stand runner. It builds
+this checkout inside an isolated `xdns-e2e-*` pod and checks PowerDNS,
+HTTPRoute, DNSEndpoint, legacy migration, upsert-only retention and RFC2136/BIND.
+It installs missing CRDs only, patches Gateway status manually (no Gateway
+implementation is assumed), records commands/results under `logs/external-dns`
+in the parent project, and on exit removes its namespace, its RBAC and the CRDs
+it installed; CRDs that already existed stay. All six scenarios passed on a
+Kubernetes v1.35 stand on 29.12.2026.
 
 The [manifest](kube/operators/external-dns.yaml) supplies a ServiceAccount,
 read-only source RBAC, Event creation, namespaced lease RBAC, and the

@@ -1,0 +1,214 @@
+# Provider ritual interface: GET "" lists zones; GET id returns rrsets;
+# PATCH id applies the canonical rrset plan; POST "" creates a named zone.
+# JSON booleans stay serialized at the provider boundary.
+ritual dns_api method_, path_, body
+    let provider = world "EXTERNAL_DNS_PROVIDER"
+    if provider == "" or provider == "powerdns"
+        perform dns_powerdns with method_, path_, body into result
+    else
+        if provider == "cloudflare"
+            perform dns_cloudflare with method_, path_, body into result
+        else
+            if provider == "route53"
+                perform dns_route53 with method_, path_, body into result
+            else
+                perform dns_rfc2136 with method_, path_, body into result
+            end
+        end
+    end
+    give back result
+end
+
+ritual dns_http provider, method_, path_, body
+    let tool = world "EXTERNAL_DNS_CURL"
+    if tool == ""
+        tool = "curl"
+    end
+    let command_ = tool + " --fail --silent --show-error --connect-timeout 5 --max-time 30 -X " + method_
+    if provider == "cloudflare"
+        let base = world "CF_API_URL"
+        if base == ""
+            base = "https://api.cloudflare.com/client/v4"
+        end
+        command_ = command_ + " -H \"Authorization: Bearer $CF_API_TOKEN\" -H 'Content-Type: application/json'"
+    else
+        let base = world "AWS_ROUTE53_API_URL"
+        if base == ""
+            base = "https://route53.amazonaws.com"
+        end
+        command_ = command_ + " --aws-sigv4 'aws:amz:us-east-1:route53' --user \"$AWS_ACCESS_KEY_ID:$AWS_SECRET_ACCESS_KEY\" -H 'Content-Type: application/xml'"
+        if world "AWS_SESSION_TOKEN" != ""
+            command_ = command_ + " -H \"X-Amz-Security-Token: $AWS_SESSION_TOKEN\""
+        end
+    end
+    perform dns_json with "sub(\"/+$\";\"\")", base into base
+    perform dns_json with "@sh", base + path_ into url
+    command_ = command_ + " " + url
+    if method_ != "GET"
+        command_ = command_ + " --data-binary @-"
+    end
+    ask world command_ telling body into raw
+    give back raw
+end
+
+ritual dns_cloudflare method_, path_, body
+    if method_ == "GET"
+        let endpoint = "/zones?per_page=50"
+        if path_ != ""
+            perform dns_json with "@uri", path_ into encoded
+            endpoint = "/zones/" + encoded + "/dns_records?per_page=100"
+        end
+        let page = 1
+        let records = []
+        mark listing
+        recall path_ endpoint records
+        perform dns_http with "cloudflare", "GET", endpoint + "&page=" + page, "" into raw
+        perform dns_json with "if (.success != true and .success != 1) or (.result|type) != \"array\" then error(\"Cloudflare list failed\") else {items:.result,pages:(.result_info.total_pages // 1)} end", meaning of raw into response
+        records = records + response["items"]
+        if page < response["pages"]
+            page = page + 1
+            return to listing
+        end
+        if path_ == ""
+            perform dns_json with "map({id,name:(.name | ascii_downcase | rtrimstr(\".\") + \".\")}) | tojson", records into result
+        else
+            note "cloudflare records" = records
+            perform dns_cf_rrsets with records into result
+        end
+        give back result
+    end
+    perform dns_cf_changes with {"changes":body,"records":note "cloudflare records"} into payload
+    perform dns_json with "@uri", path_ into encoded
+    perform dns_http with "cloudflare", "POST", "/zones/" + encoded + "/dns_records/batch", payload into raw
+    perform dns_json with "if (.success != true and .success != 1) then error(\"Cloudflare batch failed\") else . end", meaning of raw into checked
+    give back raw
+end
+
+ritual dns_route53 method_, path_, body
+    if method_ == "GET"
+        let endpoint = "/2013-04-01/hostedzone"
+        if path_ != ""
+            perform dns_json with "ltrimstr(\"/hostedzone/\") | @uri", path_ into encoded
+            endpoint = endpoint + "/" + encoded + "/rrset"
+        end
+        let query = ""
+        let items = []
+        mark listing
+        perform dns_http with "route53", "GET", endpoint + query, "" into raw
+        perform dns_r53_page with {"xml":raw,"zones":path_ == ""} into page
+        items = items + page["items"]
+        if page["next"] != ""
+            query = page["next"]
+            recall path_ endpoint items
+            return to listing
+        end
+        if path_ == ""
+            give back json of items
+        end
+        note "route53 records" = items
+        perform dns_json with "{rrsets:.} | tojson", items into result
+        give back result
+    end
+    if method_ == "POST"
+        perform dns_json with "\"<CreateHostedZoneRequest xmlns=\\\"https://route53.amazonaws.com/doc/2013-04-01/\\\"><Name>\" + (.name|@html) + \"</Name><CallerReference>\" + (.reference|@html) + \"</CallerReference></CreateHostedZoneRequest>\"", meaning of body into payload
+        perform dns_http with "route53", "POST", "/2013-04-01/hostedzone", payload into result
+        give back result
+    end
+    perform dns_r53_changes with {"changes":body,"records":note "route53 records"} into payload
+    perform dns_json with "ltrimstr(\"/hostedzone/\") | @uri", path_ into encoded
+    perform dns_http with "route53", "POST", "/2013-04-01/hostedzone/" + encoded + "/rrset", payload into result
+    give back result
+end
+
+ritual dns_rfc2136 method_, path_, body
+    if method_ == "GET" and path_ == ""
+        perform dns_json with "split(\",\") | map(select(length>0) | ascii_downcase | rtrimstr(\".\") + \".\" | {id:.,name:.}) | tojson", world "RFC2136_ZONES" into result
+        give back result
+    end
+    perform dns_json with "@sh", path_ into zone
+    let auth = ""
+    if world "RFC2136_TSIG_KEY_FILE" != ""
+        auth = " -k \"$RFC2136_TSIG_KEY_FILE\""
+    end
+    if method_ == "GET"
+        ask world "dig +tcp +time=10 +tries=1 +noall +answer AXFR \"@$RFC2136_HOST\" -p \"${RFC2136_PORT:-53}\" " + zone + auth into raw
+        perform dns_axfr with raw into result
+        give back result
+    end
+    perform dns_nsupdate with {"changes":body,"zone":path_,"host":world "RFC2136_HOST","port":world "RFC2136_PORT"} into payload
+    ask world "nsupdate -v -t 15" + auth telling payload into result
+    give back result
+end
+
+ritual dns_cf_rrsets input_
+    recall input_
+    let filter_ = "map(. + {name:(.name|ascii_downcase|rtrimstr( \".\" )+ \".\" )}) | group_by([.name,.type]) | {rrsets:map({name:.[0].name,type:.[0].type,ttl:.[0].ttl,  "
+    filter_ = filter_ + "records:map({content:(if .type== \"TXT\" then (.content|tojson) elif .type== \"CNAME\" or .type== \"NS\" then (.content|rtrimstr( \".\" )+ \".\" ) elif .type==  "
+    filter_ = filter_ + "\"MX\" then (.priority|tostring)+ \" \" +(.content|rtrimstr( \".\" )+ \".\" ) elif .type== \"SRV\" then  "
+    filter_ = filter_ + "([.data.priority,.data.weight,.data.port,.data.target]|map(tostring)|join( \" \" )) else .content end),disabled:false})})} | tojson  "
+    perform dns_json with filter_, input_ into result
+    give back result
+end
+
+ritual dns_cf_changes input_
+    recall input_
+    let filter_ = ". as $x | ($x.changes|fromjson|.rrsets) as $changes | {deletes:[$x.records[] | . as $r | select(any($changes[]; .name==($r.name|rtrimstr( \".\" )+ \".\" )  "
+    filter_ = filter_ + "and .type==$r.type)) | {id}], posts:[$changes[] | select(.changetype== \"REPLACE\" ) | . as $r | .records[] | {type:$r.type,name:($r.name|rtrimstr( \".\"  "
+    filter_ = filter_ + ")),ttl:$r.ttl,content:(if $r.type== \"TXT\" then (.content|fromjson) else .content end)} | if .type== \"MX\" then (.content|split( \" \" )) as $mx |  "
+    filter_ = filter_ + ".priority=($mx[0]|tonumber) | .content=$mx[1] elif .type== \"SRV\" then (.content|split( \" \" )) as $srv |  "
+    filter_ = filter_ + ".data={priority:($srv[0]|tonumber),weight:($srv[1]|tonumber),port:($srv[2]|tonumber),target:$srv[3]} | del(.content) else . end]} | if  "
+    filter_ = filter_ + "((.deletes|length)+(.posts|length))>1000 then error( \"Cloudflare batch exceeds 1000 operations\" ) else tojson end  "
+    perform dns_json with filter_, input_ into result
+    give back result
+end
+
+ritual dns_r53_page input_
+    recall input_
+    let filter_ = "def tags($t): [match( \"<\" +$t+ \"(?: [^>]*)?>([\\\\s\\\\S]*?)</\" +$t+ \">\" ; \"g\" ) | .captures[0].string]; def tag($t): tags($t) | if length!=1 then error(  "
+    filter_ = filter_ + "\"Invalid Route53 XML: \" +$t) else .[0] end; def unxml: gsub( \"&lt;\" ; \"<\" ) | gsub( \"&gt;\" ; \">\" ) | gsub( \"&quot;\" ; \"\\\"\" ) | gsub( \"&apos;\" ;  "
+    filter_ = filter_ + "\"\\u0027\" ) | gsub( \"&#(?<n>[0-9]+);\" ; ([.n|tonumber]|implode)) | gsub( \"&#x(?<n>[0-9a-fA-F]+);\" ; ([.n|ascii_downcase|explode|reduce .[] as $c (0; .  "
+    filter_ = filter_ + "* 16 + (if $c<=57 then $c-48 else $c-87 end))]|implode)) | gsub( \"&amp;\" ; \"&\" ); . as $x | .xml as $xml | (if $x.zones==1 then ($xml | tag(  "
+    filter_ = filter_ + "\"HostedZones\" ) | tags( \"HostedZone\" ) | map({id:(tag( \"Id\" )|unxml|ltrimstr( \"/hostedzone/\" )),name:(tag( \"Name\" )|unxml|ascii_downcase)})) else  "
+    filter_ = filter_ + "($xml | tag( \"ResourceRecordSets\" ) | tags( \"ResourceRecordSet\" ) | map(. as $r | {name:(tag( \"Name\" )|unxml|ascii_downcase),type:tag( \"Type\"  "
+    filter_ = filter_ + "),ttl:((tags( \"TTL\" )|first // \"300\" )|tonumber), records:(tags( \"ResourceRecords\" ) | map(tags( \"ResourceRecord\" )[] | {content:(tag( \"Value\"  "
+    filter_ = filter_ + ")|unxml),disabled:false})), unsupported:($r|test( \"<(AliasTarget|SetIdentifier|TrafficPolicyInstanceId)>\" ))})) end) as $items |  "
+    filter_ = filter_ + "{items:$items,next:(if ($xml|tag( \"IsTruncated\" ))== \"true\" then if $x.zones==1 then \"?marker=\" +($xml|tag( \"NextMarker\" )|unxml|@uri) else \"?name=\"  "
+    filter_ = filter_ + "+($xml|tag( \"NextRecordName\" )|unxml|@uri)+ \"&type=\" +($xml|tag( \"NextRecordType\" )|@uri)+ (if ($xml|tags( \"NextRecordIdentifier\" )|length)>0 then  "
+    filter_ = filter_ + "\"&identifier=\" +($xml|tag( \"NextRecordIdentifier\" )|unxml|@uri) else \"\" end) end else \"\" end)}  "
+    perform dns_json with filter_, input_ into result
+    give back result
+end
+
+ritual dns_r53_changes input_
+    recall input_
+    let filter_ = ". as $x | ($x.changes|fromjson|.rrsets) as $changes |  "
+    filter_ = filter_ + "\"<ChangeResourceRecordSetsRequest xmlns=\\\"https://route53.amazonaws.com/doc/2013-04-01/\\\"><ChangeBatch><Changes>\" + ([$changes[] | . as $c |  "
+    filter_ = filter_ + "([$x.records[] | select(.name==$c.name and .type==$c.type)]|first) as $old | if $old.unsupported==1 then error(  "
+    filter_ = filter_ + "\"Route53 routing policy or alias record cannot be changed\" ) else . end | (if .changetype== \"DELETE\" then $old else . end) as $r | select($r!=null) |  "
+    filter_ = filter_ + "\"<Change><Action>\" +(if $c.changetype== \"DELETE\" then \"DELETE\" else \"UPSERT\" end)+ \"</Action><ResourceRecordSet><Name>\" +($r.name|@html)+  "
+    filter_ = filter_ + "\"</Name><Type>\" +$r.type+ \"</Type><TTL>\" +($r.ttl|tostring)+ \"</TTL><ResourceRecords>\" + ([$r.records[]| \"<ResourceRecord><Value>\" +(.content|@html)+  "
+    filter_ = filter_ + "\"</Value></ResourceRecord>\" ]|join( \"\" ))+ \"</ResourceRecords></ResourceRecordSet></Change>\" ]|join( \"\" ))+  "
+    filter_ = filter_ + "\"</Changes></ChangeBatch></ChangeResourceRecordSetsRequest>\"  "
+    perform dns_json with filter_, input_ into result
+    give back result
+end
+
+ritual dns_axfr input_
+    recall input_
+    let filter_ = "split( \"\\n\" ) | map(select(length>0 and (startswith( \";\" )|not)) | capture(  "
+    filter_ = filter_ + "\"^(?<name>\\\\S+)\\\\s+(?<ttl>[0-9]+)\\\\s+IN\\\\s+(?<type>\\\\S+)\\\\s+(?<content>.*)$\" )) | if ([.[]|select(.type== \"SOA\" )]|length)!=2 then error(  "
+    filter_ = filter_ + "\"Incomplete AXFR; refusing reconciliation\" ) else . end | unique | group_by([.name,.type]) |  "
+    filter_ = filter_ + "{rrsets:map({name:.[0].name,type:.[0].type,ttl:(.[0].ttl|tonumber),records:map({content,disabled:false})})} | tojson  "
+    perform dns_json with filter_, input_ into result
+    give back result
+end
+
+ritual dns_nsupdate input_
+    recall input_
+    let filter_ = ". as $x | ($x.changes|fromjson|.rrsets) as $rr | if ([$x.host,$x.zone,($x.port // \"\" )] | any(.[];test( \"[\\\\r\\\\n]\" ))) or any($rr[]; (.name|test(  "
+    filter_ = filter_ + "\"[\\\\s]\" )) or any(.records[]?;.content|test( \"[\\\\r\\\\n]\" ))) then error( \"Invalid nsupdate input\" ) else . end | \"server \" +$x.host+ \" \" +(if $x.port==  "
+    filter_ = filter_ + "\"\" then \"53\" else $x.port end)+ \"\\nzone \" +$x.zone+ \"\\n\" + ([$rr[] | \"update delete \" +.name+ \" \" +.type+ \"\\n\" + (if .changetype== \"REPLACE\" then . as  "
+    filter_ = filter_ + "$r | [.records[]| \"update add \" +$r.name+ \" \" +($r.ttl|tostring)+ \" \" +$r.type+ \" \" +.content+ \"\\n\" ]|join( \"\" ) else \"\" end)]|join( \"\" ))+ \"send\\n\"  "
+    perform dns_json with filter_, input_ into result
+    give back result
+end

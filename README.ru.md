@@ -575,57 +575,115 @@ API Amae оставляет заданные в этой реализации `a
 
 ### external-dns
 
-`operators/external-dns.amae` согласует Services и Ingresses с
-[HTTP API PowerDNS Authoritative](https://doc.powerdns.com/authoritative/http-api/zone.html).
-Каждый обход получает источники и записи провайдера, строит и печатает план,
-затем отправляет один PATCH на изменённую зону. Для неизменной зоны PATCH не нужен.
-LoadBalancer Services используют аннотацию
-`external-dns.alpha.kubernetes.io/hostname` с именами через запятую; Ingresses
-также используют `spec.rules[].host`. Цели берутся из
-`status.loadBalancer.ingress`: IP дают A/AAAA, имена — CNAME. Аннотированные
-ClusterIP и NodePort Services публикуют cluster IP только при
-`EXTERNAL_DNS_PUBLISH_INTERNAL=1` (или `true`). Аннотация
-`external-dns.alpha.kubernetes.io/ttl` задаёт секунды (по умолчанию 300).
-Выбирается самая длинная подходящая зона провайдера.
+`operators/external-dns.amae` согласует DNS через ритуалы провайдеров из
+`lib/external-dns-providers.amae`: PowerDNS, Cloudflare, Route 53 и RFC2136.
+Каждый обход читает источники и записи DNS и только потом планирует изменения.
+Если чтение не удалось, согласование прерывается: пустое желаемое состояние
+никогда не подставляется вместо ответа API, который не пришёл. Выбирается самая
+длинная подходящая зона. Фильтры доменов и идентификаторов зон защищают записи
+от удаления и после перезапуска.
 
-Используется [новый TXT-формат external-dns](https://kubernetes-sigs.github.io/external-dns/v0.16.1/docs/registry/txt/)
-без дополнительных аффиксов: `a-<name>`, `aaaa-<name>`, `cname-<name>` со значением
-`"heritage=external-dns,external-dns/owner=<id>,external-dns/resource=service/<ns>/<name>"`
-(либо `ingress/<ns>/<name>`). Обновлять и удалять можно только записи этого
-владельца; записи без регистрации и неоднозначные TXT отклоняются. Чужой владелец
-даёт Warning Event `Refused`: `<name> belongs to <other owner>`.
-При споре источников за имя побеждает самый старый по creation timestamp;
-равенство разрешается путём ресурса и UID, проигравший получает `Refused`.
-Несовместимые цели CNAME также отклоняются. Успешные изменения дают Events
-`Created`, `Updated`, `Deleted`. Notes подавляют одинаковые повторные Events
-до изменения условия; после перезапуска notes сбрасываются. Для Events удаления
-после перезапуска источник восстанавливается из TXT.
+Источники:
 
-Настройки:
+- Services используют аннотацию `external-dns.alpha.kubernetes.io/hostname` с
+  именами через запятую. Для LoadBalancer цели берутся из статуса, для
+  ExternalName — из `spec.externalName`. ClusterIP и NodePort публикуются только
+  при `EXTERNAL_DNS_PUBLISH_INTERNAL=1`. При `EXTERNAL_DNS_HEADLESS=1` адреса
+  готовых endpoints headless-сервисов берутся из EndpointSlices: контроллер
+  создаёт общие записи и имена отдельных подов
+  (`<hostname endpoint или имя пода>.<hostname>`). С `publishNotReadyAddresses`
+  в записи попадают и неготовые endpoints.
+- Ingresses дополнительно используют `spec.rules[].host` и статус балансировщика.
+- Источники HTTPRoute, GRPCRoute и TLSRoute включаются отдельно. Они берут имена
+  из `spec.hostnames`, а адреса — из `status.addresses` родительских Gateways с
+  учётом их namespace. Реализация Gateway для этого не нужна, если статус
+  выставлен вручную.
+- При `EXTERNAL_DNS_CRD_SOURCE=1` источником служат DNSEndpoints
+  `externaldns.k8s.io/v1alpha1` с полями `dnsName`, `recordType`, `recordTTL` и
+  `targets`. Необязательную [CRD](deploy/crds/dnsendpoint.yaml) ставьте, только
+  если её ещё нет в кластере. Контроллер планирует записи A, AAAA, CNAME, NS, MX,
+  SRV и TXT; параметры маршрутизации, особые для отдельных провайдеров, не
+  реализованы.
+
+Аннотация `external-dns.alpha.kubernetes.io/target` заменяет найденные цели.
+IP-адреса дают записи A и AAAA, остальные цели — CNAME. Аннотация TTL по
+умолчанию равна 300 секундам. Когда несколько источников претендуют на одно имя,
+побеждает самый старый, а при равенстве решают путь ресурса и UID. Чужие,
+неоднозначные и неуправляемые записи контроллер отклоняет, как и несовместимые
+цели CNAME.
+
+[Преобразование имён TXT в external-dns](https://github.com/kubernetes-sigs/external-dns/blob/v0.16.1/registry/txt.go)
+по умолчанию даёт `a-<name>`, `aaaa-<name>` и `cname-<name>`. Собственный префикс
+или суффикс может содержать `%{record_type}`; суффикс присоединяется к первой
+метке имени. Префикс и суффикс нельзя задать одновременно. Чтобы TXT для записи
+A или AAAA на вершине зоны остался внутри зоны, задайте
+`EXTERNAL_DNS_TXT_PREFIX=_dns.%{record_type}.`. `bin/external-dns`, который
+служит и точкой входа образа, принимает `--txt-prefix` и `--txt-suffix` в виде
+`=значение` или отдельным аргументом перед флагами Amae, а собранный
+`build/external-dns` читает настройки только из окружения. Старый формат, где
+владение записано в одном TXT на имя, контроллер распознаёт для всех записей,
+кроме AAAA: принадлежащая ему запись при согласовании получает TXT нового
+формата, а старый TXT остаётся для совместимости. Записи чужих владельцев
+никогда не переносятся. В режиме upsert-only миграция ничего не удаляет, а в
+режиме create-only существующие записи остаются нетронутыми.
+
+Режимы работы: `sync` создаёт, обновляет и удаляет записи; `upsert-only` создаёт
+и обновляет, но не удаляет записи источников, которых больше нет; `create-only`
+создаёт только отсутствующие записи. Успешные изменения дают Events `Created`,
+`Updated` и `Deleted`, конфликты — `Refused`. Одинаковые повторные Events
+подавляются, пока не изменится условие; после перезапуска подавление
+сбрасывается.
 
 | Переменная окружения | Значение по умолчанию / смысл |
 |---|---|
-| `PDNS_API_URL`, `PDNS_API_KEY` | Обязательные базовый URL API и ключ |
-| `PDNS_SERVER_ID` | `localhost` |
-| `EXTERNAL_DNS_DOMAIN_FILTER` | Пусто = все зоны; DNS-суффиксы через запятую, с учётом границ меток |
+| `EXTERNAL_DNS_PROVIDER` | `powerdns`; также `cloudflare`, `route53`, `rfc2136` |
+| `PDNS_API_URL`, `PDNS_API_KEY`, `PDNS_SERVER_ID` | Доступ к API PowerDNS; сервер по умолчанию `localhost` |
+| `CF_API_TOKEN`, `CF_API_URL` | Токен Cloudflare; URL по умолчанию — публичный API v4 |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | Учётные данные Route 53, токен сессии необязателен; curl подписывает запросы SigV4 для us-east-1/route53 |
+| `AWS_ROUTE53_API_URL` | Публичный адрес Route 53; в тестах заменяется |
+| `RFC2136_HOST`, `RFC2136_PORT`, `RFC2136_ZONES` | DNS-сервер, порт (53) и существующие зоны через запятую; сервер должен разрешать AXFR |
+| `RFC2136_TSIG_KEY_FILE` | Необязательный файл ключа TSIG в формате BIND, передаётся dig и nsupdate |
+| `EXTERNAL_DNS_CREATE_ZONES` | `1` создаёт в PowerDNS и Route 53 недостающие зоны, явно названные в фильтре доменов; фильтр доменов должен быть непустым, а фильтр идентификаторов зон — не задан |
+| `PDNS_NAMESERVERS` | Серверы имён через запятую для новых зон PowerDNS типа Native |
+| `EXTERNAL_DNS_DOMAIN_FILTER` | Пусто = все домены; суффиксы через запятую, с учётом границ меток |
+| `EXTERNAL_DNS_ZONE_ID_FILTER` | Пусто = все зоны; идентификаторы зон провайдера через запятую (для Route 53 — без `/hostedzone/`) |
 | `EXTERNAL_DNS_OWNER_ID` | `amaenetes`; уникальный стабильный ID установки |
-| `EXTERNAL_DNS_POLICY` | `sync`; `upsert-only` сохраняет записи удалённых источников |
-| `EXTERNAL_DNS_INTERVAL` | `30` секунд; lease обновляется не реже чем раз в 10 секунд между обходами и перед записью |
-| `EXTERNAL_DNS_NAMESPACE` | Пусто = все namespaces; ограничивает источники и владение при удалении одним namespace |
-| `EXTERNAL_DNS_LEASE_NAMESPACE` | `amaenetes`; имя Lease всегда `external-dns` |
-| `EXTERNAL_DNS_SINGLE_INSTANCE` | `1` отключает все обращения к Lease для локального запуска одного экземпляра; нельзя включать у конкурирующих реплик |
+| `EXTERNAL_DNS_TXT_PREFIX`, `EXTERNAL_DNS_TXT_SUFFIX` | Пусто; задаётся только одно из двух |
+| `EXTERNAL_DNS_POLICY` | `sync`, `upsert-only` или `create-only` |
+| `EXTERNAL_DNS_GATEWAY_SOURCES` | Пусто; через запятую `httproutes,grpcroutes,tlsroutes`, нужные CRD должны быть в кластере |
+| `EXTERNAL_DNS_CRD_SOURCE`, `EXTERNAL_DNS_HEADLESS` | `1` включает чтение DNSEndpoints или EndpointSlices |
+| `EXTERNAL_DNS_INTERVAL` | 30 секунд |
+| `EXTERNAL_DNS_NAMESPACE` | Пусто = источники во всех namespace; ограничивает и владение при удалении |
+| `EXTERNAL_DNS_LEASE_NAMESPACE` | `amaenetes`; имя Lease — `external-dns` |
+| `EXTERNAL_DNS_SINGLE_INSTANCE` | `1` отключает Lease; только для установок, где заведомо один экземпляр |
 | `EXTERNAL_DNS_LOOKS` | Не задано = постоянная работа; ограничивает число опросов в тестах |
 
-`make kube` и Dockerfile собирают `/opt/amae/bin/external-dns`. Образ содержит
-`curl` и `jq` (проверяются при сборке). JSON провайдера и логические значения PATCH
-остаются исходным JSON при обработке jq. `KUBECTL`, `KUBE_CONTEXT`, `KUBECONFIG`
-работают как у остальных операторов; `PDNS_CURL` заменяет curl для тестов.
-Ошибки API печатаются, операции повторяются при следующих обходах; ошибка
-получения источников никогда не превращается в пустое желаемое состояние.
-Контроллер использует существующие зоны; создание зон, другие провайдеры,
-миграция старого TXT и настройка TXT-аффиксов не реализованы. При фиксированном
-TXT-префиксе apex-имена, чей TXT выходит за границы зоны, требуют родительской
-зоны и этим контроллером не поддерживаются.
+`make kube` собирает контроллер, в образе есть curl, jq, dig и nsupdate. PowerDNS
+получает один PATCH на каждую изменённую зону. Cloudflare читает записи
+постранично и пишет через пакетный API: план больше 1000 операций завершается
+ошибкой, ничего не записав. Route 53 читает ответы XML постранично и отправляет
+подписанные пакеты изменений, а записи-псевдонимы и записи с политиками
+маршрутизации защищены от изменения. Для RFC2136 контроллер сначала получает
+полный AXFR и только потом отправляет транзакцию nsupdate. Каждый обход работает
+со снимком: это не транзакция, охватывающая Kubernetes и DNS, а изменения в
+Cloudflare распространяются не атомарно. `PDNS_CURL` и `EXTERNAL_DNS_CURL`
+заменяют транспорт в тестах.
+
+Локальные тесты запускают собранный контроллер на Amae с имитациями kubectl и
+PowerDNS, которые сохраняют состояние, и с настоящим curl на локальных
+HTTP-серверах Cloudflare и Route 53; подпись SigV4 эти серверы проверяют
+независимо. Запуск из корня репозитория:
+`python3 -m unittest discover -s tests -p 'test_external_dns*.py'`.
+
+`python3 tests/external_dns_stand.py` запускает сценарии на стенде. Он собирает
+эту копию репозитория в отдельном поде `xdns-e2e-*` и проверяет PowerDNS,
+HTTPRoute, DNSEndpoint, миграцию старого TXT, сохранение записей в upsert-only и
+RFC2136 с BIND. Сценарий ставит только отсутствующие CRD, выставляет статус
+Gateway вручную (реализация Gateway не предполагается), записывает команды и
+результаты в `logs/external-dns` родительского проекта, а при выходе удаляет свой
+namespace, свои права RBAC и поставленные им CRD; CRD, которые уже были в
+кластере, остаются. Все шесть сценариев прошли на стенде с Kubernetes v1.35
+29.12.2026.
 
 [Манифест](kube/operators/external-dns.yaml) содержит ServiceAccount, права чтения
 источников и создания Events, namespaced RBAC для lease и Deployment

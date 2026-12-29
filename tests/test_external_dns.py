@@ -18,7 +18,7 @@ if os.path.basename(sys.argv[0]) == 'kubectl':
     assert a[:2] == ['--context', 'imagined'], a
     a = a[2:]
     s.setdefault('calls', []).append(a)
-    if s.get('fail_list') and a[:2] == ['get', 'services']:
+    if s.get('fail_list') and a[:2] == ['get', s.get('fail_resource', 'services')]:
         s.pop('fail_list')
         json.dump(s,open(p,'w'))
         print('injected list failure',file=sys.stderr)
@@ -35,6 +35,14 @@ if os.path.basename(sys.argv[0]) == 'kubectl':
             result = {'items':s.get('services', [])}
         elif resource == 'ingresses.networking.k8s.io':
             result = {'items':s.get('ingresses', [])}
+        elif resource in ('httproutes.gateway.networking.k8s.io', 'grpcroutes.gateway.networking.k8s.io', 'tlsroutes.gateway.networking.k8s.io'):
+            result = {'items':s.get('routes', [])}
+        elif resource == 'gateways.gateway.networking.k8s.io':
+            result = {'items':s.get('gateways', [])}
+        elif resource == 'dnsendpoints.externaldns.k8s.io':
+            result = {'items':s.get('endpoints', [])}
+        elif resource == 'endpointslices.discovery.k8s.io':
+            result = {'items':s.get('slices', [])}
         else:
             raise AssertionError(a)
     elif a[0] in ('create', 'replace'):
@@ -54,7 +62,11 @@ else:
     zone = unquote(url.split('/zones',1)[1].lstrip('/'))
     assert '/servers/localhost/zones' in url
     if method == 'GET':
-        result = {'rrsets':s.get('rrsets',[])} if zone else [{'id':'example.test.', 'name':'example.test.'}]
+        result = {'rrsets':s.get('rrsets',[])} if zone else s.get('zones', [{'id':'example.test.', 'name':'example.test.'}])
+    elif method == 'POST':
+        body=json.load(sys.stdin)
+        s.setdefault('created_zones',[]).append(body)
+        s.setdefault('zones',[]).append({'id':body['name'],'name':body['name']})
     elif method == 'PATCH':
         assert zone == 'example.test.', zone
         body = json.load(sys.stdin)
@@ -233,3 +245,166 @@ class LiveExternalDNS(unittest.TestCase):
         self.assertEqual(len(s['patches']),1)
         self.assertEqual(len(s['rrsets']),48)
         self.assertEqual(len(s['events']),24)
+
+    def test_create_only_keeps_existing_and_removed(self):
+        old = self.service()
+        new = self.service(ip='192.0.2.99')
+        s = self.reconcile(looks=3, snapshots=[[old], [new], []],
+                           env={'EXTERNAL_DNS_POLICY':'create-only'})
+        self.assertEqual(len(s['patches']), 1)
+        self.assertEqual(s['rrsets'][0]['records'][0]['content'], '192.0.2.10')
+
+    def test_zone_id_filter(self):
+        s = self.reconcile([self.service()], env={'EXTERNAL_DNS_ZONE_ID_FILTER':'other'})
+        self.assertNotIn('patches', s)
+        s = self.reconcile([self.service()], env={'EXTERNAL_DNS_ZONE_ID_FILTER':'example.test.'})
+        self.assertEqual(len(s['rrsets']), 2)
+
+    def test_external_name_and_target_override(self):
+        obj = self.service()
+        obj['spec'] = {'type':'ExternalName', 'externalName':'origin.example.org'}
+        s = self.reconcile([obj])
+        self.assertEqual(s['rrsets'][0]['records'][0]['content'], 'origin.example.org.')
+        obj['metadata']['annotations']['external-dns.alpha.kubernetes.io/target']='192.0.2.40, 2001:db8::4'
+        s = self.reconcile([obj])
+        self.assertEqual({r['type'] for r in s['rrsets']}, {'A', 'AAAA', 'TXT'})
+
+    def test_gateway_sources(self):
+        for kind in ('HTTPRoute', 'GRPCRoute', 'TLSRoute'):
+            with self.subTest(kind=kind):
+                route = self.service()
+                route.update(kind=kind, apiVersion='gateway.networking.k8s.io/v1',
+                             spec={'hostnames':['route.example.test'], 'parentRefs':[{'name':'gw'}]})
+                route['metadata']['annotations'] = {}
+                gw = {'metadata':{'namespace':'demo','name':'gw'},
+                      'status':{'addresses':[{'type':'IPAddress','value':'192.0.2.22'}]}}
+                s = self.reconcile(routes=[route], gateways=[gw],
+                    env={'EXTERNAL_DNS_GATEWAY_SOURCES':kind.lower()+'s'})
+                self.assertEqual(s['rrsets'][0]['name'], 'route.example.test.')
+                self.assertEqual(s['rrsets'][0]['records'][0]['content'], '192.0.2.22')
+
+    def test_dnsendpoint(self):
+        obj = self.service()
+        obj.update(kind='DNSEndpoint', apiVersion='externaldns.k8s.io/v1alpha1',
+                   spec={'endpoints':[{'dnsName':'crd.example.test', 'recordType':'A',
+                                       'recordTTL':120, 'targets':['192.0.2.30']}]})
+        s = self.reconcile(endpoints=[obj], env={'EXTERNAL_DNS_CRD_SOURCE':'1'})
+        self.assertEqual(s['rrsets'][0]['name'], 'crd.example.test.')
+        self.assertEqual(s['rrsets'][0]['ttl'], 120)
+
+    def test_headless_ready_endpoints(self):
+        obj = self.service()
+        obj['spec']={'clusterIP':'None'}
+        slices=[{'metadata':{'namespace':'demo','labels':{'kubernetes.io/service-name':'web'}},
+                 'endpoints':[{'addresses':['192.0.2.31'], 'conditions':{'ready':True}},
+                              {'addresses':['192.0.2.32'], 'conditions':{'ready':False}}]}]
+        s = self.reconcile([obj], slices=slices, env={'EXTERNAL_DNS_HEADLESS':'1'})
+        self.assertEqual(s['rrsets'][0]['records'][0]['content'],'192.0.2.31')
+        self.assertEqual(len(s['rrsets'][0]['records']),1)
+
+    def test_txt_affixes_and_apex(self):
+        cases=[({'EXTERNAL_DNS_TXT_PREFIX':'_dns.'},'web.example.test','_dns.a-web.example.test.'),
+               ({'EXTERNAL_DNS_TXT_SUFFIX':'-%{record_type}-owner'},'web.example.test','web-a-owner.example.test.'),
+               ({'EXTERNAL_DNS_TXT_PREFIX':'_dns.%{record_type}.'},'example.test','_dns.a.example.test.')]
+        for env,host,expected in cases:
+            with self.subTest(env=env):
+                s=self.reconcile([self.service(host=host)], looks=2, env=env)
+                self.assertEqual(len(s['patches']),1)
+                self.assertEqual(s['rrsets'][1]['name'],expected)
+                deleted=self.reconcile(rrsets=s['rrsets'],env=env)
+                self.assertEqual(deleted['rrsets'],[])
+        refused=self.reconcile([self.service(host='example.test')])
+        self.assertNotIn('patches',refused)
+        self.assertEqual(refused['events'][0]['reason'],'Refused')
+
+    def test_legacy_migration_retains_legacy_and_upsert_never_deletes(self):
+        initial=self.reconcile([self.service()])
+        legacy=initial['rrsets']
+        legacy[1]['name']='web.example.test.'
+        for policy in ('sync','upsert-only'):
+            s=self.reconcile([self.service()],rrsets=legacy,looks=2,env={'EXTERNAL_DNS_POLICY':policy})
+            self.assertEqual(len(s['patches']),1)
+            self.assertTrue(all(r['changetype']=='REPLACE' for r in s['patches'][0]['rrsets']))
+            self.assertEqual({r['name'] for r in s['rrsets'] if r['type']=='TXT'},
+                             {'web.example.test.','a-web.example.test.'})
+        legacy[1]['records'][0]['content']=legacy[1]['records'][0]['content'].replace('amaenetes','foreign')
+        refused=self.reconcile([self.service()],rrsets=legacy)
+        self.assertNotIn('patches',refused)
+
+    def test_zone_creation(self):
+        s=self.reconcile([self.service()],zones=[],env={
+            'EXTERNAL_DNS_CREATE_ZONES':'1','EXTERNAL_DNS_DOMAIN_FILTER':'example.test',
+            'PDNS_NAMESERVERS':'ns.example.test'})
+        self.assertEqual(s['created_zones'][0]['name'],'example.test.')
+        self.assertEqual(s['created_zones'][0]['kind'],'Native')
+        self.assertEqual(len(s['rrsets']),2)
+
+    def test_headless_per_pod(self):
+        obj=self.service()
+        obj['spec']={'clusterIP':'None'}
+        slices=[{'metadata':{'namespace':'demo','labels':{'kubernetes.io/service-name':'web'}},
+                 'endpoints':[{'hostname':'web-0','addresses':['192.0.2.31'],'conditions':{'ready':True}}]}]
+        s=self.reconcile([obj],slices=slices,env={'EXTERNAL_DNS_HEADLESS':'1'})
+        self.assertEqual({r['name'] for r in s['rrsets'] if r['type']=='A'},
+                         {'web.example.test.','web-0.web.example.test.'})
+
+    def test_migrated_records_are_removed_by_sync(self):
+        initial=self.reconcile([self.service()])
+        legacy=initial['rrsets']
+        legacy[1]['name']='web.example.test.'
+        migrated=self.reconcile([self.service()],rrsets=legacy)
+        deleted=self.reconcile(rrsets=migrated['rrsets'])
+        self.assertEqual(deleted['rrsets'],[])
+
+    def test_unannotated_headless_does_not_abort_other_sources(self):
+        obj=self.service(name='headless')
+        obj['metadata']['annotations']={}
+        obj['spec']={'clusterIP':'None'}
+        slices=[{'metadata':{'namespace':'demo','labels':{'kubernetes.io/service-name':'headless'}},
+                 'endpoints':[{'hostname':'pod','addresses':['192.0.2.31'],'conditions':{'ready':True}}]}]
+        s=self.reconcile([obj,self.service()],slices=slices,env={'EXTERNAL_DNS_HEADLESS':'1'})
+        self.assertEqual(len(s['rrsets']),2)
+
+    def test_upsert_only_refuses_cname_type_transition(self):
+        initial=self.reconcile([self.service()])
+        obj=self.service()
+        obj['spec']={'type':'ExternalName','externalName':'origin.example.org'}
+        s=self.reconcile([obj],rrsets=initial['rrsets'],env={'EXTERNAL_DNS_POLICY':'upsert-only'})
+        self.assertNotIn('patches',s)
+        self.assertEqual(s['events'][0]['reason'],'Refused')
+
+    def test_create_only_can_recover_missing_data_without_replacing_txt(self):
+        initial=self.reconcile([self.service()])
+        txt=next(r for r in initial['rrsets'] if r['type']=='TXT')
+        s=self.reconcile([self.service()],rrsets=[txt],env={'EXTERNAL_DNS_POLICY':'create-only'})
+        self.assertEqual(len(s['patches'][0]['rrsets']),1)
+        self.assertEqual(s['patches'][0]['rrsets'][0]['type'],'A')
+        self.assertIn(txt,s['rrsets'])
+
+    def test_dnsendpoint_txt_steady_state_and_delete(self):
+        obj=self.service()
+        obj.update(kind='DNSEndpoint',apiVersion='externaldns.k8s.io/v1alpha1',
+                   spec={'endpoints':[{'dnsName':'text.example.test','recordType':'TXT','targets':['"hello"']}]})
+        s=self.reconcile(endpoints=[obj],looks=2,env={'EXTERNAL_DNS_CRD_SOURCE':'1'})
+        self.assertEqual(len(s['patches']),1)
+        self.assertEqual([e['reason'] for e in s['events']],['Created'])
+        deleted=self.reconcile(rrsets=s['rrsets'],env={'EXTERNAL_DNS_CRD_SOURCE':'1'})
+        self.assertEqual(deleted['rrsets'],[])
+
+    def test_failed_optional_source_never_deletes(self):
+        initial=self.reconcile([self.service()])
+        s=self.reconcile(rrsets=initial['rrsets'],fail_list=True,
+                         fail_resource='httproutes.gateway.networking.k8s.io',
+                         env={'EXTERNAL_DNS_GATEWAY_SOURCES':'httproutes'},
+                         expected_error='injected list failure')
+        self.assertNotIn('patches',s)
+        self.assertEqual(s['rrsets'],initial['rrsets'])
+
+    def test_headless_publish_not_ready(self):
+        obj=self.service()
+        obj['spec']={'clusterIP':'None','publishNotReadyAddresses':True}
+        slices=[{'metadata':{'namespace':'demo','labels':{'kubernetes.io/service-name':'web'}},
+                 'endpoints':[{'hostname':'pod','addresses':['192.0.2.31'],'conditions':{'ready':False}}]}]
+        s=self.reconcile([obj],slices=slices,env={'EXTERNAL_DNS_HEADLESS':'1'})
+        self.assertEqual({r['name'] for r in s['rrsets'] if r['type']=='A'},
+                         {'web.example.test.','pod.web.example.test.'})

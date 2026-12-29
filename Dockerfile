@@ -10,15 +10,16 @@ RUN make && make test && mkdir -p /out \
  && bin/tc kube/counsel.amae -o /out/counsel \
  && bin/tc kube/mediator.amae -o /out/mediator \
  && bin/tc operators/cronjob.amae -o /out/cronjob \
- && bin/tc operators/external-dns.amae -o /out/external-dns \
+ && bin/tc operators/external-dns.amae -o /out/external-dns-core \
  && bin/tc operators/acme.amae -o /out/acme \
  && bin/tc operators/postgres.amae -o /out/postgres \
  && bin/tc operators/helm.amae -o /out/helm-controller \
  && cp build/tc-core /out/tc-core
 
 FROM alpine/k8s:1.35.9
-RUN apk add --no-cache openssl curl jq python3 py3-yaml git \
- && openssl version && curl --version && jq --version && command -v helm
+RUN apk add --no-cache openssl curl jq bind-tools python3 py3-yaml git \
+ && openssl version && curl --version && jq --version && command -v helm && command -v nsupdate && command -v dig
 COPY --from=build /out /opt/amae/bin
 COPY tools/helm_io.py tools/helm_leader.py /opt/amae/bin/
+COPY bin/external-dns /opt/amae/bin/external-dns
 ENV HOME=/tmp
