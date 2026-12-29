@@ -1,19 +1,25 @@
-/* What compiled code includes: the runtime's interface (amae.h) and, for the
- * calls a step makes most often, versions that the C compiler can inline.
+/* What compiled code includes: the runtime's interface (amae.h) and fast
+ * paths for the work a step does most often.
  *
- * Every function here does what the runtime function of the same name does
- * when the values are whole numbers (and, for loads and stores, bytes of a
+ * The g_ functions compute what the runtime function of the same name
+ * computes when the values are whole numbers (and, for loads, bytes of a
  * buffer of the soul's own): reading a variable that does not fade now,
  * checked arithmetic that does not overflow, a machine word, a comparison, a
- * load or store that fits, a jump. For anything else (a poisoned world, a
- * string, a decimal, a region, a fading variable, an error to report) it
- * calls the runtime function, which does the whole work as before, errors
- * included. Nothing a program can see changes; a statement no longer pays
- * for 48-byte values passed through calls it does not need.
+ * load that fits. They return 0 to give up on anything else (a poisoned
+ * world, a string, a decimal, a region, a fading variable, an overflow).
+ * For an expression made only of such calls the compiler writes an F
+ * function of g_ calls; when it gives up, the E function evaluates the
+ * expression with the runtime functions from the start (in a cold function
+ * G), errors included. Giving up leaves only the touch of a variable at the
+ * current step behind, which the runtime makes again.
  *
- * The runtime's own files include amae.h, not this file: the macros at the
- * end send compiled code to the inline versions, and the inline versions
- * call the runtime functions they stand in for. */
+ * The f_ functions stand in for the runtime's jump, let and store, which
+ * the macros at the end send compiled code to; they call the runtime
+ * functions through cold wrappers for every case they do not handle.
+ * Nothing a program can see changes; a statement no longer pays for
+ * 48-byte values passed through calls it does not need.
+ *
+ * The runtime's own files include amae.h, not this file. */
 #ifndef AMAE_FAST_H
 #define AMAE_FAST_H
 #include "amae.h"

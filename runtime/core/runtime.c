@@ -3042,7 +3042,8 @@ static int one_round(World *w) {
     for (size_t k = 0; k < nalive; k++) {
         Soul *s = list[k];
         s->step++;
-        scars_now(s);
+        /* scars_now, asked here first: most steps owe no echo and no scar */
+        if (s->step >= s->echo_due || (s->nwounds && s->step >= s->scar_due)) scars_now(s);
         int pc = s->pc;
         if (s->style & (S_ANXIOUS | S_MANIA) && s->step % 4 == 0) {
             /* it spends this step asking whether the other is still there */
