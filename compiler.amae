@@ -3180,8 +3180,10 @@ ritual name_main_file
     let i = 1
     while i <= note "src"
         if words of note ("src " + i) > 1 and word 1 of note ("src " + i) == "learn"
-            note "main file" = world "AMAE_SOURCE"
-            give back 0
+            if part 1 1 of word 2 of note ("src " + i) == "\""
+                note "main file" = world "AMAE_SOURCE"
+                give back 0
+            end
         end
         i = i + 1
     end
