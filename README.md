@@ -114,7 +114,7 @@ program status (0–255) from `exit.txt` or use the runner.
 Bare hears the world on COM1, up to the byte `0x04`: with
 `-chardev file,id=world,path=out.txt,input-path=in.txt -serial chardev:world`
 in place of `-serial stdio`, `hear world` reads `in.txt`, which ends with that
-byte. Bare rejects `ask world`, `listen to world`, `read file`,
+byte. Bare rejects `ask world`, `listen to world`, `read file`, `read bytes file`,
 `write … to file`, and `append … to file`. It reports each occurrence:
 
 ```

@@ -129,7 +129,7 @@ qemu-system-x86_64 -accel tcg -m 256M -kernel prog.mb -append "--feelings" \
 `-serial stdio` указать
 `-chardev file,id=world,path=out.txt,input-path=in.txt -serial chardev:world`,
 `hear world` будет читать `in.txt`, который должен кончаться этим байтом.
-Компилятор отвергает на bare `ask world`, `listen to world`, `read file`, `write … to file` и `append … to file`, потому
+Компилятор отвергает на bare `ask world`, `listen to world`, `read file`, `read bytes file`, `write … to file` и `append … to file`, потому
 что всем им нужна операционная система. О каждом таком месте он сообщает
 отдельно:
 
@@ -522,7 +522,6 @@ ClusterRole mediator в `deploy/base/mediator/resources.yaml` и заново
 сгенерируйте манифесты совместимости.
 
 ### CronJob
-<!-- TODO ru: CronJob robfig/cron parser, time zones, batch/v1 mode and namespace selector (see README.md) -->
 
 `operators/cronjob.amae` реализует [учебный CronJob из kubebuilder](https://book.kubebuilder.io/cronjob-tutorial/cronjob-tutorial)
 для `batch.tutorial.kubebuilder.io/v1`. Каждый обход получает CronJobs и Jobs во
@@ -535,16 +534,79 @@ ClusterRole mediator в `deploy/base/mediator/resources.yaml` и заново
 Job не считается ошибкой. После ошибок API попытка повторяется при следующих
 обходах, а Kubernetes Events объясняют создание и пропуск запусков.
 
-Cron-парсер написан на Amae: пять полей, списки, диапазоны, шаги, названия месяцев
-и дней недели, часовые/суточные/недельные/месячные/годовые сокращения и правило
-Vixie для дня месяца и дня недели. Время — UTC. Контроллер использует
-`lib/kube.amae`, `kubectl` и `jq`; шаблон Job сохраняется как исходный JSON,
-чтобы не потерять boolean и null. Lease `amaenetes/cronjob` выбирает лидера.
-Ожидание ограничено `CRONJOB_INTERVAL` (по умолчанию 10 секунд) и следующим
-плановым запуском; обновление lease также ограничивает длинные интервалы
-10 секундами. `KUBECTL` и `KUBE_CONTEXT` работают как у других компонентов.
-Для тестов `CRONJOB_NOW` задаёт файл с Unix-временем в секундах, перечитываемый
-при каждой сверке; `CRONJOB_LOOKS` ограничивает число обходов.
+Разбор cron — пошаговый перенос `robfig/cron` v3.0.1, той библиотеки, которой
+пользуется kube-controller-manager: пять полей, списки, диапазоны, шаги,
+названия месяцев и дней недели, сокращения `@yearly`, `@monthly`, `@weekly`,
+`@daily`, `@hourly` и `@every <duration>`, а также правило Vixie: если ограничены
+и день месяца, и день недели, достаточно совпадения с любым из них. Особенности
+библиотеки сохранены: пустые элементы списка отбрасываются (`1,,2`), а
+расписание, которое не может совпасть в ближайшие пять лет, например
+`0 0 30 feb *`, не срабатывает никогда.
+
+#### Часовые пояса
+
+`spec.timeZone` принимает имя IANA, например `Europe/Berlin`; без него или со
+значением `UTC` расписания идут по UTC. `lib/zoneinfo.amae` читает файл TZif
+пояса из `/usr/share/zoneinfo` (или `CRONJOB_ZONEINFO`) как байты, разбирает
+данные версий с 1 по 3, включая хвост POSIX TZ для времени после последнего
+перехода, и переводит местное время так же, как пакет `time` в Go, поэтому
+запуски около переходов на летнее время и обратно совпадают со встроенным
+контроллером. Когда часы переводят вперёд, запуск в пропущенный час
+пропускается. Когда часы переводят назад, запуск в повторившийся час
+срабатывает дважды, по разу на каждое смещение: так ведёт себя robfig/cron, и
+kube-controller-manager это наследует. Неизвестный пояс даёт Warning Event
+`UnknownTimeZone` и ни одного запуска. Префикс `TZ=` или `CRON_TZ=` в расписании
+отвергается, как его отвергает проверка batch/v1; CRD учебного примера
+отвергает его с тем же сообщением, а также отвергает пустой `timeZone` и
+`Local`. В образ ставится пакет `tzdata` из Alpine.
+
+#### CronJobs batch/v1
+
+С `CRONJOB_BATCH=1` контроллер ведёт и CronJobs `batch/v1`, следуя контроллеру
+CronJob из kube-controller-manager (версия 2, Kubernetes 1.35). Каждый Job он
+создаёт с именем `<cronjob>-<плановое время в минутах с начала эпохи>`, с
+аннотацией `batch.kubernetes.io/cronjob-scheduled-timestamp` в формате RFC 3339
+и с CronJob в роли владельца. Он ведёт `status.active`, `status.lastScheduleTime`
+и `status.lastSuccessfulTime`, удаляет завершённые Jobs сверх
+`successfulJobsHistoryLimit` и `failedJobsHistoryLimit` (начиная с тех, что
+стартовали раньше всех) и соблюдает `concurrencyPolicy`,
+`startingDeadlineSeconds`, `suspend` и `timeZone`. Его Events несут причины и
+сообщения апстрима (`SuccessfulCreate`, `SawCompletedJob`, `SuccessfulDelete`,
+`MissingJob`, `JobAlreadyActive`, `TooManyMissedTimes`, `UnknownTimeZone` и
+ошибки расписания) от компонента `cronjob-controller`. Job, который уже
+существует под ожидаемым именем и принадлежит CronJob, контроллер принимает
+как свой, поэтому два контроллера, одновременно создающие один запуск, дают
+один Job.
+
+Собственный контроллер CronJob в kube-controller-manager работает с теми же
+объектами, если только kube-controller-manager не запущен с
+`--controllers=*,-cronjob-controller` (остальные элементы, которые уже есть в
+списке кластера, нужно сохранить). Там, где этот флаг задать нельзя,
+`CRONJOB_BATCH_NAMESPACES` ограничивает режим batch/v1 namespace, подходящими
+под селектор меток в синтаксисе `kubectl -l`; пустое значение или `*` выбирает
+все namespace. Компонент Kustomize `deploy/components/cronjob-batch` добавляет
+RBAC для CronJobs batch/v1 и выставляет `CRONJOB_BATCH=1` с селектором
+`amae.io/cronjob=amae`:
+
+```sh
+kubectl --context <ctx> label namespace reports amae.io/cronjob=amae
+```
+
+`CRONJOB_TUTORIAL=0` отключает CRD учебного примера у контроллера, который
+должен вести только CronJobs batch/v1. `CRONJOB_LEASE=<namespace>/<name>`
+задаёт Lease, чтобы рядом с первым мог работать второй контроллер.
+`tests/cronjob_stand.py` прогоняет тесты апстрима `[sig-apps] CronJob` из
+Kubernetes 1.35.6 в vcluster, где у kube-controller-manager отключён
+контроллер CronJob.
+
+Контроллер использует `lib/kube.amae`, `kubectl` и `jq`; шаблон Job
+сохраняется как исходный JSON, чтобы не потерять boolean и null. Lease
+`amaenetes/cronjob` выбирает лидера. Ожидание ограничено `CRONJOB_INTERVAL`
+(по умолчанию 10 секунд) и следующим плановым запуском; обновление lease также
+ограничивает длинные интервалы 10 секундами. `KUBECTL` и `KUBE_CONTEXT`
+работают как у других компонентов. Для тестов `CRONJOB_NOW` задаёт файл с
+Unix-временем в секундах, перечитываемый при каждой сверке; `CRONJOB_LOOKS`
+ограничивает число обходов.
 
 [Манифест](kube/operators/cronjob.yaml) содержит namespaced CRD, подресурс status,
 RBAC, ServiceAccount и Deployment `amaenetes-cronjob`. Он использует namespace
@@ -563,7 +625,7 @@ KUBE_CONTEXT=<ctx> build/cronjob --patience=0
 
 | Исходник | Строк кода |
 |---|---:|
-| `operators/cronjob.amae` | 433 |
+| `operators/cronjob.amae` (только учебный пример, до часовых поясов) | 433 |
 | Go `api/v1/cronjob_types.go` | 44 |
 | Go `internal/controller/cronjob_controller.go` | 430 |
 | Go всего | 474 |
@@ -575,7 +637,9 @@ Amae включает свой cron-парсер; Go использует `robfi
 ревизия Go также содержит status conditions и дополнительные записи status;
 API Amae оставляет заданные в этой реализации `active` и `lastScheduleTime`
 из учебного примера. Это сравнение размера исходников, а не утверждение об
-идентичной инфраструктуре или производительности.
+идентичной инфраструктуре или производительности. С переносом robfig/cron,
+часовыми поясами и режимом batch/v1 в файле теперь 1416 строк кода, а рядом
+с ним лежит `lib/zoneinfo.amae`.
 
 ### external-dns
 
