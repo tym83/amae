@@ -34,7 +34,7 @@ end
 
 - [Reconciling relationships](docs/paradigm.md): the Amae and Amaenetes
   paradigm for engineers familiar with Kubernetes controllers.
-- [Learning Amae](docs/tutorial.md): a tutorial in fourteen chapters, from
+- [Learning Amae](docs/tutorial.md): a tutorial in twenty-seven chapters, from
   one soul to a Kubernetes operator; every program in it is tested.
 - [Amae reference](docs/reference.md): every statement and expression, and
   exactly how time, meetings, feelings and memory work.
@@ -1542,10 +1542,13 @@ On 2026-12-30 (UTC), Amaenetes built from main `e4e9f94` held the Lease
 Lease transitions) and 438 of 439 specs passed. The failed spec was
 `Aggregator Should be able to support the 1.17 Sample API Server`: the API
 server reported the sample API group as stale in discovery. Run alone, it
-failed both times Amaenetes placed the sample API server on one of the two
-busier nodes, passed when Amaenetes placed it on the third node, and passed
-four times out of four with kube-scheduler (in the run where its placement
-was recorded, it chose that third node). On 2026-12-02, an earlier build
+failed both times the sample API server landed on one of two of the nodes,
+passed when those two nodes were closed to it with `amaenetes.io/refuses` and
+it landed on the third, and passed four times out of four with kube-scheduler
+(in the run where its placement was recorded, it chose that third node).
+Amaenetes ranks nodes by free whole cores, which is zero on every 900m node of
+this stand, so the pod's hashed preference picked the other two. Whether the
+spec fails with kube-scheduler on those two nodes was not checked. On 2026-12-02, an earlier build
 passed all 439 specs on this stand, before its worker nodes were replaced.
 
 ## Examples
