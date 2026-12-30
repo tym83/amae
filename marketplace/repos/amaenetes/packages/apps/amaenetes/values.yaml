@@ -1,0 +1,129 @@
+##
+## @section Where Amaenetes goes
+##
+## Amaenetes is a scheduler and a set of controllers for an existing cluster:
+## this application installs them into a tenant Kubernetes cluster of
+## Cozystack, through that cluster's admin kubeconfig, the way Cozystack
+## installs its own addons there.
+
+## @param {string} cluster - Name of the Kubernetes application in this tenant
+## to install into (the cluster whose release is kubernetes-<cluster>).
+cluster: ""
+
+## @param {string} [kubeconfigSecret] - Secret with the cluster's kubeconfig.
+## Empty means kubernetes-<cluster>-admin-kubeconfig, which Cozystack creates.
+kubeconfigSecret: ""
+
+## @param {string} kubeconfigKey=super-admin.svc - Key of the kubeconfig in that Secret.
+kubeconfigKey: super-admin.svc
+
+## @typedef {struct} Image - The image every component runs.
+## @field {string} repository - Image repository.
+## @field {string} tag - Image tag.
+## @field {string} pullPolicy - Always, IfNotPresent or Never.
+
+## @param {Image} image - The image compiled from Amae with the scheduler and every operator.
+image:
+  repository: ghcr.io/tym83/amae/runtime
+  tag: dev
+  pullPolicy: IfNotPresent
+
+##
+## @section The scheduler
+##
+
+## @typedef {struct} Scheduler - The scheduler.
+## @field {int} replicas - Copies; one leads, holding the Lease amaenetes/amaenetes.
+## @field {int} interval - Seconds between two looks at the cluster.
+
+## @param {Scheduler} scheduler - The scheduler (pods with schedulerName: amaenetes).
+scheduler:
+  replicas: 2
+  interval: 5
+
+## @param {bool} defaultScheduler=false - Also answer schedulerName: default-scheduler
+## and hold kube-scheduler's Lease in kube-system. The Lease is handed over once by
+## hand (README, "On a real cluster").
+defaultScheduler: false
+
+##
+## @section The operators
+##
+## Each operator is switched on and off on its own.
+
+## @typedef {struct} HelmOperator - HelmReleases (helm.amae.io).
+## @field {bool} enabled - Run the Helm controller.
+## @field {bool} clusterWide - Let it manage every namespace.
+## @field {[]string} namespaces - Namespaces it may manage, when not cluster-wide.
+
+## @typedef {struct} Switch - An operator without settings.
+## @field {bool} enabled - Run it.
+
+## @typedef {struct} AcmeOperator - ACME certificates (acme.amae.io).
+## @field {bool} enabled - Run the ACME controller.
+## @field {bool} certManagerCompat - Also serve cert-manager.io Certificate,
+## Issuer and ClusterIssuer; only where no cert-manager runs.
+
+## @typedef {struct} CronJobOperator - CronJobs (batch.tutorial.kubebuilder.io).
+## @field {bool} enabled - Run the CronJob controller.
+## @field {bool} batch - Also run batch/v1 CronJobs; kube-controller-manager
+## then has to run without its own cronjob controller.
+## @field {string} batchNamespaces - Label selector of the namespaces whose batch/v1 CronJobs it runs.
+
+## @typedef {struct} ExternalDNSOperator - DNS records for Services and Ingresses.
+## @field {bool} enabled - Run external-dns.
+## @field {bool} dnsEndpointCRD - Install the DNSEndpoint CRD (only if the cluster has none).
+## @field {map[string]string} settings - Settings of the controller by their names
+## (EXTERNAL_DNS_DOMAIN_FILTER, PDNS_API_URL and the rest; README, "external-dns").
+## @field {string} credentialsSecret - Secret in this tenant namespace with the
+## provider credentials; nothing secret goes into these values.
+## @field {[]string} credentialsKeys - Keys of that Secret, each passed to the controller under its own name.
+
+## @typedef {struct} Operators - The operators.
+## @field {HelmOperator} helm
+## @field {Switch} postgres - Postgres clusters (postgres.amae.io).
+## @field {AcmeOperator} acme
+## @field {CronJobOperator} cronjob
+## @field {ExternalDNSOperator} externalDNS
+
+## @param {Operators} operators - The operators.
+operators:
+  helm:
+    enabled: true
+    clusterWide: false
+    namespaces: []
+  postgres:
+    enabled: true
+  acme:
+    enabled: true
+    certManagerCompat: false
+  cronjob:
+    enabled: true
+    batch: false
+    batchNamespaces: amae.io/cronjob=amae
+  externalDNS:
+    enabled: false
+    dnsEndpointCRD: false
+    settings:
+      PDNS_API_URL: http://powerdns.dns.svc:8081
+      PDNS_SERVER_ID: localhost
+      EXTERNAL_DNS_DOMAIN_FILTER: example.com
+      EXTERNAL_DNS_OWNER_ID: amaenetes
+      EXTERNAL_DNS_POLICY: sync
+      EXTERNAL_DNS_INTERVAL: "30"
+    credentialsSecret: ""
+    credentialsKeys:
+      - PDNS_API_KEY
+
+##
+## @section Where the chart references point
+##
+## The artifact name is built as <source>-<variant>-<component>, with dots
+## replaced by hyphens (internal/marketplace/naming). These values need changing
+## only if the repository is renamed.
+
+## @param {string} artifactPrefix=amae-amaenetes-default - Common prefix of this repository's artifact names.
+artifactPrefix: amae-amaenetes-default
+
+## @param {string} artifactNamespace=cozy-system - Namespace that holds the artifacts of the connected repository.
+artifactNamespace: cozy-system

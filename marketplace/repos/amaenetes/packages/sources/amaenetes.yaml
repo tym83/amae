@@ -1,0 +1,53 @@
+# The amaenetes repository: Amaenetes, the Amae labs and the Amae handbook.
+#
+# The unit of installation in the marketplace model is a whole repository, not a
+# single package: the things inside are built and tested together. A repository
+# is one OCI artifact with its own tag, and the tag is its version.
+#
+# There is exactly one variant. The chart reference name is built as
+# <source>-<variant>-<component>, so a second variant would send every
+# ApplicationDefinition reference to an artifact that does not exist.
+#
+# One repository is enough: nothing here needs cluster-level trust. Amaenetes
+# goes into a tenant Kubernetes cluster through that cluster's own kubeconfig,
+# the labs and the handbook are static files in the tenant namespace.
+apiVersion: cozystack.io/v1alpha1
+kind: PackageSource
+metadata:
+  name: amae.amaenetes
+spec:
+  sourceRef:
+    kind: OCIRepository
+    name: amae-amaenetes
+    namespace: cozy-system
+    path: /
+  variants:
+    - name: default
+      dependsOn:
+        # This provides the CRD for the ApplicationDefinitions rendered by the
+        # amaenetes-rd component below.
+        - cozystack.cozystack-engine
+      components:
+        # A component without an install block is published as an artifact and
+        # NOT installed as a release (internal/operator/package_reconciler.go:
+        # "Skip components without Install section"). Applications are deployed
+        # by the user from the catalog, not by connecting the repository.
+        - name: amaenetes
+          path: apps/amaenetes
+        # What amaenetes installs inside the tenant cluster; generated from
+        # deploy/ (tools/gen-components.py) and never shown in the catalog.
+        - name: amaenetes-components
+          path: apps/amaenetes-components
+        - name: amae-lab
+          path: apps/amae-lab
+        - name: amae-handbook
+          path: apps/amae-handbook
+        - name: amae-workbench
+          path: apps/amae-workbench
+
+        # The catalog application definitions are installed once.
+        - name: amaenetes-rd
+          path: system/amaenetes-rd
+          install:
+            namespace: cozy-system
+            releaseName: amaenetes-rd

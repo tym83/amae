@@ -1,0 +1,6 @@
+apiVersion: v2
+name: amaenetes-components
+description: What Amaenetes runs inside a cluster, generated from deploy/
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

@@ -1,0 +1,45 @@
+##
+## @section What the environment is made of
+##
+## A meta-application: the user installs one thing and gets an environment of
+## several parts. The parts are the same components of the repository, so they
+## are not duplicated: the parent release only orders them by artifact reference.
+
+## @param {bool} amaenetes=true - Amaenetes in a tenant Kubernetes cluster.
+amaenetes: true
+
+## @param {string} cluster - Name of the Kubernetes application in this tenant
+## Amaenetes goes into; needed when amaenetes is on.
+cluster: ""
+
+## @param {bool} lab=true - The labs in the browser.
+lab: true
+
+## @param {bool} handbook=true - The handbook.
+handbook: true
+
+## @param {string} [labHost] - External host name of the labs. Empty means no ingress is created.
+labHost: ""
+
+## @param {string} [handbookHost] - External host name of the handbook.
+handbookHost: ""
+
+## @param {string} [ingressClassName] - Ingress class. Empty means the cluster default.
+ingressClassName: ""
+
+## @param {object} amaenetesValues - Further values of the amaenetes part
+## (scheduler, operators and so on, as in the amaenetes application).
+amaenetesValues: {}
+
+##
+## @section Where the chart references point
+##
+## The artifact name is built as <source>-<variant>-<component>, with dots
+## replaced by hyphens (internal/marketplace/naming). These values need changing
+## only if the repository is renamed.
+
+## @param {string} artifactPrefix=amae-amaenetes-default - Common prefix of this repository's artifact names.
+artifactPrefix: amae-amaenetes-default
+
+## @param {string} artifactNamespace=cozy-system - Namespace that holds the artifacts of the connected repository.
+artifactNamespace: cozy-system

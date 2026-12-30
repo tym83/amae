@@ -1,0 +1,12 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "amae-lab",
+  "type": "object",
+  "$comment": "The schema root is intentionally NOT closed: cozystack-engine injects its own keys (_cluster, _namespace) into the values of every tenant application, and with additionalProperties:false Helm rejects the values entirely, so the application does not deploy. No platform chart closes its root. Nested objects are closed: the engine puts nothing there.",
+  "properties": {
+    "image":    { "type": "string", "minLength": 1 },
+    "replicas": { "type": "integer", "minimum": 0 },
+    "host":     { "type": "string" },
+    "ingressClassName": { "type": "string" }
+  }
+}

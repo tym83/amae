@@ -1,0 +1,21 @@
+{{- /* The Helm controller manages only the namespaces it is granted
+       (deploy/components/helm-target): one RoleBinding of the same role per
+       namespace named in the values. */}}
+{{- if .Values.operators.helm.enabled }}
+{{- range $ns := .Values.operators.helm.namespaces }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: amaenetes-helm
+  namespace: {{ $ns }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: amaenetes-helm
+subjects:
+- kind: ServiceAccount
+  name: helm
+  namespace: amaenetes
+{{- end }}
+{{- end }}

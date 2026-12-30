@@ -1,0 +1,12 @@
+## @param {string} image=ghcr.io/tym83/amae/web:dev - Static image with the labs,
+## the compiler and Clang built for WebAssembly, and the handbook.
+image: ghcr.io/tym83/amae/web:dev
+
+## @param {int} replicas=1 - Number of web replicas.
+replicas: 1
+
+## @param {string} [host] - External host name for the labs. Empty means no ingress.
+host: ""
+
+## @param {string} [ingressClassName] - Ingress class. Empty means the cluster default.
+ingressClassName: ""

@@ -1,0 +1,5 @@
+apiVersion: v2
+name: amaenetes-rd
+description: Catalog entries for the amaenetes repository
+type: application
+version: 0.1.0

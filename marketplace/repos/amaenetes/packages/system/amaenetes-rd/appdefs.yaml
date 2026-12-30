@@ -1,0 +1,75 @@
+# What this repository shows in the Cozystack catalog.
+#
+# Application schemas are not copied here: the generator takes them directly
+# from the values.schema.json of the corresponding chart.
+#
+# ApplicationDefinition is cluster-scoped, so every name and kind carries the
+# project's prefix: handbook and workbench already exist in clusters that
+# connect other catalogs.
+packageSource: amae.amaenetes
+variant: default
+artifactNamespace: cozy-system
+
+apps:
+  - component: amaenetes
+    chartPath: apps/amaenetes
+    kind: Amaenetes
+    # The platform's own Kubernetes application is kuberneteses: a plural that
+    # differs from the singular.
+    plural: amaeneteses
+    singular: amaenetes
+    prefix: amaenetes-
+    dashboard:
+      singular: Amaenetes
+      plural: Amaenetes
+      category: Amae
+      description: The scheduler written in Amae and its operators (Helm, ACME, Postgres, CronJob, external-dns) in a tenant Kubernetes cluster
+      icon: logos/amaenetes.svg
+      tags: [amae, scheduler, operators, kubernetes, esoteric]
+      keysOrder: [["apiVersion"], ["kind"], ["metadata"], ["metadata", "name"], ["spec", "cluster"], ["spec", "scheduler"], ["spec", "defaultScheduler"], ["spec", "operators"], ["spec", "image"], ["spec", "kubeconfigSecret"], ["spec", "kubeconfigKey"]]
+
+  - component: amae-lab
+    chartPath: apps/amae-lab
+    kind: AmaeLab
+    plural: amaelabs
+    singular: amaelab
+    prefix: amae-lab-
+    dashboard:
+      singular: Amae Lab
+      plural: Amae Labs
+      category: Amae
+      description: Six labs on the Amae language; programs compile and run in the browser
+      icon: logos/amae-lab.svg
+      tags: [amae, education, language, esoteric]
+      keysOrder: [["apiVersion"], ["kind"], ["metadata"], ["metadata", "name"], ["spec", "host"], ["spec", "ingressClassName"], ["spec", "replicas"], ["spec", "image"]]
+
+  - component: amae-handbook
+    chartPath: apps/amae-handbook
+    kind: AmaeHandbook
+    plural: amaehandbooks
+    singular: amaehandbook
+    prefix: amae-handbook-
+    dashboard:
+      singular: Amae Handbook
+      plural: Amae Handbooks
+      category: Amae
+      description: The Amae and Amaenetes documentation, in English and in Russian, served next to the application
+      icon: logos/amae-handbook.svg
+      tags: [amae, documentation, education]
+      keysOrder: [["apiVersion"], ["kind"], ["metadata"], ["metadata", "name"], ["spec", "host"], ["spec", "ingressClassName"], ["spec", "image"], ["spec", "title"], ["spec", "pages"]]
+
+  - component: amae-workbench
+    chartPath: apps/amae-workbench
+    kind: AmaeWorkbench
+    plural: amaeworkbenches
+    singular: amaeworkbench
+    prefix: amae-workbench-
+    dashboard:
+      singular: Amae Workbench
+      plural: Amae Workbenches
+      category: Amae
+      description: Amaenetes, the Amae labs and the handbook installed as one thing
+      icon: logos/amae-workbench.svg
+      tags: [amae, environment, meta, education]
+      weight: 10
+      keysOrder: [["apiVersion"], ["kind"], ["metadata"], ["metadata", "name"], ["spec", "cluster"], ["spec", "amaenetes"], ["spec", "lab"], ["spec", "handbook"], ["spec", "labHost"], ["spec", "handbookHost"]]

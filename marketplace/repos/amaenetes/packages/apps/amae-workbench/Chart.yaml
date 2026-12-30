@@ -1,0 +1,7 @@
+apiVersion: v2
+name: amae-workbench
+description: Amaenetes, the Amae labs and the Amae handbook installed as one thing
+icon: /logos/amae-workbench.svg
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

@@ -1,0 +1,7 @@
+apiVersion: v2
+name: amaenetes
+description: Amaenetes, the scheduler written in Amae, and its operators, in a tenant Kubernetes cluster
+icon: /logos/amaenetes.svg
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

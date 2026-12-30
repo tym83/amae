@@ -1,0 +1,80 @@
+{{- if not .Values.cluster }}
+{{- fail "amaenetes: name the Kubernetes application of this tenant to install into (cluster)" }}
+{{- end }}
+{{- $dns := .Values.operators.externalDNS }}
+{{- if and $dns.enabled (not $dns.credentialsSecret) }}
+{{- fail "amaenetes: external-dns needs a Secret with the provider credentials (operators.externalDNS.credentialsSecret)" }}
+{{- end }}
+{{- if and $dns.enabled (not $dns.credentialsKeys) }}
+{{- fail "amaenetes: external-dns needs the keys to take from its Secret (operators.externalDNS.credentialsKeys)" }}
+{{- end }}
+{{- /* Amaenetes runs inside the tenant cluster, so its release targets that
+       cluster's API through the admin kubeconfig Cozystack keeps in the
+       tenant namespace, like the cluster's own addons
+       (packages/apps/kubernetes/templates/helmreleases/). The chart is the
+       amaenetes-components artifact of this same repository. */}}
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: {{ .Release.Name }}-cluster
+  labels:
+    {{- include "amaenetes.labels" . | nindent 4 }}
+spec:
+  releaseName: amaenetes
+  chartRef:
+    kind: ExternalArtifact
+    name: {{ printf "%s-amaenetes-components" .Values.artifactPrefix }}
+    namespace: {{ .Values.artifactNamespace | quote }}
+  kubeConfig:
+    secretRef:
+      name: {{ include "amaenetes.kubeconfigSecret" . }}
+      key: {{ .Values.kubeconfigKey | quote }}
+  targetNamespace: amaenetes
+  storageNamespace: amaenetes
+  interval: 5m
+  timeout: 10m
+  install:
+    createNamespace: true
+    remediation:
+      retries: -1
+  upgrade:
+    remediation:
+      retries: -1
+  {{- if not .Values.kubeconfigSecret }}
+  dependsOn:
+    - name: kubernetes-{{ .Values.cluster }}
+      namespace: {{ .Release.Namespace }}
+  {{- end }}
+  values:
+    image:
+      {{- toYaml .Values.image | nindent 6 }}
+    scheduler:
+      {{- toYaml .Values.scheduler | nindent 6 }}
+    defaultScheduler: {{ .Values.defaultScheduler }}
+    operators:
+      helm:
+        {{- toYaml .Values.operators.helm | nindent 8 }}
+      postgres:
+        {{- toYaml .Values.operators.postgres | nindent 8 }}
+      acme:
+        {{- toYaml .Values.operators.acme | nindent 8 }}
+      cronjob:
+        {{- toYaml .Values.operators.cronjob | nindent 8 }}
+      externalDNS:
+        enabled: {{ $dns.enabled }}
+        dnsEndpointCRD: {{ $dns.dnsEndpointCRD }}
+        settings:
+          {{- range $k, $v := $dns.settings }}
+          {{ $k }}: {{ $v | toString | quote }}
+          {{- end }}
+  {{- if $dns.enabled }}
+  {{- /* Each key of the user's Secret lands in the components' values, and
+         from there in a Secret of the tenant cluster. */}}
+  valuesFrom:
+    {{- range $key := $dns.credentialsKeys }}
+    - kind: Secret
+      name: {{ $dns.credentialsSecret | quote }}
+      valuesKey: {{ $key | quote }}
+      targetPath: {{ printf "operators.externalDNS.credentials.%s" $key | quote }}
+    {{- end }}
+  {{- end }}
