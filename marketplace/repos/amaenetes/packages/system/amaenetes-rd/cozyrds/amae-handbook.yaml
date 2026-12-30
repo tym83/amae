@@ -22,7 +22,7 @@ spec:
   dashboard:
     singular: Amae Handbook
     plural: Amae Handbooks
-    category: Amae
+    category: Kubernetes Distributions
     description: The Amae and Amaenetes documentation, in English and in Russian, served next to the application
     tags:
     - amae

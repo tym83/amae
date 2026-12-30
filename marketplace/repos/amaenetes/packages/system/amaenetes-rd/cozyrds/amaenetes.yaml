@@ -15,6 +15,7 @@ spec:
     prefix: amaenetes-
     labels:
       sharding.fluxcd.io/key: tenants
+    waitStrategy: legacy
     chartRef:
       kind: ExternalArtifact
       name: amae-amaenetes-default-amaenetes
@@ -22,7 +23,7 @@ spec:
   dashboard:
     singular: Amaenetes
     plural: Amaenetes
-    category: Amae
+    category: Kubernetes Distributions
     description: The scheduler written in Amae and its operators (Helm, ACME, Postgres, CronJob, external-dns) in a tenant Kubernetes cluster
     tags:
     - amae

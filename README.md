@@ -1352,7 +1352,7 @@ amaenetes  oci://ghcr.io/tym83/amae/amaenetes  Amaenetes, the Kubernetes schedul
 ```
 
 After that, a tenant finds four applications in its catalog, in the category
-Amae. `Amaenetes` installs the scheduler, its helpers and the operators into
+Kubernetes Distributions. `Amaenetes` installs the scheduler, its helpers and the operators into
 one of the tenant's Kubernetes clusters: the form asks for the cluster's name
 and offers the operator switches described under Operators. The release goes
 into that cluster through its admin kubeconfig, as Cozystack's own addons do,

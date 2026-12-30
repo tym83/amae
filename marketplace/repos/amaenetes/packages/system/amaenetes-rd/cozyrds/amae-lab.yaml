@@ -22,7 +22,7 @@ spec:
   dashboard:
     singular: Amae Lab
     plural: Amae Labs
-    category: Amae
+    category: Kubernetes Distributions
     description: Six labs on the Amae language; programs compile and run in the browser
     tags:
     - amae

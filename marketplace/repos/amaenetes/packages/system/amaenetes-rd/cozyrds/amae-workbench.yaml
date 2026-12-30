@@ -15,6 +15,7 @@ spec:
     prefix: amae-workbench-
     labels:
       sharding.fluxcd.io/key: tenants
+    waitStrategy: legacy
     chartRef:
       kind: ExternalArtifact
       name: amae-amaenetes-default-amae-workbench
@@ -22,7 +23,7 @@ spec:
   dashboard:
     singular: Amae Workbench
     plural: Amae Workbenches
-    category: Amae
+    category: Kubernetes Distributions
     description: Amaenetes, the Amae labs and the handbook installed as one thing
     tags:
     - amae
