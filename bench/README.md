@@ -92,6 +92,11 @@ python3 bench/run.py costs        # Amae's own costs, into bench/results/costs.j
 python3 bench/run.py tables       # the tables of RESULTS.md
 ```
 
+`costs` takes `--only` with any of `micro`, `platforms`, `compile_times`
+and `compiler` to rerun those sections and keep the rest of `costs.json`.
+The `compiler` section runs `make -B`, so nothing else should build in the
+same tree while it runs.
+
 `check` compares every program, in every language, with the expected output
 the Benchmarks Game publishes for its test size. `bench` runs every program
 five times at the larger size listed in `reference.json`, takes the median
