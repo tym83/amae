@@ -8,9 +8,12 @@
 # its mass again to tell the sky. By then the mass has lost more digits than
 # it had: after the first step every planet has forgotten its mass, the
 # planets stop pulling at each other and fly on in straight lines, and the
-# energy of the system is zero. The compiler cannot warn about it: it counts
-# a ritual as one step and does not see how long the work in it takes. The
-# sky says at the end what each planet remembers of its mass.
+# energy of the system is zero. The compiler does not warn about it: a planet
+# reads its mass only at the start of each turn of its loop, and the compiler
+# does not count the path from the end of a turn back to its start; it also
+# counts the wait for the sky as one step. The ritual that takes square roots
+# is not the cause: the planet's variables are held while it lasts. The sky
+# says at the end what each planet remembers of its mass.
 
 written by "showcase"
 deterministic
