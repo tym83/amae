@@ -112,8 +112,8 @@ spec:
         - name: CRONJOB_BATCH_NAMESPACES
           value: {{ .Values.operators.cronjob.batchNamespaces | quote }}
         {{- end }}
-        image: {{ include "amaenetes.image" . }}
-        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        image: {{ include "amaenetes.image" . | quote }}
+        imagePullPolicy: {{ .Values.image.pullPolicy | quote }}
         name: cronjob
         resources:
           requests:

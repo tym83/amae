@@ -146,8 +146,8 @@ def transform(name: str, docs: list[dict]) -> list[dict]:
 def substitute(text: str) -> str:
     """Placeholders to template text, keeping each one's indentation."""
     inline = {
-        "@@IMAGE@@": '{{ include "amaenetes.image" . }}',
-        "@@PULL@@": "{{ .Values.image.pullPolicy }}",
+        "@@IMAGE@@": '{{ include "amaenetes.image" . | quote }}',
+        "@@PULL@@": "{{ .Values.image.pullPolicy | quote }}",
         "@@SCHEDULER_REPLICAS@@": "{{ .Values.scheduler.replicas }}",
         "@@SCHEDULER_INTERVAL@@": "{{ .Values.scheduler.interval | quote }}",
         "@@EXTERNAL_DNS_CHECKSUM@@": '{{ include "amaenetes.credentialsChecksum" . | quote }}',
