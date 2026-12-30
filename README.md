@@ -34,7 +34,7 @@ end
 
 - [Reconciling relationships](docs/paradigm.md): the Amae and Amaenetes
   paradigm for engineers familiar with Kubernetes controllers.
-- [Learning Amae](docs/tutorial.md): a tutorial in fourteen chapters, from
+- [Learning Amae](docs/tutorial.md): a tutorial in twenty-seven chapters, from
   one soul to a Kubernetes operator; every program in it is tested.
 - [Amae reference](docs/reference.md): every statement and expression, and
   exactly how time, meetings, feelings and memory work.
@@ -1526,18 +1526,30 @@ kubectl --context <ctx> -n amaenetes logs -f deploy/scheduler
 
 ### Conformance
 
-Amaenetes passes the Kubernetes v1.35.6 conformance suite as the only
-scheduler of a cluster. The run used the upstream image
+Amaenetes runs the Kubernetes v1.35.6 conformance suite as the only scheduler
+of a cluster. The runs use the upstream image
 `registry.k8s.io/conformance:v1.35.6` (focus `[Conformance]`, skipping
 `[Disruptive]` and `NoExecuteTaintManager` as sonobuoy's certified mode
 does): 439 specs, serial, on a three-node cluster whose control plane still
-runs kube-scheduler, held off by `kube/default-scheduler.yaml`. The lease
-stayed with one Amaenetes copy for the whole run. 437 passed. One failure
-was a configuration of that cluster, not of the scheduler: its nodes still
-carried `amaenetes.io/seats: "12"`, which Amaenetes honours and
-kube-scheduler does not; without it the spec passes. The other,
-`API chunking ... compacted away`, concerns the datastore and fails on the
-same cluster with kube-scheduler too.
+runs kube-scheduler, held off by `kube/default-scheduler.yaml`. The API server
+of that cluster runs with `--feature-gates=ListFromCacheSnapshot=false`;
+without it the `API chunking ... compacted away` spec fails with either
+scheduler, because the datastore compacts itself and the API server serves
+continue tokens from its cache.
+
+On 2026-12-30 (UTC), Amaenetes built from main `e4e9f94` held the Lease
+`kube-system/kube-scheduler` for the whole run (2 h 3 min, one holder, no
+Lease transitions) and 438 of 439 specs passed. The failed spec was
+`Aggregator Should be able to support the 1.17 Sample API Server`: the API
+server reported the sample API group as stale in discovery. Run alone, it
+failed both times the sample API server landed on one of two of the nodes,
+passed when those two nodes were closed to it with `amaenetes.io/refuses` and
+it landed on the third, and passed four times out of four with kube-scheduler
+(in the run where its placement was recorded, it chose that third node).
+Amaenetes ranks nodes by free whole cores, which is zero on every 900m node of
+this stand, so the pod's hashed preference picked the other two. Whether the
+spec fails with kube-scheduler on those two nodes was not checked. On 2026-12-02, an earlier build
+passed all 439 specs on this stand, before its worker nodes were replaced.
 
 ## Examples
 
