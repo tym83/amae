@@ -33,6 +33,11 @@ typedef struct { char *p; size_t n, cap; } Text;
 
 /* A variable fades by one period every AMAE_FADE steps (runtime.c, fast.h). */
 #define AMAE_FADE 50
+/* Love grows by 1 + love / 5 a stretch, so a pair that stays close keeps
+ * multiplying it; it stops at a thousand million million, below which the
+ * brightness of a scar made from it, and the steps that brightness takes to
+ * fade, still fit in 64 bits. */
+#define AMAE_LOVE_MAX 1000000000000000LL
 
 typedef struct { Value v; int64_t touched; int set; } Slot;
 

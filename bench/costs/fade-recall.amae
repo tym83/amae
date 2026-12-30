@@ -1,0 +1,18 @@
+# The cost of recall: the loop of fade-let.amae with an extra `recall` of
+# all three variables on every turn, which is how a loop keeps alive a
+# variable it does not otherwise touch.
+
+written by "costs"
+deterministic
+
+soul counter
+    let n = number of arguments[1]
+    let i = 0
+    let sum = 0
+    while i < n
+        sum = sum + i % 7
+        i = i + 1
+        recall n i sum
+    end
+    say sum
+end

@@ -1,0 +1,171 @@
+{
+ "benchmark": "threadring",
+ "size": 100000,
+ "runs": 5,
+ "machine_before": {
+  "cpu": "AMD EPYC 9454 48-Core Processor",
+  "logical_cpus_on_host": 96,
+  "cgroup_cpu_max": "800000 100000",
+  "cgroup_memory_max": "10737418240",
+  "kernel": "6.18.18-talos",
+  "load_average": [
+   "14.42",
+   "23.10",
+   "25.48"
+  ],
+  "gcc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+  "go": "go version go1.22.2 linux/amd64",
+  "python3": "Python 3.12.3",
+  "lua": "Lua 5.4.6  Copyright (C) 1994-2023 Lua.org, PUC-Rio",
+  "amae_commit": "bccb3e6",
+  "date_utc": "2026-12-30T03:57:07Z"
+ },
+ "languages": {
+  "amae": {
+   "program": "threadring.amae",
+   "source": [
+    "bench/programs/threadring.amae",
+    "bench/programs/closeness.amae"
+   ],
+   "gz_bytes": 730,
+   "output_sha256": "ccf447d47bb93d91db635267d9f165d1e391673ed2633790e4e421a27455c73b",
+   "output_same_as_c": true,
+   "exit_codes": [
+    0
+   ],
+   "wall_s": [
+    9.9338,
+    9.9341,
+    9.9604,
+    9.9186,
+    9.8662
+   ],
+   "cpu_s": [
+    9.9262,
+    9.9295,
+    9.9567,
+    9.9167,
+    9.8654
+   ],
+   "rss_kib": [
+    3892,
+    3872,
+    3876,
+    3888,
+    3876
+   ],
+   "median_wall_s": 9.9338,
+   "median_cpu_s": 9.9262,
+   "median_rss_kib": 3876
+  },
+  "c": {
+   "program": "gcc #1",
+   "source": "https://raw.githubusercontent.com/Byron/benchmarksgame-cvs-mirror/0077cab4253be9762f35b46bde22b331b3e9c2b4/bench/threadring/threadring.gcc",
+   "gz_bytes": 478,
+   "output_sha256": "ccf447d47bb93d91db635267d9f165d1e391673ed2633790e4e421a27455c73b",
+   "output_same_as_c": true,
+   "exit_codes": [
+    0
+   ],
+   "wall_s": [
+    0.7086,
+    0.8014,
+    1.0062,
+    0.5869,
+    0.7501
+   ],
+   "cpu_s": [
+    0.7761,
+    0.9019,
+    1.0998,
+    0.642,
+    0.8201
+   ],
+   "rss_kib": [
+    6920,
+    6916,
+    6916,
+    6916,
+    6920
+   ],
+   "median_wall_s": 0.7501,
+   "median_cpu_s": 0.8201,
+   "median_rss_kib": 6916
+  },
+  "go": {
+   "program": "go #5",
+   "source": "https://raw.githubusercontent.com/Byron/benchmarksgame-cvs-mirror/0077cab4253be9762f35b46bde22b331b3e9c2b4/bench/threadring/threadring.go-5.go",
+   "gz_bytes": 397,
+   "output_sha256": "ccf447d47bb93d91db635267d9f165d1e391673ed2633790e4e421a27455c73b",
+   "output_same_as_c": true,
+   "exit_codes": [
+    0
+   ],
+   "wall_s": [
+    0.1088,
+    0.106,
+    0.1283,
+    0.1064,
+    0.1029
+   ],
+   "cpu_s": [
+    0.5453,
+    0.5418,
+    0.6791,
+    0.5867,
+    0.5469
+   ],
+   "rss_kib": [
+    3100,
+    3100,
+    2332,
+    3100,
+    3100
+   ],
+   "median_wall_s": 0.1064,
+   "median_cpu_s": 0.5469,
+   "median_rss_kib": 3100
+  },
+  "python3": {
+   "program": "python3 #2",
+   "source": "https://raw.githubusercontent.com/Byron/benchmarksgame-cvs-mirror/0077cab4253be9762f35b46bde22b331b3e9c2b4/bench/threadring/threadring.python3-2.python3",
+   "gz_bytes": 285,
+   "output_sha256": "ccf447d47bb93d91db635267d9f165d1e391673ed2633790e4e421a27455c73b",
+   "output_same_as_c": true,
+   "exit_codes": [
+    0
+   ],
+   "wall_s": [
+    1.1693,
+    0.836,
+    1.1411,
+    1.0539,
+    1.1246
+   ],
+   "cpu_s": [
+    1.307,
+    0.9306,
+    1.2856,
+    1.187,
+    1.276
+   ],
+   "rss_kib": [
+    13300,
+    13316,
+    12548,
+    13296,
+    13352
+   ],
+   "median_wall_s": 1.1246,
+   "median_cpu_s": 1.276,
+   "median_rss_kib": 13300
+  }
+ },
+ "machine_after": {
+  "load_average": [
+   "13.32",
+   "21.16",
+   "24.66"
+  ]
+ }
+}

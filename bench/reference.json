@@ -1,0 +1,313 @@
+{
+ "about": "Reference programs of the Computer Language Benchmarks Game, pinned. The current programs come from the source archive at a fixed commit of the Benchmarks Game repository; the retired thread-ring and chameneos-redux come from the mirror of the old CVS tree, also at a fixed commit. Program pages of the current ones: benchmarksgame-team.pages.debian.net.",
+ "archive": {
+  "url": "https://salsa.debian.org/benchmarksgame-team/benchmarksgame/-/raw/40296663ed350d5fe4a6ab5e367bab61cb77c219/public/download/benchmarksgame-sourcecode.zip",
+  "sha256": "aabcf6726cdc14f0f45b99e5daba48584f94bbb48883fd3711a1d040474d1cb4"
+ },
+ "benchmarks": {
+  "nbody": {
+   "check_size": 1000,
+   "bench_size": 20000,
+   "expected": {
+    "url": "https://salsa.debian.org/benchmarksgame-team/benchmarksgame/-/raw/40296663ed350d5fe4a6ab5e367bab61cb77c219/public/download/nbody-output.txt",
+    "sha256": "76de83d6d51a74f82828547423f516e7815cfe8cfea6290a2831aa173f806de7"
+   },
+   "programs": {
+    "amae": {
+     "file": "nbody.amae",
+     "learns": [
+      "measure.amae",
+      "closeness.amae"
+     ]
+    },
+    "c": {
+     "id": "gcc #1",
+     "member": "nbody/nbody.gcc",
+     "sha256": "6c7a44f4f242b8aafb2e72c1814f67c5568b3815abe0a19a005fe20645a03676",
+     "page": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/nbody-gcc-1.html"
+    },
+    "go": {
+     "id": "go #1",
+     "member": "nbody/nbody.go",
+     "sha256": "cbcb799e281d7566e26aed2756ec289ff874baa5fc91a1ce32a5c1e346737633",
+     "page": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/nbody-go-1.html"
+    },
+    "python3": {
+     "id": "python3 #1",
+     "member": "nbody/nbody.python3",
+     "sha256": "101f5f50adf87324c426cbd09ce5bc3dd15f61ddeb34fd0a8c3ee2e2f4086ff5",
+     "page": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/nbody-python3-1.html"
+    },
+    "lua": {
+     "id": "lua #1",
+     "member": "nbody/nbody.lua",
+     "sha256": "aaaecfb8847e9609a6d0a6b95a0d19506b208c579abba62857a47a00ffef7575",
+     "page": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/nbody-lua-1.html"
+    }
+   }
+  },
+  "spectralnorm": {
+   "check_size": 100,
+   "bench_size": 1000,
+   "expected": {
+    "url": "https://salsa.debian.org/benchmarksgame-team/benchmarksgame/-/raw/40296663ed350d5fe4a6ab5e367bab61cb77c219/public/download/spectralnorm-output.txt",
+    "sha256": "a95e11fa07f7b196ef488e73f67afbbbc16cf6a2c6de5f8d54ea49821fe604e6"
+   },
+   "programs": {
+    "amae": {
+     "file": "spectralnorm.amae",
+     "learns": [
+      "measure.amae",
+      "closeness.amae"
+     ]
+    },
+    "c": {
+     "id": "gcc #8",
+     "member": "spectralnorm/spectralnorm.gcc-8.gcc",
+     "sha256": "5ae8e0c4d2cb97b744d682e4e974a22b727b5209ecc3293d4d1581ccf86d7574",
+     "page": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/spectralnorm-gcc-8.html"
+    },
+    "go": {
+     "id": "go #1",
+     "member": "spectralnorm/spectralnorm.go",
+     "sha256": "c090aa0518e8239e97a57322aeb577a8cfb94aae5a1b55604be82ac3a77dbbe9",
+     "page": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/spectralnorm-go-1.html"
+    },
+    "python3": {
+     "id": "python3 #8",
+     "member": "spectralnorm/spectralnorm.python3-8.python3",
+     "sha256": "008630d2ec8f650d813004a250970305b51ac6d2773cbdd84f059e02f398894b",
+     "page": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/spectralnorm-python3-8.html"
+    },
+    "lua": {
+     "id": "lua #1",
+     "member": "spectralnorm/spectralnorm.lua",
+     "sha256": "1acdfef437c9cae18f1dfb8394acc9144028d3e38ca4c581f7d699294fe81fed",
+     "page": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/spectralnorm-lua-1.html"
+    }
+   }
+  },
+  "fannkuchredux": {
+   "check_size": 7,
+   "bench_size": 9,
+   "expected": {
+    "url": "https://salsa.debian.org/benchmarksgame-team/benchmarksgame/-/raw/40296663ed350d5fe4a6ab5e367bab61cb77c219/public/download/fannkuchredux-output.txt",
+    "sha256": "2dc0a3cd4a547ba69389f97f3b447bd4d487fe6216c3cacd2f9bf8c908dc127f"
+   },
+   "programs": {
+    "amae": {
+     "file": "fannkuchredux.amae",
+     "learns": [
+      "closeness.amae"
+     ]
+    },
+    "c": {
+     "id": "gcc #1",
+     "member": "fannkuchredux/fannkuchredux.gcc",
+     "sha256": "d109b20a1ef2dcc601d3fc3dca2b7d06f423b72d3a0fa650afb4cef5fa8e9a18",
+     "page": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/fannkuchredux-gcc-1.html"
+    },
+    "go": {
+     "id": "go #8",
+     "member": "fannkuchredux/fannkuchredux.go-8.go",
+     "sha256": "b2f253a103bb797863b132e10b522034451f395bca02ec470a3e98c2031f742b",
+     "page": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/fannkuchredux-go-8.html"
+    },
+    "python3": {
+     "id": "python3 #6",
+     "member": "fannkuchredux/fannkuchredux.python3-6.python3",
+     "sha256": "d62d0ec075ad5264730fc9f131798a4ee670b3187a1e64beafab8949a4ecce4c",
+     "page": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/fannkuchredux-python3-6.html"
+    },
+    "lua": {
+     "id": "lua #1",
+     "member": "fannkuchredux/fannkuchredux.lua",
+     "sha256": "e6db90f101bafdfc2f213ce700d247e9b719c23a3782fc2c843c39ea5f1b157a",
+     "page": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/fannkuchredux-lua-1.html"
+    }
+   }
+  },
+  "binarytrees": {
+   "check_size": 10,
+   "bench_size": 16,
+   "expected": {
+    "url": "https://salsa.debian.org/benchmarksgame-team/benchmarksgame/-/raw/40296663ed350d5fe4a6ab5e367bab61cb77c219/public/download/binarytrees-output.txt",
+    "sha256": "b7f92c56b5d8aeb0a4d698842d1d87a57b4909865c3c84e5e10313e16663c3cb"
+   },
+   "programs": {
+    "amae": {
+     "file": "binarytrees.amae",
+     "learns": [
+      "closeness.amae"
+     ]
+    },
+    "c": {
+     "id": "gcc #1",
+     "member": "binarytrees/binarytrees.gcc",
+     "sha256": "730e4c677c1913d48d81535890070c6ca04b9768fc5edccb7600d1d251ea15ea",
+     "page": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/binarytrees-gcc-1.html"
+    },
+    "go": {
+     "id": "go #1",
+     "member": "binarytrees/binarytrees.go",
+     "sha256": "72d31464e6ef9df69c740c364e18099be00dbdca22a12bd04ed919f7e664e6c3",
+     "page": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/binarytrees-go-1.html"
+    },
+    "python3": {
+     "id": "python3 #2",
+     "member": "binarytrees/binarytrees.python3-2.python3",
+     "sha256": "90069a6b07af6d771b782f9347ae41da290549d2bbd6d8d9d94df2e2ae25abd4",
+     "page": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/binarytrees-python3-2.html"
+    },
+    "lua": {
+     "id": "lua #2",
+     "member": "binarytrees/binarytrees.lua-2.lua",
+     "sha256": "58afb23db343d5c59e0c23b9d8b6188dab41fc378b0e588f965c0d24000173ed",
+     "page": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/binarytrees-lua-2.html"
+    }
+   }
+  },
+  "mandelbrot": {
+   "check_size": 200,
+   "bench_size": 600,
+   "expected": {
+    "url": "https://salsa.debian.org/benchmarksgame-team/benchmarksgame/-/raw/40296663ed350d5fe4a6ab5e367bab61cb77c219/public/download/mandelbrot-output.pbm",
+    "sha256": "97610473750700638fc63d13cfa49d339b67c18e7f26b3f9c9acb61e746472d5"
+   },
+   "programs": {
+    "amae": {
+     "file": "mandelbrot.amae",
+     "learns": [
+      "closeness.amae"
+     ]
+    },
+    "c": {
+     "id": "gcc #8",
+     "member": "mandelbrot/mandelbrot.gcc-8.gcc",
+     "sha256": "c785a5031762cb7818d4b3ca595dbce90c68279763aebd5625c0ef4956943246",
+     "page": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/mandelbrot-gcc-8.html"
+    },
+    "go": {
+     "id": "go #8",
+     "member": "mandelbrot/mandelbrot.go-8.go",
+     "sha256": "5c738174a4d392c995978c4d5121785c738b36347fb75608f70e52a8ca83c157",
+     "page": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/mandelbrot-go-8.html"
+    },
+    "python3": {
+     "id": "python3 #8",
+     "member": "mandelbrot/mandelbrot.python3-8.python3",
+     "sha256": "4fd93dceb9dab51b11ed25821ba93c346b7296b93c2bf73f69a6726d06645601",
+     "page": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/mandelbrot-python3-8.html"
+    },
+    "lua": {
+     "id": "lua #1",
+     "member": "mandelbrot/mandelbrot.lua",
+     "sha256": "1ecb1727daf253e9bc0b1b8aef46276f506cd5036779b587cb98dfa9a4f8e161",
+     "page": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/mandelbrot-lua-1.html"
+    }
+   }
+  },
+  "fasta": {
+   "check_size": 1000,
+   "bench_size": 500000,
+   "expected": {
+    "url": "https://salsa.debian.org/benchmarksgame-team/benchmarksgame/-/raw/40296663ed350d5fe4a6ab5e367bab61cb77c219/public/download/fasta-output.txt",
+    "sha256": "62d1e8d0df7938d2aefda9a37887e0389231ea72c099c29a51afb6edca1bdc73"
+   },
+   "programs": {
+    "amae": {
+     "file": "fasta.amae",
+     "learns": []
+    },
+    "c": {
+     "id": "gcc #1",
+     "member": "fasta/fasta.gcc",
+     "sha256": "628b37687acb8ae008116ed7dbbaf001308ee46de5367c60eb4743301de596ff",
+     "page": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/fasta-gcc-1.html"
+    },
+    "go": {
+     "id": "go #1",
+     "member": "fasta/fasta.go",
+     "sha256": "b7a6d09683ec310b5d9f619383487d345a3435b1d17bf239443fed4ef84107db",
+     "page": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/fasta-go-1.html"
+    },
+    "python3": {
+     "id": "python3 #1",
+     "member": "fasta/fasta.python3",
+     "sha256": "f8bc35bb3b1c35fed1db20010aaa2abbdcce524e99822ae4a1238c2014e89899",
+     "page": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/fasta-python3-1.html"
+    },
+    "lua": {
+     "id": "lua #2",
+     "member": "fasta/fasta.lua-2.lua",
+     "sha256": "94614b5204a74cd614ad7d223c42ed6c98639fc698bd761a5ed932367f9f1b56",
+     "page": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/fasta-lua-2.html"
+    }
+   }
+  },
+  "threadring": {
+   "check_size": 1000,
+   "bench_size": 100000,
+   "retired": true,
+   "expected": {
+    "url": "https://raw.githubusercontent.com/Byron/benchmarksgame-cvs-mirror/0077cab4253be9762f35b46bde22b331b3e9c2b4/bench/threadring/1000_out",
+    "sha256": "b4294b263fa7113848704e0c11d8954a91e91b7eed4f28e69f0657c866d7d0d2"
+   },
+   "programs": {
+    "amae": {
+     "file": "threadring.amae",
+     "learns": [
+      "closeness.amae"
+     ]
+    },
+    "c": {
+     "id": "gcc #1",
+     "url": "https://raw.githubusercontent.com/Byron/benchmarksgame-cvs-mirror/0077cab4253be9762f35b46bde22b331b3e9c2b4/bench/threadring/threadring.gcc",
+     "sha256": "a8ec0fa163607f8ccf646d4753bfcd152ddf851678068abb93614cc11c17df75"
+    },
+    "go": {
+     "id": "go #5",
+     "url": "https://raw.githubusercontent.com/Byron/benchmarksgame-cvs-mirror/0077cab4253be9762f35b46bde22b331b3e9c2b4/bench/threadring/threadring.go-5.go",
+     "sha256": "0a481db9afaa766a1620e0d9691d8d4746701c53c17d39000355c3d7baadf63d"
+    },
+    "python3": {
+     "id": "python3 #2",
+     "url": "https://raw.githubusercontent.com/Byron/benchmarksgame-cvs-mirror/0077cab4253be9762f35b46bde22b331b3e9c2b4/bench/threadring/threadring.python3-2.python3",
+     "sha256": "c909cf037199d78b836f7c3736a8179ccf5b5eb153cb69008159af613a45c3ed"
+    }
+   }
+  },
+  "chameneosredux": {
+   "check_size": 600,
+   "bench_size": 600000,
+   "retired": true,
+   "expected": {
+    "url": "https://raw.githubusercontent.com/Byron/benchmarksgame-cvs-mirror/0077cab4253be9762f35b46bde22b331b3e9c2b4/bench/chameneosredux/600_out",
+    "sha256": "9d4cc3bd561a783b60c56a6faeb2322e0aa20a12b15108d16f123ee03f3c3130"
+   },
+   "programs": {
+    "amae": {
+     "file": "chameneosredux.amae",
+     "learns": [
+      "closeness.amae"
+     ]
+    },
+    "c": {
+     "id": "gcc #2",
+     "url": "https://raw.githubusercontent.com/Byron/benchmarksgame-cvs-mirror/0077cab4253be9762f35b46bde22b331b3e9c2b4/bench/chameneosredux/chameneosredux.gcc-2.gcc",
+     "sha256": "0f088028781bc56f233c2ea3e4f2123689d4f500ac049b91abed583b4009b554"
+    },
+    "go": {
+     "id": "go #1",
+     "url": "https://raw.githubusercontent.com/Byron/benchmarksgame-cvs-mirror/0077cab4253be9762f35b46bde22b331b3e9c2b4/bench/chameneosredux/chameneosredux.go",
+     "sha256": "d6a5656648028c509dc5bf1f69dcfbe73752cbb5a2b42713e4aacebc86f051ff"
+    },
+    "python3": {
+     "id": "python3 #2",
+     "url": "https://raw.githubusercontent.com/Byron/benchmarksgame-cvs-mirror/0077cab4253be9762f35b46bde22b331b3e9c2b4/bench/chameneosredux/chameneosredux.python3-2.python3",
+     "sha256": "b8113e79741340095fa02c6abb7a668c87f7663e631a178c7a8aca2aebdeecf5"
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,105 @@
+# fasta, from the Computer Language Benchmarks Game: write three DNA
+# sequences in FASTA format: the ALU sequence repeated to 2n alphabet, then 3n
+# and 5n alphabet drawn from two weighted alphabets by a linear congruential
+# generator.
+#
+# Each sequence is written by a soul of its own, and the souls take turns:
+# the first tells the second when it is done, and the second hands the
+# third the seed of the generator, as a baton, so that the third goes on
+# with the same stream of chance numbers.
+
+written by "bench"
+deterministic
+
+# The letter drawn by the chance number r from the alphabet and its
+# cumulative probabilities. The search through fifteen letters can take
+# more than 50 steps, and the alphabet, read only at the end, would lose its
+# last letter on the way; the ritual keeps it durable.
+ritual pick r, alphabet, cumulative
+    durable abc = alphabet
+    durable i = 1
+    while i < length of cumulative
+        if r < cumulative[i]
+            give back abc[i]
+        end
+        i = i + 1
+    end
+    give back abc[length of cumulative]
+end
+
+# Writes `count` alphabet drawn from the alphabet, sixty to a line, from the
+# seed, and gives back the seed it ends with.
+ritual draw count, alphabet, chances, seed
+    durable cumulative = []
+    durable sum = 0.0
+    durable i = 1
+    durable todo = count
+    durable line = ""
+    durable last = seed
+    durable m = 0
+    durable letter = ""
+    durable abc = alphabet
+    while i <= length of chances
+        sum = sum + chances[i]
+        put sum into cumulative
+        i = i + 1
+    end
+    while todo > 0
+        m = 60
+        if todo < 60
+            m = todo
+        end
+        line = ""
+        i = 0
+        while i < m
+            last = (last * 3877 + 29573) % 139968
+            perform pick with 1.0 * last / 139968, abc, cumulative into letter
+            line = line + letter
+            i = i + 1
+        end
+        say line
+        todo = todo - 60
+    end
+    give back last
+end
+
+soul alu
+    durable n = number of arguments[1]
+    durable sequence = "GGCCGGGCGCGGTGGCTCACGCCTGTAATCCCAGCACTTTGGGAGGCCGAGGCGGGCGGATCACCTGAGGTCAGGAGTTCGAGACCAGCCTGGCCAACATGGTGAAACCCCGTCTCTACTAAAAATACAAAAATTAGCCGGGCGTGGTGGCGCGCGCCTGTAATCCCAGCTACTCGGGAGGCTGAGGCAGGAGAATCGCTTGAACCCGGGAGGCGGAGGTTGCAGTGAGCCGAGATCGCGCCACTGCACTCCAGCCTGGGCGACAGAGCGAGACTCCGTCTCAAAAA"
+    durable twice = sequence + sequence
+    durable todo = 2 * n
+    durable k = 0
+    durable m = 0
+    meet iub
+    say ">ONE Homo sapiens alu"
+    while todo > 0
+        m = 60
+        if todo < 60
+            m = todo
+        end
+        say part (k + 1) (k + m) of twice
+        k = (k + m) % length of sequence
+        todo = todo - 60
+    end
+    tell iub 42
+end
+
+soul iub
+    durable n = number of arguments[1]
+    durable seed = 0
+    meet alu
+    meet sapiens
+    hear alu into seed
+    say ">TWO IUB ambiguity codes"
+    perform draw with 3 * n, "acgtBDHKMNRSVWY", [0.27, 0.12, 0.12, 0.27, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02], seed into seed
+    tell sapiens seed
+end
+
+soul sapiens
+    durable n = number of arguments[1]
+    durable seed = 0
+    meet iub
+    hear iub into seed
+    say ">THREE Homo sapiens frequency"
+    perform draw with 5 * n, "acgt", [0.3029549426680, 0.1979883004921, 0.1975473066391, 0.3015094502008], seed into seed
+end

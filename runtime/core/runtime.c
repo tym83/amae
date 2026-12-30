@@ -541,6 +541,7 @@ void in_touch(Rel *r, Soul *owner) {
         while (r->close >= BUILDING) {
             r->close -= BUILDING;
             int64_t more = stretch_love(owner, r);
+            if (more > AMAE_LOVE_MAX - r->love) more = AMAE_LOVE_MAX - r->love;
             r->love += more;
             if (more) love_grew(owner, r);
         }
@@ -2139,7 +2140,7 @@ int t_apologize(World *w, Soul *s, const Ins *ins, Value scar) {
         if (POISONED(w)) return 0;
         if (go != AWAY_GO) return 0;
         mine->shame = 0;
-        if (mine->love) mine->love++;
+        if (mine->love && mine->love < AMAE_LOVE_MAX) mine->love++;
         advance(s);
         return 1;
     }
@@ -2152,8 +2153,8 @@ int t_apologize(World *w, Soul *s, const Ins *ins, Value scar) {
     them->resentment = 0;
     mine->shame = 0;
     if (them->trust < trust_cap(b, them)) them->trust++;
-    if (them->love) { them->love++; love_grew(b, them); }    /* what love lives through, it is built of */
-    if (mine->love) { mine->love++; love_grew(s, mine); }
+    if (them->love && them->love < AMAE_LOVE_MAX) { them->love++; love_grew(b, them); }    /* what love lives through, it is built of */
+    if (mine->love && mine->love < AMAE_LOVE_MAX) { mine->love++; love_grew(s, mine); }
     list_push(&them->scars, printf_value("%s apologized for: wounded by %s", s->name, s->name));
     advance(s);
     return 1;

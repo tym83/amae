@@ -1,0 +1,37 @@
+written by "tests"
+deterministic
+
+# Two souls that stay close build love by 1 + love / 5 a stretch, so it
+# multiplies. After about seven thousand answered words it has reached the
+# ceiling of a thousand million million, where it stays instead of
+# overflowing 64 bits, and words between them still arrive at once.
+
+soul ada
+    durable i = 0
+    durable said = 0
+    meet ben
+    meet ben
+    meet ben
+    while i < 9000
+        tell ben i
+        hear ben into said
+        if i % 1000 == 0
+            say "" + i + ": love " + love for ben + ", " + phase with ben
+        end
+        i = i + 1
+    end
+    say "at the end: love " + love for ben + ", " + phase with ben + ", last word " + said
+end
+
+soul ben
+    durable i = 0
+    durable said = 0
+    meet ada
+    meet ada
+    meet ada
+    while i < 9000
+        hear ada into said
+        tell ada said + 1
+        i = i + 1
+    end
+end

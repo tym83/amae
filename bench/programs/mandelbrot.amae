@@ -1,0 +1,108 @@
+# mandelbrot, from the Computer Language Benchmarks Game: the Mandelbrot set
+# on [-1.5, 0.5] x [-1, 1] as an n by n bitmap, at most 50 iterations a
+# point, in the portable bitmap format P4.
+#
+# Four workers draw a band of rows each and give the canvas the band's bytes;
+# the canvas says the bands in order. A string in Amae cannot hold the byte 0
+# and `say` writes bytes as hexadecimal, so the bitmap comes out as hex lines
+# after the text header; bench/run.py turns them back into the binary file
+# and compares that with the reference output byte for byte.
+
+written by "bench"
+deterministic
+learn "closeness.amae"
+
+kind painter
+    durable job = []
+    durable n = 0
+    durable low_ = 0
+    durable high = 0
+    durable width = 0
+    durable band = bytes 0
+    durable at_ = 0
+    durable x = 0
+    durable y = 0
+    durable i = 0
+    durable acc = 0
+    durable bit = 0
+    durable zr = 0.0
+    durable zi = 0.0
+    durable tr = 0.0
+    durable ti = 0.0
+    durable cr = 0.0
+    durable ci = 0.0
+    perform answer with "canvas"
+    hear canvas into job
+    n = job[1]
+    low_ = job[2]
+    high = job[3]
+    width = (n + 7) / 8
+    band = bytes (width * (high - low_ + 1))
+    y = low_
+    while y <= high
+        x = 0
+        while x < n
+            zr = 0.0
+            zi = 0.0
+            tr = 0.0
+            ti = 0.0
+            cr = 2.0 * x / n - 1.5
+            ci = 2.0 * y / n - 1.0
+            i = 0
+            while i < 50 and tr + ti <= 4.0
+                zi = 2.0 * zr * zi + ci
+                zr = tr - ti + cr
+                tr = zr * zr
+                ti = zi * zi
+                i = i + 1
+            end
+            acc = acc shl 1
+            if tr + ti <= 4.0
+                acc = acc bor 1
+            end
+            bit = bit + 1
+            if bit == 8
+                put byte acc at at_ in band
+                at_ = at_ + 1
+                acc = 0
+                bit = 0
+            else
+                if x == n - 1
+                    acc = acc shl (8 - n % 8)
+                    put byte acc at at_ in band
+                    at_ = at_ + 1
+                    acc = 0
+                    bit = 0
+                end
+            end
+            x = x + 1
+        end
+        y = y + 1
+    end
+    tell canvas band
+end
+
+soul canvas
+    durable n = number of arguments[1]
+    durable painters = 4
+    durable w = 1
+    durable job = []
+    durable band = bytes 0
+    say "P4"
+    say "" + n + " " + n
+    while w <= painters
+        bring painter named "painter " + w
+        perform court with "painter " + w
+        job = [n, (w - 1) * n / painters, w * n / painters - 1]
+        tell soul named ("painter " + w) job
+        w = w + 1
+    end
+    w = 1
+    while w <= painters
+        hear soul named ("painter " + w) into band
+        if length of band > 0
+            say band
+        end
+        w = w + 1
+    end
+end

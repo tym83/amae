@@ -1,0 +1,56 @@
+# closeness.amae: how two souls that will talk across long silences first
+# become close enough for it.
+#
+# Words between two souls take as many rounds to arrive as the souls are
+# apart, and they drift apart by one for every 50 of their own steps without
+# contact; a soul that has lived long before its first meeting with another
+# starts far from it. A soul that thinks for a thousand steps between two
+# words would make every word slower than the last. Between souls whose love
+# has reached 6, words arrive at once however far apart they are, and built
+# love does not fade. So before the work begins the two court: they meet
+# three times, which kindles passion, meet again until neither is far from
+# the other, since every meeting halves the distance, and then talk until
+# both loves have reached 6.
+
+written by "bench"
+
+# Courts the soul named who, which performs `answer` with this soul's name.
+ritual court who
+    durable whom = who
+    durable theirs = 1
+    meet soul named whom
+    meet soul named whom
+    meet soul named whom
+    while distance from soul named whom > 0 or theirs > 0
+        tell soul named whom "meet"
+        meet soul named whom
+        hear soul named whom into theirs
+    end
+    theirs = 0
+    while love for soul named whom < 6 or theirs < 6
+        tell soul named whom "stay"
+        hear soul named whom into theirs
+    end
+    tell soul named whom "enough"
+end
+
+# Answers the courting of the soul named who: meets it again when it asks
+# and says how far apart this soul still is, and otherwise says how much
+# love this soul has built for it.
+ritual answer who
+    durable whom = who
+    durable asked = ""
+    meet soul named whom
+    meet soul named whom
+    meet soul named whom
+    hear soul named whom into asked
+    while asked != "enough"
+        if asked == "meet"
+            meet soul named whom
+            tell soul named whom distance from soul named whom
+        else
+            tell soul named whom love for soul named whom
+        end
+        hear soul named whom into asked
+    end
+end

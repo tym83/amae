@@ -1,0 +1,127 @@
+# spectral-norm, from the Computer Language Benchmarks Game: the spectral
+# norm of the infinite matrix A with a(i, j) = 1 / ((i + j)(i + j + 1) / 2 +
+# i + 1), by ten steps of the power method on an n by n corner of it.
+#
+# Four workers share the rows of every product of the matrix with a vector.
+# The leader tells each the vector and hears back its piece; each row is
+# summed in the same order as in the reference program, so the result is the
+# same to the last bit. Workers think for long stretches between two words,
+# so the leader courts them first (closeness.amae).
+
+written by "bench"
+deterministic
+learn "measure.amae"
+learn "closeness.amae"
+
+kind worker
+    durable n = 0
+    durable low_ = 0
+    durable last = 0
+    durable job = []
+    durable u = []
+    durable piece = []
+    durable i = 0
+    durable j = 0
+    durable sum = 0.0
+    perform answer with "leader"
+    hear leader into job
+    n = job[1]
+    low_ = job[2]
+    last = job[3]
+    hear leader into job
+    while job[1] != "rest"
+        u = job[2]
+        piece = []
+        i = low_
+        while i <= last
+            sum = 0.0
+            j = 0
+            if job[1] == "A"
+                while j < n
+                    sum = sum + 1.0 / ((i + j) * (i + j + 1) / 2 + i + 1) * u[j + 1]
+                    j = j + 1
+                end
+            else
+                while j < n
+                    sum = sum + 1.0 / ((j + i) * (j + i + 1) / 2 + j + 1) * u[j + 1]
+                    j = j + 1
+                end
+            end
+            put sum into piece
+            i = i + 1
+        end
+        tell leader piece
+        hear leader into job
+    end
+end
+
+# The product of the matrix (`how` is "A") or of its transpose ("At") with
+# the vector u, shared among the workers. The leader waits for the workers
+# far longer than 50 steps, and `workers` would fade to 0 while it waits;
+# the ritual keeps it in a durable variable.
+ritual times how, u, workers
+    durable many = workers
+    durable w = 1
+    durable result = []
+    durable piece = []
+    durable job = [how, u]
+    while w <= many
+        tell soul named ("worker " + w) job
+        w = w + 1
+    end
+    w = 1
+    while w <= many
+        hear soul named ("worker " + w) into piece
+        result = result + piece
+        w = w + 1
+    end
+    give back result
+end
+
+soul leader
+    durable n = number of arguments[1]
+    durable workers = 4
+    durable u = []
+    durable v = []
+    durable i = 0
+    durable w = 1
+    durable vbv = 0.0
+    durable vv = 0.0
+    durable answer_ = 0.0
+    durable text = ""
+    durable job = []
+    while i < n
+        put 1.0 into u
+        i = i + 1
+    end
+    while w <= workers
+        bring worker named "worker " + w
+        perform court with "worker " + w
+        job = [n, (w - 1) * n / workers, w * n / workers - 1]
+        tell soul named ("worker " + w) job
+        w = w + 1
+    end
+    i = 0
+    while i < 10
+        perform times with "A", u, workers into v
+        perform times with "At", v, workers into v
+        perform times with "A", v, workers into u
+        perform times with "At", u, workers into u
+        i = i + 1
+    end
+    w = 1
+    while w <= workers
+        job = ["rest"]
+        tell soul named ("worker " + w) job
+        w = w + 1
+    end
+    i = 1
+    while i <= n
+        vbv = vbv + u[i] * v[i]
+        vv = vv + v[i] * v[i]
+        i = i + 1
+    end
+    perform root with vbv / vv into answer_
+    perform fixed with answer_, 9 into text
+    say text
+end

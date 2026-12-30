@@ -1,0 +1,204 @@
+{
+ "benchmark": "fasta",
+ "size": 500000,
+ "runs": 5,
+ "machine_before": {
+  "cpu": "AMD EPYC 9454 48-Core Processor",
+  "logical_cpus_on_host": 96,
+  "cgroup_cpu_max": "800000 100000",
+  "cgroup_memory_max": "10737418240",
+  "kernel": "6.18.18-talos",
+  "load_average": [
+   "14.51",
+   "24.54",
+   "26.04"
+  ],
+  "gcc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+  "go": "go version go1.22.2 linux/amd64",
+  "python3": "Python 3.12.3",
+  "lua": "Lua 5.4.6  Copyright (C) 1994-2023 Lua.org, PUC-Rio",
+  "amae_commit": "bccb3e6",
+  "date_utc": "2026-12-30T03:56:21Z"
+ },
+ "languages": {
+  "amae": {
+   "program": "fasta.amae",
+   "source": [
+    "bench/programs/fasta.amae"
+   ],
+   "gz_bytes": 838,
+   "output_sha256": "1dc21045102d2131a8ad4ee8cc426053b17bde4fe108539af7da33eb317fca93",
+   "output_same_as_c": true,
+   "exit_codes": [
+    0
+   ],
+   "wall_s": [
+    8.3181,
+    8.1573,
+    8.2657,
+    7.7742,
+    8.1932
+   ],
+   "cpu_s": [
+    8.3164,
+    8.1553,
+    8.2646,
+    7.7643,
+    8.1922
+   ],
+   "rss_kib": [
+    1580,
+    1588,
+    1652,
+    1588,
+    1548
+   ],
+   "median_wall_s": 8.1932,
+   "median_cpu_s": 8.1922,
+   "median_rss_kib": 1588
+  },
+  "c": {
+   "program": "gcc #1",
+   "source": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/fasta-gcc-1.html",
+   "gz_bytes": 1183,
+   "output_sha256": "1dc21045102d2131a8ad4ee8cc426053b17bde4fe108539af7da33eb317fca93",
+   "output_same_as_c": true,
+   "exit_codes": [
+    0
+   ],
+   "wall_s": [
+    0.0721,
+    0.0712,
+    0.071,
+    0.0699,
+    0.07
+   ],
+   "cpu_s": [
+    0.0717,
+    0.071,
+    0.0709,
+    0.0697,
+    0.0698
+   ],
+   "rss_kib": [
+    1600,
+    1548,
+    1596,
+    1600,
+    1600
+   ],
+   "median_wall_s": 0.071,
+   "median_cpu_s": 0.0709,
+   "median_rss_kib": 1600
+  },
+  "go": {
+   "program": "go #1",
+   "source": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/fasta-go-1.html",
+   "gz_bytes": 1031,
+   "output_sha256": "1dc21045102d2131a8ad4ee8cc426053b17bde4fe108539af7da33eb317fca93",
+   "output_same_as_c": true,
+   "exit_codes": [
+    0
+   ],
+   "wall_s": [
+    0.0705,
+    0.0696,
+    0.0693,
+    0.0678,
+    0.0687
+   ],
+   "cpu_s": [
+    0.0687,
+    0.0696,
+    0.0695,
+    0.0688,
+    0.0689
+   ],
+   "rss_kib": [
+    1576,
+    1576,
+    1576,
+    1576,
+    1576
+   ],
+   "median_wall_s": 0.0693,
+   "median_cpu_s": 0.0689,
+   "median_rss_kib": 1576
+  },
+  "python3": {
+   "program": "python3 #1",
+   "source": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/fasta-python3-1.html",
+   "gz_bytes": 787,
+   "output_sha256": "1dc21045102d2131a8ad4ee8cc426053b17bde4fe108539af7da33eb317fca93",
+   "output_same_as_c": true,
+   "exit_codes": [
+    0
+   ],
+   "wall_s": [
+    0.6166,
+    0.6178,
+    0.6513,
+    0.6152,
+    0.6052
+   ],
+   "cpu_s": [
+    0.6163,
+    0.6175,
+    0.651,
+    0.615,
+    0.6049
+   ],
+   "rss_kib": [
+    9528,
+    9468,
+    9476,
+    9500,
+    9404
+   ],
+   "median_wall_s": 0.6166,
+   "median_cpu_s": 0.6163,
+   "median_rss_kib": 9476
+  },
+  "lua": {
+   "program": "lua #2",
+   "source": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/fasta-lua-2.html",
+   "gz_bytes": 1048,
+   "output_sha256": "1dc21045102d2131a8ad4ee8cc426053b17bde4fe108539af7da33eb317fca93",
+   "output_same_as_c": true,
+   "exit_codes": [
+    0
+   ],
+   "wall_s": [
+    0.2677,
+    0.2652,
+    0.2743,
+    0.2715,
+    0.2692
+   ],
+   "cpu_s": [
+    0.2674,
+    0.265,
+    0.2741,
+    0.2713,
+    0.269
+   ],
+   "rss_kib": [
+    2368,
+    1600,
+    2364,
+    2336,
+    2432
+   ],
+   "median_wall_s": 0.2692,
+   "median_cpu_s": 0.269,
+   "median_rss_kib": 2364
+  }
+ },
+ "machine_after": {
+  "load_average": [
+   "14.42",
+   "23.10",
+   "25.48"
+  ]
+ }
+}

@@ -1,0 +1,206 @@
+{
+ "benchmark": "spectralnorm",
+ "size": 1000,
+ "runs": 5,
+ "machine_before": {
+  "cpu": "AMD EPYC 9454 48-Core Processor",
+  "logical_cpus_on_host": 96,
+  "cgroup_cpu_max": "800000 100000",
+  "cgroup_memory_max": "10737418240",
+  "kernel": "6.18.18-talos",
+  "load_average": [
+   "42.16",
+   "39.70",
+   "30.06"
+  ],
+  "gcc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+  "go": "go version go1.22.2 linux/amd64",
+  "python3": "Python 3.12.3",
+  "lua": "Lua 5.4.6  Copyright (C) 1994-2023 Lua.org, PUC-Rio",
+  "amae_commit": "bccb3e6",
+  "date_utc": "2026-12-30T03:51:46Z"
+ },
+ "languages": {
+  "amae": {
+   "program": "spectralnorm.amae",
+   "source": [
+    "bench/programs/spectralnorm.amae",
+    "bench/programs/measure.amae",
+    "bench/programs/closeness.amae"
+   ],
+   "gz_bytes": 1546,
+   "output_sha256": "ab9143969dccdc1ca1f49d5e60c4fc40b4299e9fd2841f8d358a0cde47f78427",
+   "output_same_as_c": true,
+   "exit_codes": [
+    0
+   ],
+   "wall_s": [
+    15.139,
+    15.2051,
+    15.2074,
+    15.1622,
+    15.3094
+   ],
+   "cpu_s": [
+    15.1365,
+    15.2032,
+    15.2061,
+    15.1605,
+    15.3068
+   ],
+   "rss_kib": [
+    1616,
+    1552,
+    1564,
+    1588,
+    1652
+   ],
+   "median_wall_s": 15.2051,
+   "median_cpu_s": 15.2032,
+   "median_rss_kib": 1588
+  },
+  "c": {
+   "program": "gcc #8",
+   "source": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/spectralnorm-gcc-8.html",
+   "gz_bytes": 378,
+   "output_sha256": "ab9143969dccdc1ca1f49d5e60c4fc40b4299e9fd2841f8d358a0cde47f78427",
+   "output_same_as_c": true,
+   "exit_codes": [
+    0
+   ],
+   "wall_s": [
+    0.0549,
+    0.0539,
+    0.054,
+    0.0548,
+    0.0558
+   ],
+   "cpu_s": [
+    0.0543,
+    0.0537,
+    0.0539,
+    0.0546,
+    0.0553
+   ],
+   "rss_kib": [
+    1572,
+    1624,
+    1592,
+    1624,
+    1624
+   ],
+   "median_wall_s": 0.0548,
+   "median_cpu_s": 0.0543,
+   "median_rss_kib": 1624
+  },
+  "go": {
+   "program": "go #1",
+   "source": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/spectralnorm-go-1.html",
+   "gz_bytes": 407,
+   "output_sha256": "ab9143969dccdc1ca1f49d5e60c4fc40b4299e9fd2841f8d358a0cde47f78427",
+   "output_same_as_c": true,
+   "exit_codes": [
+    0
+   ],
+   "wall_s": [
+    0.1315,
+    0.1304,
+    0.1317,
+    0.1293,
+    0.1288
+   ],
+   "cpu_s": [
+    0.1296,
+    0.1304,
+    0.1323,
+    0.1296,
+    0.1291
+   ],
+   "rss_kib": [
+    2344,
+    2344,
+    1576,
+    1576,
+    2344
+   ],
+   "median_wall_s": 0.1304,
+   "median_cpu_s": 0.1296,
+   "median_rss_kib": 2344
+  },
+  "python3": {
+   "program": "python3 #8",
+   "source": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/spectralnorm-python3-8.html",
+   "gz_bytes": 318,
+   "output_sha256": "ab9143969dccdc1ca1f49d5e60c4fc40b4299e9fd2841f8d358a0cde47f78427",
+   "output_same_as_c": true,
+   "exit_codes": [
+    0
+   ],
+   "wall_s": [
+    6.5147,
+    6.4618,
+    6.445,
+    6.4845,
+    6.4868
+   ],
+   "cpu_s": [
+    6.5122,
+    6.4613,
+    6.4438,
+    6.4839,
+    6.4861
+   ],
+   "rss_kib": [
+    8592,
+    7884,
+    9396,
+    9404,
+    9492
+   ],
+   "median_wall_s": 6.4845,
+   "median_cpu_s": 6.4839,
+   "median_rss_kib": 9396
+  },
+  "lua": {
+   "program": "lua #1",
+   "source": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/spectralnorm-lua-1.html",
+   "gz_bytes": 325,
+   "output_sha256": "ab9143969dccdc1ca1f49d5e60c4fc40b4299e9fd2841f8d358a0cde47f78427",
+   "output_same_as_c": true,
+   "exit_codes": [
+    0
+   ],
+   "wall_s": [
+    1.6309,
+    1.6579,
+    1.6679,
+    1.5201,
+    1.6699
+   ],
+   "cpu_s": [
+    1.6304,
+    1.6577,
+    1.6674,
+    1.5194,
+    1.6694
+   ],
+   "rss_kib": [
+    2368,
+    2360,
+    2360,
+    1596,
+    2328
+   ],
+   "median_wall_s": 1.6579,
+   "median_cpu_s": 1.6577,
+   "median_rss_kib": 2360
+  }
+ },
+ "machine_after": {
+  "load_average": [
+   "18.21",
+   "31.04",
+   "28.03"
+  ]
+ }
+}

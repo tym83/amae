@@ -1,0 +1,27 @@
+{
+ "amae": {
+  "median_wall_s": 0.0021,
+  "median_cpu_s": 0.0019,
+  "median_rss_kib": 1572
+ },
+ "c": {
+  "median_wall_s": 0.0021,
+  "median_cpu_s": 0.002,
+  "median_rss_kib": 824
+ },
+ "go": {
+  "median_wall_s": 0.0031,
+  "median_cpu_s": 0.0027,
+  "median_rss_kib": 768
+ },
+ "python3": {
+  "median_wall_s": 0.0114,
+  "median_cpu_s": 0.0112,
+  "median_rss_kib": 7872
+ },
+ "lua": {
+  "median_wall_s": 0.0018,
+  "median_cpu_s": 0.0017,
+  "median_rss_kib": 1596
+ }
+}

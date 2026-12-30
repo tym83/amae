@@ -1,0 +1,205 @@
+{
+ "benchmark": "fannkuchredux",
+ "size": 9,
+ "runs": 5,
+ "machine_before": {
+  "cpu": "AMD EPYC 9454 48-Core Processor",
+  "logical_cpus_on_host": 96,
+  "cgroup_cpu_max": "800000 100000",
+  "cgroup_memory_max": "10737418240",
+  "kernel": "6.18.18-talos",
+  "load_average": [
+   "18.21",
+   "31.04",
+   "28.03"
+  ],
+  "gcc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+  "go": "go version go1.22.2 linux/amd64",
+  "python3": "Python 3.12.3",
+  "lua": "Lua 5.4.6  Copyright (C) 1994-2023 Lua.org, PUC-Rio",
+  "amae_commit": "bccb3e6",
+  "date_utc": "2026-12-30T03:53:43Z"
+ },
+ "languages": {
+  "amae": {
+   "program": "fannkuchredux.amae",
+   "source": [
+    "bench/programs/fannkuchredux.amae",
+    "bench/programs/closeness.amae"
+   ],
+   "gz_bytes": 1065,
+   "output_sha256": "8240a83dc671a1906b1f4ce51a46866362bec862c62128f4429ec1f3e7bf1bb8",
+   "output_same_as_c": true,
+   "exit_codes": [
+    0
+   ],
+   "wall_s": [
+    3.9638,
+    4.015,
+    4.0389,
+    3.9759,
+    4.0504
+   ],
+   "cpu_s": [
+    3.9625,
+    4.0144,
+    4.0382,
+    3.9756,
+    4.0496
+   ],
+   "rss_kib": [
+    1596,
+    1560,
+    1596,
+    1556,
+    1604
+   ],
+   "median_wall_s": 4.015,
+   "median_cpu_s": 4.0144,
+   "median_rss_kib": 1596
+  },
+  "c": {
+   "program": "gcc #1",
+   "source": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/fannkuchredux-gcc-1.html",
+   "gz_bytes": 504,
+   "output_sha256": "8240a83dc671a1906b1f4ce51a46866362bec862c62128f4429ec1f3e7bf1bb8",
+   "output_same_as_c": true,
+   "exit_codes": [
+    0
+   ],
+   "wall_s": [
+    0.0207,
+    0.0195,
+    0.02,
+    0.0207,
+    0.0196
+   ],
+   "cpu_s": [
+    0.0201,
+    0.0193,
+    0.0198,
+    0.0205,
+    0.0194
+   ],
+   "rss_kib": [
+    776,
+    1588,
+    1600,
+    1556,
+    1600
+   ],
+   "median_wall_s": 0.02,
+   "median_cpu_s": 0.0198,
+   "median_rss_kib": 1588
+  },
+  "go": {
+   "program": "go #8",
+   "source": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/fannkuchredux-go-8.html",
+   "gz_bytes": 486,
+   "output_sha256": "8240a83dc671a1906b1f4ce51a46866362bec862c62128f4429ec1f3e7bf1bb8",
+   "output_same_as_c": true,
+   "exit_codes": [
+    0
+   ],
+   "wall_s": [
+    0.0221,
+    0.0194,
+    0.0185,
+    0.0208,
+    0.0191
+   ],
+   "cpu_s": [
+    0.0202,
+    0.0196,
+    0.0185,
+    0.0206,
+    0.0189
+   ],
+   "rss_kib": [
+    1576,
+    1576,
+    1576,
+    1576,
+    1576
+   ],
+   "median_wall_s": 0.0194,
+   "median_cpu_s": 0.0196,
+   "median_rss_kib": 1576
+  },
+  "python3": {
+   "program": "python3 #6",
+   "source": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/fannkuchredux-python3-6.html",
+   "gz_bytes": 380,
+   "output_sha256": "8240a83dc671a1906b1f4ce51a46866362bec862c62128f4429ec1f3e7bf1bb8",
+   "output_same_as_c": true,
+   "exit_codes": [
+    0
+   ],
+   "wall_s": [
+    0.2946,
+    0.2876,
+    0.2909,
+    0.2862,
+    0.2908
+   ],
+   "cpu_s": [
+    0.2944,
+    0.2874,
+    0.2907,
+    0.2861,
+    0.2906
+   ],
+   "rss_kib": [
+    8756,
+    8664,
+    8640,
+    8676,
+    8676
+   ],
+   "median_wall_s": 0.2908,
+   "median_cpu_s": 0.2906,
+   "median_rss_kib": 8676
+  },
+  "lua": {
+   "program": "lua #1",
+   "source": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/fannkuchredux-lua-1.html",
+   "gz_bytes": 455,
+   "output_sha256": "8240a83dc671a1906b1f4ce51a46866362bec862c62128f4429ec1f3e7bf1bb8",
+   "output_same_as_c": true,
+   "exit_codes": [
+    0
+   ],
+   "wall_s": [
+    0.1368,
+    0.1327,
+    0.1333,
+    0.1327,
+    0.1351
+   ],
+   "cpu_s": [
+    0.1365,
+    0.1324,
+    0.1331,
+    0.1324,
+    0.1348
+   ],
+   "rss_kib": [
+    1600,
+    2372,
+    2392,
+    2328,
+    2400
+   ],
+   "median_wall_s": 0.1333,
+   "median_cpu_s": 0.1331,
+   "median_rss_kib": 2372
+  }
+ },
+ "machine_after": {
+  "load_average": [
+   "18.26",
+   "30.21",
+   "27.82"
+  ]
+ }
+}

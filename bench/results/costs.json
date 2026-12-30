@@ -1,0 +1,1311 @@
+{
+ "machine": {
+  "cpu": "AMD EPYC 9454 48-Core Processor",
+  "logical_cpus_on_host": 96,
+  "cgroup_cpu_max": "800000 100000",
+  "cgroup_memory_max": "10737418240",
+  "kernel": "6.18.18-talos",
+  "load_average": [
+   "17.95",
+   "32.51",
+   "30.39"
+  ],
+  "gcc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+  "go": "go version go1.22.2 linux/amd64",
+  "python3": "Python 3.12.3",
+  "lua": "Lua 5.4.6  Copyright (C) 1994-2023 Lua.org, PUC-Rio",
+  "amae_commit": "c003047",
+  "date_utc": "2026-12-30T04:32:25Z"
+ },
+ "runs": 5,
+ "micro": {
+  "fade-let": {
+   "wall_s": [
+    1.9988,
+    2.0612,
+    1.9968,
+    2.1486,
+    2.0102
+   ],
+   "cpu_s": [
+    1.9977,
+    2.0608,
+    1.9964,
+    2.1482,
+    2.0091
+   ],
+   "median_wall_s": 2.0102,
+   "median_cpu_s": 2.0091,
+   "median_rss_kib": 1560,
+   "exit_codes": [
+    0
+   ],
+   "n": 10000000,
+   "output": "29999994",
+   "ns_per_unit": 200.9
+  },
+  "fade-durable": {
+   "wall_s": [
+    1.9999,
+    2.0216,
+    2.0447,
+    2.0054,
+    2.029
+   ],
+   "cpu_s": [
+    1.9996,
+    2.0212,
+    2.0443,
+    2.0051,
+    2.0287
+   ],
+   "median_wall_s": 2.0216,
+   "median_cpu_s": 2.0212,
+   "median_rss_kib": 1564,
+   "exit_codes": [
+    0
+   ],
+   "n": 10000000,
+   "output": "29999994",
+   "ns_per_unit": 202.1
+  },
+  "fade-recall": {
+   "wall_s": [
+    2.4921,
+    2.4666,
+    2.4891,
+    2.493,
+    2.4989
+   ],
+   "cpu_s": [
+    2.4916,
+    2.4662,
+    2.4885,
+    2.4925,
+    2.4984
+   ],
+   "median_wall_s": 2.4921,
+   "median_cpu_s": 2.4916,
+   "median_rss_kib": 1560,
+   "exit_codes": [
+    0
+   ],
+   "n": 10000000,
+   "output": "29999994",
+   "ns_per_unit": 249.2
+  },
+  "answered": {
+   "wall_s": [
+    0.687,
+    0.6838,
+    0.6949,
+    0.7043,
+    0.6945
+   ],
+   "cpu_s": [
+    0.6869,
+    0.6836,
+    0.6947,
+    0.704,
+    0.6943
+   ],
+   "median_wall_s": 0.6945,
+   "median_cpu_s": 0.6943,
+   "median_rss_kib": 1604,
+   "exit_codes": [
+    0
+   ],
+   "n": 1000000,
+   "output": "1000000",
+   "ns_per_unit": 694.3
+  },
+  "tender": {
+   "wall_s": [
+    0.4111,
+    0.425,
+    0.4181,
+    0.4191,
+    0.4137
+   ],
+   "cpu_s": [
+    0.4108,
+    0.4248,
+    0.4171,
+    0.4188,
+    0.4133
+   ],
+   "median_wall_s": 0.4181,
+   "median_cpu_s": 0.4171,
+   "median_rss_kib": 1560,
+   "exit_codes": [
+    0
+   ],
+   "n": 1000000,
+   "output": "999999",
+   "ns_per_unit": 417.1
+  },
+  "pressing": {
+   "wall_s": [
+    0.6656,
+    0.6791,
+    0.7103,
+    0.6739,
+    0.6898
+   ],
+   "cpu_s": [
+    0.6654,
+    0.6789,
+    0.7101,
+    0.6735,
+    0.6896
+   ],
+   "median_wall_s": 0.6791,
+   "median_cpu_s": 0.6789,
+   "median_rss_kib": 1600,
+   "exit_codes": [
+    0
+   ],
+   "n": 1000000,
+   "output": "999999",
+   "ns_per_unit": 678.9
+  },
+  "confided": {
+   "wall_s": [
+    0.6747,
+    0.6467,
+    0.6693,
+    0.6544,
+    0.6478
+   ],
+   "cpu_s": [
+    0.6744,
+    0.6465,
+    0.669,
+    0.6542,
+    0.6476
+   ],
+   "median_wall_s": 0.6544,
+   "median_cpu_s": 0.6542,
+   "median_rss_kib": 1612,
+   "exit_codes": [
+    0
+   ],
+   "n": 1000000,
+   "output": "1000000",
+   "ns_per_unit": 654.2
+  },
+  "letters-10000": {
+   "wall_s": [
+    0.043,
+    0.0408,
+    0.0406,
+    0.0394,
+    0.0387
+   ],
+   "cpu_s": [
+    0.0428,
+    0.0406,
+    0.0403,
+    0.0392,
+    0.0385
+   ],
+   "median_wall_s": 0.0406,
+   "median_cpu_s": 0.0403,
+   "median_rss_kib": 2336,
+   "exit_codes": [
+    0
+   ],
+   "n": 10000,
+   "output": "9999",
+   "ns_per_unit": 4030.0
+  },
+  "letters-20000": {
+   "wall_s": [
+    0.1607,
+    0.1704,
+    0.1612,
+    0.1722,
+    0.1652
+   ],
+   "cpu_s": [
+    0.1605,
+    0.1702,
+    0.161,
+    0.1721,
+    0.165
+   ],
+   "median_wall_s": 0.1652,
+   "median_cpu_s": 0.165,
+   "median_rss_kib": 3096,
+   "exit_codes": [
+    0
+   ],
+   "n": 20000,
+   "output": "19999",
+   "ns_per_unit": 8250.0
+  },
+  "letters-40000": {
+   "wall_s": [
+    0.6819,
+    0.6471,
+    0.6686,
+    0.6448,
+    0.6564
+   ],
+   "cpu_s": [
+    0.6817,
+    0.6468,
+    0.6684,
+    0.6445,
+    0.6561
+   ],
+   "median_wall_s": 0.6564,
+   "median_cpu_s": 0.6561,
+   "median_rss_kib": 4672,
+   "exit_codes": [
+    0
+   ],
+   "n": 40000,
+   "output": "39999",
+   "ns_per_unit": 16402.5
+  },
+  "root-root": {
+   "wall_s": [
+    26.3638,
+    25.9381,
+    26.3651,
+    26.2713,
+    26.2831
+   ],
+   "cpu_s": [
+    26.3563,
+    25.9373,
+    26.3613,
+    26.2636,
+    26.2803
+   ],
+   "median_wall_s": 26.2831,
+   "median_cpu_s": 26.2803,
+   "median_rss_kib": 1600,
+   "exit_codes": [
+    0
+   ],
+   "n": 1000000,
+   "output": "666668165.4593418"
+  },
+  "root-divide": {
+   "wall_s": [
+    0.3088,
+    0.3165,
+    0.3088,
+    0.312,
+    0.3089
+   ],
+   "cpu_s": [
+    0.3087,
+    0.3163,
+    0.3087,
+    0.3118,
+    0.3081
+   ],
+   "median_wall_s": 0.3089,
+   "median_cpu_s": 0.3087,
+   "median_rss_kib": 1596,
+   "exit_codes": [
+    0
+   ],
+   "n": 1000000,
+   "output": "13.392727722864024"
+  },
+  "courting-threadring": {
+   "wall_s": [
+    0.2511,
+    0.2449,
+    0.239,
+    0.2529,
+    0.2462
+   ],
+   "cpu_s": [
+    0.2504,
+    0.2447,
+    0.2388,
+    0.2527,
+    0.246
+   ],
+   "median_wall_s": 0.2462,
+   "median_cpu_s": 0.246,
+   "median_rss_kib": 3900,
+   "exit_codes": [
+    0
+   ],
+   "n": 0
+  },
+  "courting-nbody": {
+   "wall_s": [
+    0.0063,
+    0.0051,
+    0.005,
+    0.0053,
+    0.0049
+   ],
+   "cpu_s": [
+    0.0051,
+    0.0049,
+    0.0048,
+    0.0051,
+    0.0047
+   ],
+   "median_wall_s": 0.0051,
+   "median_cpu_s": 0.0049,
+   "median_rss_kib": 1572,
+   "exit_codes": [
+    0
+   ],
+   "n": 0
+  }
+ },
+ "platforms": {
+  "empty": {
+   "n": 0,
+   "hosted glibc": {
+    "wall_s": [
+     0.005,
+     0.0322,
+     0.0028,
+     0.0019,
+     0.0696
+    ],
+    "cpu_s": [
+     0.0019,
+     0.0016,
+     0.0024,
+     0.0016,
+     0.0017
+    ],
+    "median_wall_s": 0.005,
+    "median_cpu_s": 0.0017,
+    "median_rss_kib": 1556,
+    "exit_codes": [
+     0
+    ]
+   },
+   "hosted musl": {
+    "wall_s": [
+     0.0038,
+     0.0016,
+     0.002,
+     0.0017,
+     0.0015
+    ],
+    "cpu_s": [
+     0.0021,
+     0.0016,
+     0.0019,
+     0.0016,
+     0.0014
+    ],
+    "median_wall_s": 0.0017,
+    "median_cpu_s": 0.0016,
+    "median_rss_kib": null,
+    "exit_codes": [
+     0
+    ],
+    "rss_note": "GNU time reports 0 for the program linked with musl; not measured"
+   },
+   "wasm3": {
+    "wall_s": [
+     0.0077,
+     0.0052,
+     0.0053,
+     0.0055,
+     0.0051
+    ],
+    "cpu_s": [
+     0.0058,
+     0.0051,
+     0.005,
+     0.0052,
+     0.005
+    ],
+    "median_wall_s": 0.0053,
+    "median_cpu_s": 0.0051,
+    "median_rss_kib": 2396,
+    "exit_codes": [
+     0
+    ]
+   },
+   "WAMR": {
+    "wall_s": [
+     0.0133,
+     0.0119,
+     0.0119,
+     0.0121,
+     0.0112
+    ],
+    "cpu_s": [
+     0.0118,
+     0.0118,
+     0.0117,
+     0.012,
+     0.0111
+    ],
+    "median_wall_s": 0.0119,
+    "median_cpu_s": 0.0118,
+    "median_rss_kib": 10048,
+    "exit_codes": [
+     0
+    ]
+   },
+   "bare QEMU": {
+    "wall_s": [
+     0.3679,
+     0.2062,
+     0.2474,
+     0.2556,
+     0.2535
+    ],
+    "cpu_s": [
+     0.2513,
+     0.1925,
+     0.222,
+     0.2124,
+     0.2175
+    ],
+    "median_wall_s": 0.2535,
+    "median_cpu_s": 0.2175,
+    "median_rss_kib": 55136,
+    "exit_codes": [
+     0
+    ]
+   },
+   "outputs_identical": true,
+   "wasm_bytes": 93289,
+   "glibc_bytes": 210960,
+   "musl_bytes": 207824,
+   "bare_image_bytes": 175508
+  },
+  "nbody": {
+   "n": 20,
+   "hosted glibc": {
+    "wall_s": [
+     0.0165,
+     0.0145,
+     0.0143,
+     0.0146,
+     0.0151
+    ],
+    "cpu_s": [
+     0.015,
+     0.0143,
+     0.0141,
+     0.0145,
+     0.0147
+    ],
+    "median_wall_s": 0.0146,
+    "median_cpu_s": 0.0145,
+    "median_rss_kib": 1572,
+    "exit_codes": [
+     0
+    ]
+   },
+   "hosted musl": {
+    "wall_s": [
+     0.0189,
+     0.0173,
+     0.0169,
+     0.0167,
+     0.0159
+    ],
+    "cpu_s": [
+     0.0175,
+     0.0161,
+     0.0154,
+     0.0165,
+     0.0151
+    ],
+    "median_wall_s": 0.0169,
+    "median_cpu_s": 0.0161,
+    "median_rss_kib": null,
+    "exit_codes": [
+     0
+    ],
+    "rss_note": "GNU time reports 0 for the program linked with musl; not measured"
+   },
+   "wasm3": {
+    "wall_s": [
+     0.2842,
+     0.2725,
+     0.2643,
+     0.2756,
+     0.2691
+    ],
+    "cpu_s": [
+     0.2814,
+     0.2723,
+     0.2641,
+     0.2723,
+     0.2687
+    ],
+    "median_wall_s": 0.2725,
+    "median_cpu_s": 0.2723,
+    "median_rss_kib": 3924,
+    "exit_codes": [
+     0
+    ]
+   },
+   "WAMR": {
+    "wall_s": [
+     12.5713,
+     13.4692,
+     13.3164,
+     13.1404,
+     12.8318
+    ],
+    "cpu_s": [
+     12.5565,
+     13.4508,
+     13.2279,
+     13.134,
+     12.777
+    ],
+    "median_wall_s": 13.1404,
+    "median_cpu_s": 13.134,
+    "median_rss_kib": 10828,
+    "exit_codes": [
+     0
+    ]
+   },
+   "bare QEMU": {
+    "wall_s": [
+     0.6306,
+     0.5771,
+     0.5044,
+     0.4507,
+     0.6509
+    ],
+    "cpu_s": [
+     0.4863,
+     0.5441,
+     0.4927,
+     0.4399,
+     0.5599
+    ],
+    "median_wall_s": 0.5771,
+    "median_cpu_s": 0.4927,
+    "median_rss_kib": 57024,
+    "exit_codes": [
+     0
+    ]
+   },
+   "outputs_identical": true,
+   "wasm_bytes": 328672,
+   "glibc_bytes": 387720,
+   "musl_bytes": 384584,
+   "bare_image_bytes": 317020
+  },
+  "fannkuchredux": {
+   "n": 6,
+   "hosted glibc": {
+    "wall_s": [
+     0.0081,
+     0.0465,
+     0.0082,
+     0.0079,
+     0.0077
+    ],
+    "cpu_s": [
+     0.0076,
+     0.0084,
+     0.008,
+     0.0078,
+     0.0075
+    ],
+    "median_wall_s": 0.0081,
+    "median_cpu_s": 0.0078,
+    "median_rss_kib": 1584,
+    "exit_codes": [
+     0
+    ]
+   },
+   "hosted musl": {
+    "wall_s": [
+     0.0097,
+     0.0073,
+     0.0069,
+     0.0085,
+     0.0073
+    ],
+    "cpu_s": [
+     0.0082,
+     0.0072,
+     0.0069,
+     0.0084,
+     0.0072
+    ],
+    "median_wall_s": 0.0073,
+    "median_cpu_s": 0.0072,
+    "median_rss_kib": null,
+    "exit_codes": [
+     0
+    ],
+    "rss_note": "GNU time reports 0 for the program linked with musl; not measured"
+   },
+   "wasm3": {
+    "wall_s": [
+     0.2357,
+     0.1187,
+     0.1163,
+     0.1158,
+     0.1168
+    ],
+    "cpu_s": [
+     0.1173,
+     0.1185,
+     0.1161,
+     0.1156,
+     0.1164
+    ],
+    "median_wall_s": 0.1168,
+    "median_cpu_s": 0.1164,
+    "median_rss_kib": 3168,
+    "exit_codes": [
+     0
+    ]
+   },
+   "WAMR": {
+    "wall_s": [
+     4.397,
+     4.3741,
+     4.4356,
+     4.7363,
+     4.4887
+    ],
+    "cpu_s": [
+     4.395,
+     4.3719,
+     4.4346,
+     4.5464,
+     4.4838
+    ],
+    "median_wall_s": 4.4356,
+    "median_cpu_s": 4.4346,
+    "median_rss_kib": 10072,
+    "exit_codes": [
+     0
+    ]
+   },
+   "bare QEMU": {
+    "wall_s": [
+     0.504,
+     0.5268,
+     0.3924,
+     0.3819,
+     0.3035
+    ],
+    "cpu_s": [
+     0.3442,
+     0.4312,
+     0.3147,
+     0.2731,
+     0.2969
+    ],
+    "median_wall_s": 0.3924,
+    "median_cpu_s": 0.3147,
+    "median_rss_kib": 55388,
+    "exit_codes": [
+     0
+    ]
+   },
+   "outputs_identical": true,
+   "wasm_bytes": 231421,
+   "glibc_bytes": 323304,
+   "musl_bytes": 316072,
+   "bare_image_bytes": 261620
+  },
+  "spectralnorm": {
+   "n": 30,
+   "hosted glibc": {
+    "wall_s": [
+     0.0217,
+     0.0251,
+     0.0219,
+     0.0206,
+     0.0198
+    ],
+    "cpu_s": [
+     0.0204,
+     0.0201,
+     0.0218,
+     0.0204,
+     0.0197
+    ],
+    "median_wall_s": 0.0217,
+    "median_cpu_s": 0.0204,
+    "median_rss_kib": 1604,
+    "exit_codes": [
+     0
+    ]
+   },
+   "hosted musl": {
+    "wall_s": [
+     0.0219,
+     0.0208,
+     0.0207,
+     0.02,
+     0.0199
+    ],
+    "cpu_s": [
+     0.0204,
+     0.0205,
+     0.0206,
+     0.0199,
+     0.0198
+    ],
+    "median_wall_s": 0.0207,
+    "median_cpu_s": 0.0204,
+    "median_rss_kib": null,
+    "exit_codes": [
+     0
+    ],
+    "rss_note": "GNU time reports 0 for the program linked with musl; not measured"
+   },
+   "wasm3": {
+    "wall_s": [
+     0.3474,
+     0.3683,
+     0.3677,
+     0.3672,
+     0.3644
+    ],
+    "cpu_s": [
+     0.3454,
+     0.3681,
+     0.3673,
+     0.3665,
+     0.3643
+    ],
+    "median_wall_s": 0.3672,
+    "median_cpu_s": 0.3665,
+    "median_rss_kib": 3164,
+    "exit_codes": [
+     0
+    ]
+   },
+   "WAMR": {
+    "wall_s": [
+     12.5657,
+     12.3909,
+     12.3828,
+     12.4636,
+     12.5927
+    ],
+    "cpu_s": [
+     12.5608,
+     12.3873,
+     12.3782,
+     12.4281,
+     12.5022
+    ],
+    "median_wall_s": 12.4636,
+    "median_cpu_s": 12.4281,
+    "median_rss_kib": 10812,
+    "exit_codes": [
+     0
+    ]
+   },
+   "bare QEMU": {
+    "wall_s": [
+     0.6272,
+     0.5621,
+     0.5026,
+     0.5029,
+     0.5022
+    ],
+    "cpu_s": [
+     0.4947,
+     0.5203,
+     0.4739,
+     0.5034,
+     0.4866
+    ],
+    "median_wall_s": 0.5029,
+    "median_cpu_s": 0.4947,
+    "median_rss_kib": 55408,
+    "exit_codes": [
+     0
+    ]
+   },
+   "outputs_identical": true,
+   "wasm_bytes": 273885,
+   "glibc_bytes": 349640,
+   "musl_bytes": 346504,
+   "bare_image_bytes": 283368
+  }
+ },
+ "compile": {
+  "nbody": {
+   "amae_source": {
+    "lines": 309,
+    "bytes": 10106
+   },
+   "generated_c": {
+    "lines": 3739,
+    "bytes": 126800
+   },
+   "bin_tc": {
+    "wall_s": [
+     3.9992,
+     4.0761,
+     4.0501,
+     4.3188,
+     4.0702
+    ],
+    "cpu_s": [
+     3.9224,
+     3.959,
+     3.9737,
+     4.0368,
+     3.9457
+    ],
+    "median_wall_s": 4.0702,
+    "median_cpu_s": 3.959,
+    "median_rss_kib": 106712,
+    "exit_codes": [
+     0
+    ]
+   },
+   "gcc_O2_reference": {
+    "wall_s": [
+     0.2212,
+     0.0756,
+     0.0977,
+     0.0821,
+     0.1027
+    ],
+    "cpu_s": [
+     0.079,
+     0.0753,
+     0.0791,
+     0.0793,
+     0.0825
+    ],
+    "median_wall_s": 0.0977,
+    "median_cpu_s": 0.0791,
+    "median_rss_kib": 29064,
+    "exit_codes": [
+     0
+    ]
+   }
+  },
+  "spectralnorm": {
+   "amae_source": {
+    "lines": 270,
+    "bytes": 7893
+   },
+   "generated_c": {
+    "lines": 2994,
+    "bytes": 100614
+   },
+   "bin_tc": {
+    "wall_s": [
+     3.5957,
+     3.6783,
+     3.7158,
+     3.5455,
+     3.3939
+    ],
+    "cpu_s": [
+     3.5675,
+     3.6484,
+     3.684,
+     3.523,
+     3.392
+    ],
+    "median_wall_s": 3.5957,
+    "median_cpu_s": 3.5675,
+    "median_rss_kib": 105812,
+    "exit_codes": [
+     0
+    ]
+   },
+   "gcc_O2_reference": {
+    "wall_s": [
+     0.0805,
+     0.0748,
+     0.0748,
+     0.0785,
+     0.0784
+    ],
+    "cpu_s": [
+     0.0768,
+     0.0748,
+     0.0748,
+     0.0784,
+     0.0784
+    ],
+    "median_wall_s": 0.0784,
+    "median_cpu_s": 0.0768,
+    "median_rss_kib": 28300,
+    "exit_codes": [
+     0
+    ]
+   }
+  },
+  "fannkuchredux": {
+   "amae_source": {
+    "lines": 220,
+    "bytes": 6273
+   },
+   "generated_c": {
+    "lines": 2391,
+    "bytes": 80675
+   },
+   "bin_tc": {
+    "wall_s": [
+     3.1736,
+     3.2037,
+     3.1871,
+     3.2243,
+     3.186
+    ],
+    "cpu_s": [
+     3.1737,
+     3.2038,
+     3.1848,
+     3.2241,
+     3.1858
+    ],
+    "median_wall_s": 3.1871,
+    "median_cpu_s": 3.1858,
+    "median_rss_kib": 107444,
+    "exit_codes": [
+     0
+    ]
+   },
+   "gcc_O2_reference": {
+    "wall_s": [
+     0.0594,
+     0.0635,
+     0.0584,
+     0.0619,
+     0.061
+    ],
+    "cpu_s": [
+     0.0587,
+     0.0633,
+     0.0583,
+     0.0618,
+     0.0609
+    ],
+    "median_wall_s": 0.061,
+    "median_cpu_s": 0.0609,
+    "median_rss_kib": 25920,
+    "exit_codes": [
+     0
+    ]
+   }
+  },
+  "binarytrees": {
+   "amae_source": {
+    "lines": 148,
+    "bytes": 4806
+   },
+   "generated_c": {
+    "lines": 1333,
+    "bytes": 47717
+   },
+   "bin_tc": {
+    "wall_s": [
+     2.8337,
+     2.8308,
+     2.7976,
+     2.8113,
+     2.8469
+    ],
+    "cpu_s": [
+     2.8339,
+     2.829,
+     2.796,
+     2.8105,
+     2.8469
+    ],
+    "median_wall_s": 2.8308,
+    "median_cpu_s": 2.829,
+    "median_rss_kib": 105836,
+    "exit_codes": [
+     0
+    ]
+   },
+   "gcc_O2_reference": {
+    "wall_s": [
+     0.1091,
+     0.103,
+     0.1075,
+     0.11,
+     0.1042
+    ],
+    "cpu_s": [
+     0.1083,
+     0.103,
+     0.1072,
+     0.1096,
+     0.1039
+    ],
+    "median_wall_s": 0.1075,
+    "median_cpu_s": 0.1072,
+    "median_rss_kib": 29660,
+    "exit_codes": [
+     0
+    ]
+   }
+  },
+  "mandelbrot": {
+   "amae_source": {
+    "lines": 164,
+    "bytes": 4925
+   },
+   "generated_c": {
+    "lines": 1595,
+    "bytes": 55369
+   },
+   "bin_tc": {
+    "wall_s": [
+     2.9854,
+     2.9746,
+     3.0191,
+     2.9458,
+     3.0169
+    ],
+    "cpu_s": [
+     2.9805,
+     2.9701,
+     3.0193,
+     2.9448,
+     3.0162
+    ],
+    "median_wall_s": 2.9854,
+    "median_cpu_s": 2.9805,
+    "median_rss_kib": 107452,
+    "exit_codes": [
+     0
+    ]
+   },
+   "gcc_O2_reference": {
+    "wall_s": [
+     0.0527,
+     0.0535,
+     0.0549,
+     0.049,
+     0.048
+    ],
+    "cpu_s": [
+     0.052,
+     0.0534,
+     0.0548,
+     0.0488,
+     0.048
+    ],
+    "median_wall_s": 0.0527,
+    "median_cpu_s": 0.052,
+    "median_rss_kib": 24468,
+    "exit_codes": [
+     0
+    ]
+   }
+  },
+  "fasta": {
+   "amae_source": {
+    "lines": 105,
+    "bytes": 3317
+   },
+   "generated_c": {
+    "lines": 1128,
+    "bytes": 39961
+   },
+   "bin_tc": {
+    "wall_s": [
+     2.7927,
+     2.8383,
+     2.7707,
+     2.8017,
+     2.8134
+    ],
+    "cpu_s": [
+     2.7924,
+     2.8368,
+     2.7678,
+     2.8018,
+     2.8103
+    ],
+    "median_wall_s": 2.8017,
+    "median_cpu_s": 2.8018,
+    "median_rss_kib": 106576,
+    "exit_codes": [
+     0
+    ]
+   },
+   "gcc_O2_reference": {
+    "wall_s": [
+     0.0714,
+     0.0706,
+     0.0662,
+     0.0726,
+     0.0733
+    ],
+    "cpu_s": [
+     0.071,
+     0.0707,
+     0.0662,
+     0.0724,
+     0.0733
+    ],
+    "median_wall_s": 0.0714,
+    "median_cpu_s": 0.071,
+    "median_rss_kib": 26684,
+    "exit_codes": [
+     0
+    ]
+   }
+  },
+  "threadring": {
+   "amae_source": {
+    "lines": 147,
+    "bytes": 4983
+   },
+   "generated_c": {
+    "lines": 1182,
+    "bytes": 42395
+   },
+   "bin_tc": {
+    "wall_s": [
+     2.761,
+     2.8298,
+     2.7426,
+     2.7409,
+     2.7421
+    ],
+    "cpu_s": [
+     2.7611,
+     2.8299,
+     2.7384,
+     2.7347,
+     2.7335
+    ],
+    "median_wall_s": 2.7426,
+    "median_cpu_s": 2.7384,
+    "median_rss_kib": 106716,
+    "exit_codes": [
+     0
+    ]
+   },
+   "gcc_O2_reference": {
+    "wall_s": [
+     0.0603,
+     0.0581,
+     0.0585,
+     0.0555,
+     0.0521
+    ],
+    "cpu_s": [
+     0.0589,
+     0.0581,
+     0.0585,
+     0.0554,
+     0.0521
+    ],
+    "median_wall_s": 0.0581,
+    "median_cpu_s": 0.0581,
+    "median_rss_kib": 25160,
+    "exit_codes": [
+     0
+    ]
+   }
+  },
+  "chameneosredux": {
+   "amae_source": {
+    "lines": 233,
+    "bytes": 6848
+   },
+   "generated_c": {
+    "lines": 2085,
+    "bytes": 71610
+   },
+   "bin_tc": {
+    "wall_s": [
+     3.0237,
+     3.0282,
+     3.0489,
+     3.0066,
+     3.0518
+    ],
+    "cpu_s": [
+     3.0239,
+     3.0244,
+     3.0448,
+     3.0059,
+     3.0517
+    ],
+    "median_wall_s": 3.0282,
+    "median_cpu_s": 3.0244,
+    "median_rss_kib": 108308,
+    "exit_codes": [
+     0
+    ]
+   },
+   "gcc_O2_reference": {
+    "wall_s": [
+     0.0803,
+     0.0792,
+     0.0788,
+     0.0846,
+     0.0778
+    ],
+    "cpu_s": [
+     0.0797,
+     0.0791,
+     0.0786,
+     0.0845,
+     0.0778
+    ],
+    "median_wall_s": 0.0792,
+    "median_cpu_s": 0.0791,
+    "median_rss_kib": 27004,
+    "exit_codes": [
+     0
+    ]
+   }
+  }
+ },
+ "compiler": {
+  "seed_compiles_compiler": {
+   "code": 0,
+   "wall": 24.67,
+   "cpu": 24.48,
+   "rss_kib": 323604,
+   "stderr": ""
+  },
+  "bootstrap": {
+   "code": 0,
+   "wall": 64.69,
+   "cpu": 63.64,
+   "rss_kib": 323936,
+   "stderr": ""
+  },
+  "compiler_amae": {
+   "lines": 3592,
+   "bytes": 117315
+  },
+  "compiler_c": {
+   "lines": 32039,
+   "bytes": 1140340
+  },
+  "seed_c": {
+   "lines": 32038,
+   "bytes": 1140245
+  },
+  "runtime_c": {
+   "lines": 6564,
+   "bytes": 257184
+  }
+ }
+}

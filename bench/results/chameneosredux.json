@@ -1,0 +1,171 @@
+{
+ "benchmark": "chameneosredux",
+ "size": 600000,
+ "runs": 5,
+ "machine_before": {
+  "cpu": "AMD EPYC 9454 48-Core Processor",
+  "logical_cpus_on_host": 96,
+  "cgroup_cpu_max": "800000 100000",
+  "cgroup_memory_max": "10737418240",
+  "kernel": "6.18.18-talos",
+  "load_average": [
+   "13.32",
+   "21.16",
+   "24.66"
+  ],
+  "gcc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+  "go": "go version go1.22.2 linux/amd64",
+  "python3": "Python 3.12.3",
+  "lua": "Lua 5.4.6  Copyright (C) 1994-2023 Lua.org, PUC-Rio",
+  "amae_commit": "bccb3e6",
+  "date_utc": "2026-12-30T03:58:07Z"
+ },
+ "languages": {
+  "amae": {
+   "program": "chameneosredux.amae",
+   "source": [
+    "bench/programs/chameneosredux.amae",
+    "bench/programs/closeness.amae"
+   ],
+   "gz_bytes": 1260,
+   "output_sha256": "71ebc87ea1195ec472b0e400ad5bd144d9a329de1ae8c03bc9496295d0d88732",
+   "output_same_as_c": true,
+   "exit_codes": [
+    0
+   ],
+   "wall_s": [
+    8.3332,
+    8.1583,
+    8.2008,
+    8.2168,
+    8.7531
+   ],
+   "cpu_s": [
+    8.3312,
+    8.157,
+    8.1999,
+    8.2153,
+    8.7521
+   ],
+   "rss_kib": [
+    1564,
+    1552,
+    1584,
+    1620,
+    1596
+   ],
+   "median_wall_s": 8.2168,
+   "median_cpu_s": 8.2153,
+   "median_rss_kib": 1584
+  },
+  "c": {
+   "program": "gcc #2",
+   "source": "https://raw.githubusercontent.com/Byron/benchmarksgame-cvs-mirror/0077cab4253be9762f35b46bde22b331b3e9c2b4/bench/chameneosredux/chameneosredux.gcc-2.gcc",
+   "gz_bytes": 1650,
+   "output_sha256": "98e7288c252364d4d5251f250a78bfd66724aa5e67c0a981b6f28e77dd4e60d8",
+   "output_same_as_c": true,
+   "exit_codes": [
+    0
+   ],
+   "wall_s": [
+    1.6714,
+    1.7819,
+    1.6259,
+    1.6958,
+    1.6007
+   ],
+   "cpu_s": [
+    8.5422,
+    9.2897,
+    8.271,
+    8.7103,
+    8.4505
+   ],
+   "rss_kib": [
+    1552,
+    780,
+    1560,
+    1564,
+    776
+   ],
+   "median_wall_s": 1.6714,
+   "median_cpu_s": 8.5422,
+   "median_rss_kib": 1552
+  },
+  "go": {
+   "program": "go #1",
+   "source": "https://raw.githubusercontent.com/Byron/benchmarksgame-cvs-mirror/0077cab4253be9762f35b46bde22b331b3e9c2b4/bench/chameneosredux/chameneosredux.go",
+   "gz_bytes": 1158,
+   "output_sha256": "a1501ed9d971cf05c45460e84ccb9b1b82e02245af33e86c39ac8d926e01e0de",
+   "output_same_as_c": true,
+   "exit_codes": [
+    0
+   ],
+   "wall_s": [
+    1.6963,
+    1.5062,
+    1.2258,
+    1.598,
+    1.4639
+   ],
+   "cpu_s": [
+    10.7579,
+    9.6274,
+    8.0529,
+    10.1836,
+    9.0174
+   ],
+   "rss_kib": [
+    1576,
+    1576,
+    1576,
+    1576,
+    1576
+   ],
+   "median_wall_s": 1.5062,
+   "median_cpu_s": 9.6274,
+   "median_rss_kib": 1576
+  },
+  "python3": {
+   "program": "python3 #2",
+   "source": "https://raw.githubusercontent.com/Byron/benchmarksgame-cvs-mirror/0077cab4253be9762f35b46bde22b331b3e9c2b4/bench/chameneosredux/chameneosredux.python3-2.python3",
+   "gz_bytes": 946,
+   "output_sha256": "f25336519d237af8e859e8bffde91aa5c1675d06a71e9a6aa0df6f5c1451ab49",
+   "output_same_as_c": true,
+   "exit_codes": [
+    0
+   ],
+   "wall_s": [
+    18.7179,
+    19.6738,
+    17.4717,
+    19.0345,
+    19.765
+   ],
+   "cpu_s": [
+    34.2033,
+    35.4491,
+    33.2472,
+    34.7553,
+    36.0737
+   ],
+   "rss_kib": [
+    8696,
+    9472,
+    8708,
+    8696,
+    9476
+   ],
+   "median_wall_s": 19.0345,
+   "median_cpu_s": 34.7553,
+   "median_rss_kib": 8708
+  }
+ },
+ "machine_after": {
+  "load_average": [
+   "15.78",
+   "19.71",
+   "23.61"
+  ]
+ }
+}

@@ -1,0 +1,8 @@
+# The empty program, to measure what starting a platform costs.
+
+written by "costs"
+deterministic
+
+soul nobody
+    let n = arguments
+end
