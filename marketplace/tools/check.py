@@ -460,7 +460,7 @@ def check_images() -> None:
     r = run([sys.executable, "tools/pin-images.py", "--check"])
     report(r.returncode == 0, "every image reference carries one tag" + ("" if r.returncode == 0 else f": {r.stdout.strip()}"))
     victim = APPS / "amae-lab/values.yaml"
-    bad = mutate(victim, lambda t: t.replace("web:dev", "web:v9.9.9", 1),
+    bad = mutate(victim, lambda t: re.sub(r"web:[A-Za-z0-9_][A-Za-z0-9_.-]*(@sha256:[a-f0-9]{64})?", "web:v9.9.9", t, count=1),
                  lambda: run([sys.executable, "tools/pin-images.py", "--check"]))
     report(bad.returncode != 0, "mutation: an image left on another tag is caught")
     with tempfile.TemporaryDirectory() as t:

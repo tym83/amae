@@ -4,7 +4,7 @@
 # matches on name, description and tags.
 name: amaenetes
 ociRef: oci://ghcr.io/tym83/amae/amaenetes
-version: v0.1.0
+version: v0.1.1
 description: Amaenetes, the Kubernetes scheduler and operators written in the esoteric language Amae, with labs in the browser and a handbook
 homepage: https://github.com/tym83/amae
 maintainer: tym83
