@@ -1,0 +1,16 @@
+# The cost of fading, measured from the other side: the same loop with
+# durable variables, which are never checked for fading.
+
+written by "costs"
+deterministic
+
+soul counter
+    durable n = number of arguments[1]
+    durable i = 0
+    durable sum = 0
+    while i < n
+        sum = sum + i % 7
+        i = i + 1
+    end
+    say sum
+end

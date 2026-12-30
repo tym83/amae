@@ -1,0 +1,29 @@
+# Conversation by letters: one soul sends, the other reads; a letter does
+# not wait for its reader.
+
+written by "costs"
+deterministic
+
+soul writer
+    durable n = number of arguments[1]
+    durable i = 0
+    meet reader
+    send reader n
+    while i < n
+        send reader i
+        i = i + 1
+    end
+end
+
+soul reader
+    durable n = 0
+    durable i = 0
+    durable said = 0
+    meet writer
+    receive from writer into n
+    while i < n
+        receive from writer into said
+        i = i + 1
+    end
+    say said
+end

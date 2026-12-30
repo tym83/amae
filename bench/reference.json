@@ -279,7 +279,7 @@
   },
   "chameneosredux": {
    "check_size": 600,
-   "bench_size": 4000,
+   "bench_size": 600000,
    "retired": true,
    "expected": {
     "url": "https://raw.githubusercontent.com/Byron/benchmarksgame-cvs-mirror/0077cab4253be9762f35b46bde22b331b3e9c2b4/bench/chameneosredux/600_out",

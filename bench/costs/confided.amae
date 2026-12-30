@@ -1,0 +1,33 @@
+# Conversation between a soul and the one it gave its heart to: every word
+# is a confidence, answered.
+
+written by "costs"
+deterministic
+
+soul asker
+    durable n = number of arguments[1]
+    durable i = 0
+    durable reply = 0
+    meet answerer
+    give heart to answerer
+    tell answerer n
+    while i < n
+        knowingly confide answerer i
+        hear answerer into reply
+        i = i + 1
+    end
+    say reply
+end
+
+soul answerer
+    durable n = 0
+    durable i = 0
+    durable said = 0
+    meet asker
+    hear asker into n
+    while i < n
+        hear asker into said
+        tell asker said + 1
+        i = i + 1
+    end
+end
