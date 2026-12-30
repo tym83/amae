@@ -1624,6 +1624,7 @@ kubectl --context <ctx> apply -f kube/deploy.yaml
 kubectl --context <ctx> -n amaenetes logs -f deploy/scheduler
 ```
 
+<!-- TODO ru: Conformance -->
 ### Conformance
 
 Amaenetes проходит conformance Kubernetes v1.35.6 единственным планировщиком
