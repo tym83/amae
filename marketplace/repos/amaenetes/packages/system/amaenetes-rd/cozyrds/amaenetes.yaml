@@ -15,6 +15,7 @@ spec:
     prefix: amaenetes-
     labels:
       sharding.fluxcd.io/key: tenants
+    waitStrategy: legacy
     chartRef:
       kind: ExternalArtifact
       name: amae-amaenetes-default-amaenetes

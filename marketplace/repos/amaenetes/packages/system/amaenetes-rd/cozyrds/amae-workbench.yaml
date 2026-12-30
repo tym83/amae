@@ -15,6 +15,7 @@ spec:
     prefix: amae-workbench-
     labels:
       sharding.fluxcd.io/key: tenants
+    waitStrategy: legacy
     chartRef:
       kind: ExternalArtifact
       name: amae-amaenetes-default-amae-workbench

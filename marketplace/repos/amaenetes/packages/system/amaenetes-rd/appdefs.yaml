@@ -12,6 +12,7 @@ artifactNamespace: cozy-system
 
 apps:
   - component: amaenetes
+    waitStrategy: legacy
     chartPath: apps/amaenetes
     kind: Amaenetes
     # The platform's own Kubernetes application is kuberneteses: a plural that
@@ -59,6 +60,7 @@ apps:
       keysOrder: [["apiVersion"], ["kind"], ["metadata"], ["metadata", "name"], ["spec", "host"], ["spec", "ingressClassName"], ["spec", "image"], ["spec", "title"], ["spec", "pages"]]
 
   - component: amae-workbench
+    waitStrategy: legacy
     chartPath: apps/amae-workbench
     kind: AmaeWorkbench
     plural: amaeworkbenches
