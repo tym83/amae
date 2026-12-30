@@ -38,7 +38,7 @@ kind here carries the project's prefix (`amae-handbook`, `AmaeHandbook`), and
 ## Connecting the catalog
 
 ```
-cozypkg tap oci://ghcr.io/tym83/amae/amaenetes:v0.1.1   # connect the repository
+cozypkg tap oci://ghcr.io/tym83/amae/amaenetes:v0.1.2   # connect the repository
 cozypkg add amae.amaenetes                              # make its applications available to tenants
 ```
 
