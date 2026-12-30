@@ -137,7 +137,9 @@ def main():
         return p.stdout
 
     def apply(obj):
-        return kube('apply', '-f', '-', body=json.dumps(obj))
+        # Server-side apply: the source bundle is larger than the 256 KiB
+        # last-applied annotation that client-side apply would add.
+        return kube('apply', '--server-side', '--force-conflicts', '-f', '-', body=json.dumps(obj))
 
     def wait_for(description, check, timeout=300):
         until = time.monotonic() + timeout
