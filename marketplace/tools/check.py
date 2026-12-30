@@ -259,7 +259,9 @@ def check_components() -> None:
     report(not differ, "RBAC, ConfigMaps and service accounts are deploy/'s own" + (f": {differ[:3]}" if differ else ""))
 
     images = {c["image"] for d in docs for c in ((d.get("spec") or {}).get("template") or {}).get("spec", {}).get("containers", [])}
-    report(images == {"ghcr.io/tym83/amae/runtime:dev"}, f"every container runs the image from the values: {sorted(images)}")
+    # The repository, not the tag: publish.yml pins the tag and digest before
+    # these checks run, and check_images keeps the tags consistent.
+    report({repo_of(i) for i in images} == {"ghcr.io/tym83/amae/runtime"}, f"every container runs the image from the values: {sorted(images)}")
     report(not [d for d in docs if d["kind"] == "Namespace"], "no Namespace object: the HelmRelease creates amaenetes")
     crds = [d for d in docs if d["kind"] == "CustomResourceDefinition"]
     kept = [d for d in crds if (d["metadata"].get("annotations") or {}).get("helm.sh/resource-policy") == "keep"]
@@ -394,6 +396,13 @@ def check_workbench() -> None:
 
 
 # ─── 7. Labs and handbook ───────────────────────────────────────────────────
+def repo_of(ref: str) -> str:
+    """ghcr.io/x/y:tag@sha256:... -> ghcr.io/x/y"""
+    ref = ref.split("@", 1)[0]
+    head, _, tail = ref.rpartition(":")
+    return head if head and "/" not in tail else ref
+
+
 def check_web() -> None:
     print("\nLabs and handbook")
     docs, _ = render("amae-lab")
@@ -405,7 +414,7 @@ def check_web() -> None:
     report(any(d["kind"] == "Ingress" for d in docs), "a host name gives the labs an ingress")
     docs, _ = render("amae-handbook")
     dep = next(d for d in docs if d["kind"] == "Deployment")
-    report(dep["spec"]["template"]["spec"]["containers"][0]["image"] == "ghcr.io/tym83/amae/web:dev",
+    report(repo_of(dep["spec"]["template"]["spec"]["containers"][0]["image"]) == "ghcr.io/tym83/amae/web",
            "the handbook is the web image by default")
     pages = json.dumps([{"name": "p1", "title": "Chapter <1>", "body": "a\nb <tag> &"}])
     docs, _ = render("amae-handbook", "--set", "image=", "--set-json", f"pages={pages}")
