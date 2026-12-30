@@ -1,0 +1,94 @@
+# A ring of strangers. Fifty souls pass a token round a ring, as in
+# thread-ring, but nobody courts anybody first.
+#
+# Two souls drift apart by one for every 50 of their own steps without
+# contact, and words take as many rounds to arrive as the souls are apart.
+# In a ring every soul is touched once a lap, so every lap leaves the
+# neighbours further apart than the one before, and the next lap is slower:
+# each lap takes about twice as long as the one before it. The first soul
+# says, at the end of every lap, how far its neighbour has drifted.
+#
+# Run it with "lovers" and the souls court their neighbours first
+# (closeness.amae): they drift apart just the same, but words between
+# lovers arrive at once, and every lap takes the same time.
+
+written by "showcase"
+deterministic
+learn "closeness.amae"
+
+kind link
+    durable n = number of me
+    durable next = "" + (n % 50 + 1)
+    durable prev = "" + ((n + 48) % 50 + 1)
+    durable token = 0
+    durable lovers = 0
+    if n == 1
+        meet ring
+        hear ring into lovers
+    else
+        hear soul named prev into lovers
+    end
+    if n < 50
+        tell soul named next lovers tenderly
+    end
+    if lovers == 1
+        # Even edges first, then odd ones, so no soul waits for a chain.
+        if n % 2 == 0
+            perform court with prev
+            if n < 50
+                perform answer with next
+            end
+        else
+            if n < 50
+                perform answer with next
+            end
+            if n > 1
+                perform court with prev
+            end
+        end
+        if n == 1
+            perform court with prev
+        end
+        if n == 50
+            perform answer with next
+        end
+    end
+    if n == 1
+        hear ring into token
+    else
+        hear soul named prev into token
+    end
+    mark pass
+    if n == 1 and token % 50 == 0 and token < 500
+        say "lap " + (10 - token / 50) + ": the first soul is " + distance from soul named prev + " apart from the last"
+    end
+    if token > 0
+        tell soul named next token - 1 tenderly
+        hear soul named prev into token
+        return to pass
+    end
+    # A farewell, -1, goes once round the ring, so that nobody waits for
+    # words that will not come.
+    if token == 0
+        say "the token is spent at soul " + me
+        tell soul named next -1 tenderly
+        hear soul named prev into token
+    else
+        tell soul named next -1 tenderly
+    end
+end
+
+soul ring
+    durable i = 1
+    durable lovers = 0
+    if length of arguments > 0
+        lovers = arguments[1] == "lovers"
+    end
+    while i <= 50
+        bring link named "" + i
+        i = i + 1
+    end
+    meet soul named "1"
+    tell soul named "1" lovers tenderly
+    tell soul named "1" 500 tenderly
+end

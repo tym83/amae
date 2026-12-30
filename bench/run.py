@@ -135,31 +135,31 @@ def newest_amae():
 
 
 def run_once(cmd, args, out_path):
-    """One run under /usr/bin/time -v: wall seconds, CPU seconds, peak RSS in KiB."""
+    """One run: wall seconds by the clock around it, CPU seconds (user and
+    system) from the kernel's accounting of the process, peak resident
+    memory in KiB from /usr/bin/time -v. GNU time reports times only to
+    the hundredth of a second, too coarse for the C and Go programs."""
     with tempfile.NamedTemporaryFile(dir=WORK, delete=False) as t:
         tpath = t.name
     hist = tpath + ".history"
     env = dict(os.environ, AMAE_HISTORY=hist)
-    with open(out_path, "wb") as out:
-        p = subprocess.run(["/usr/bin/time", "-v", "-o", tpath] + cmd + [str(a) for a in args],
-                           stdout=out, stderr=subprocess.PIPE, env=env, start_new_session=True)
+    with open(out_path, "wb") as out, tempfile.TemporaryFile() as err:
+        start = time.perf_counter()
+        p = subprocess.Popen(["/usr/bin/time", "-v", "-o", tpath] + cmd + [str(a) for a in args],
+                             stdout=out, stderr=err, env=env, start_new_session=True)
+        _, status, usage = os.wait4(p.pid, 0)
+        wall = time.perf_counter() - start
+        p.returncode = os.waitstatus_to_exitcode(status)
+        err.seek(0)
+        stderr = err.read()
     with open(tpath) as f:
         text = f.read()
     for path in (tpath, hist):
         if os.path.exists(path):
             os.remove(path)
-    def field(label):
-        m = re.search(re.escape(label) + r": (.*)", text)
-        return m.group(1).strip()
-    wall = field("Elapsed (wall clock) time (h:mm:ss or m:ss)")
-    parts = [float(x) for x in wall.split(":")]
-    seconds = 0.0
-    for x in parts:
-        seconds = seconds * 60 + x
-    cpu = float(field("User time (seconds)")) + float(field("System time (seconds)"))
-    rss = int(field("Maximum resident set size (kbytes)"))
-    return {"code": p.returncode, "wall": seconds, "cpu": cpu, "rss_kib": rss,
-            "stderr": p.stderr.decode(errors="replace")[-400:]}
+    m = re.search(r"Maximum resident set size \(kbytes\): (\d+)", text)
+    return {"code": p.returncode, "wall": wall, "cpu": usage.ru_utime + usage.ru_stime,
+            "rss_kib": int(m.group(1)), "stderr": stderr.decode(errors="replace")[-400:]}
 
 
 def decoded(name, data):
@@ -275,8 +275,39 @@ def machine():
     }
 
 
+def startup(runs):
+    """What starting an empty program costs in every language: the floor
+    under the times of the fast programs."""
+    os.makedirs(BIN, exist_ok=True)
+    empty_c = os.path.join(WORK, "empty.c")
+    open(empty_c, "w").write("int main(void) { return 0; }\n")
+    subprocess.run(["gcc", "-O2", empty_c, "-o", os.path.join(BIN, "empty-c")], check=True)
+    d = tempfile.mkdtemp(dir=WORK)
+    open(os.path.join(d, "main.go"), "w").write("package main\n\nfunc main() {}\n")
+    env = dict(os.environ, GOCACHE=os.path.join(WORK, "gocache"), GO111MODULE="off", GOPATH=os.path.join(WORK, "gopath"))
+    subprocess.run(["go", "build", "-o", os.path.join(BIN, "empty-go"), "main.go"], check=True, cwd=d, env=env)
+    shutil.rmtree(d)
+    env = dict(os.environ, AMAE_FADE_WARNINGS="0", AMAE_HISTORY=os.path.join(WORK, "compile-history.json"))
+    subprocess.run([os.path.join(ROOT, "bin", "tc"), os.path.join(HERE, "costs", "empty.amae"), "-o",
+                    os.path.join(BIN, "empty-amae")], check=True, env=env, cwd=ROOT)
+    cmds = {"amae": [os.path.join(BIN, "empty-amae")], "c": [os.path.join(BIN, "empty-c")],
+            "go": [os.path.join(BIN, "empty-go")], "python3": ["python3", "-c", "pass"], "lua": ["lua5.4", "-e", ""]}
+    result = {}
+    for lang, cmd in cmds.items():
+        samples = [run_once(cmd, [], os.devnull) for _ in range(runs)]
+        result[lang] = {"median_wall_s": round(statistics.median(x["wall"] for x in samples), 4),
+                        "median_cpu_s": round(statistics.median(x["cpu"] for x in samples), 4),
+                        "median_rss_kib": int(statistics.median(x["rss_kib"] for x in samples))}
+        print(f"startup {lang:8} {result[lang]['median_wall_s']} s", flush=True)
+    with open(os.path.join(RESULTS, "startup.json"), "w") as f:
+        json.dump(result, f, indent=1)
+        f.write("\n")
+
+
 def bench(runs, only=None, langs=None):
     os.makedirs(RESULTS, exist_ok=True)
+    if not only:
+        startup(runs)
     for name, b in SPEC["benchmarks"].items():
         if only and name not in only:
             continue
@@ -317,11 +348,11 @@ def bench(runs, only=None, langs=None):
                 "output_sha256": hashlib.sha256(decoded(name, data)).hexdigest(),
                 "output_same_as_c": same,
                 "exit_codes": sorted({s["code"] for s in samples}),
-                "wall_s": [round(s["wall"], 3) for s in samples],
-                "cpu_s": [round(s["cpu"], 3) for s in samples],
+                "wall_s": [round(s["wall"], 4) for s in samples],
+                "cpu_s": [round(s["cpu"], 4) for s in samples],
                 "rss_kib": [s["rss_kib"] for s in samples],
-                "median_wall_s": round(statistics.median(s["wall"] for s in samples), 3),
-                "median_cpu_s": round(statistics.median(s["cpu"] for s in samples), 3),
+                "median_wall_s": round(statistics.median(s["wall"] for s in samples), 4),
+                "median_cpu_s": round(statistics.median(s["cpu"] for s in samples), 4),
                 "median_rss_kib": int(statistics.median(s["rss_kib"] for s in samples)),
             }
         result["machine_after"] = {"load_average": open("/proc/loadavg").read().split()[:3]}
