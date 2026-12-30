@@ -42,6 +42,7 @@ end
   то, как в точности устроены время, встречи, чувства и память.
 - [Сверка отношений](docs/paradigm.ru.md): парадигма Amae и Amaenetes для
   тех, кто хорошо знает контроллеры Kubernetes.
+<!-- TODO ru: Documentation: the Labs and Install in Cozystack items (see README.md) -->
 
 Этот README — обзор.
 
@@ -1419,6 +1420,8 @@ node alpha 2 db cache web       how many pods alpha can take, and whom it prefer
 ```
 bin/tc amaenetes.amae && ./amaenetes < examples/cluster.txt
 ```
+
+<!-- TODO ru: Install in Cozystack (see README.md, section "Install in Cozystack") -->
 
 ### В настоящем кластере
 
