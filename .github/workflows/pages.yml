@@ -1,0 +1,53 @@
+# The labs and the handbook on GitHub Pages: the same files as the web image
+# (web/build.sh), so the page you open on Pages and the amae-lab application
+# in a cluster serve the same compiler, Clang and labs.
+name: pages
+
+on:
+  push:
+    branches: [main]
+    paths: ['web/**', 'docs/**', 'README.md', 'README.ru.md', 'compiler.amae', 'lib/**', 'runtime/**', 'bin/tc', '.github/workflows/pages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# A deployment already running finishes before the next one starts.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: mymindstorm/setup-emsdk@6ab9eb1bda2574c4ddb79809fc9247783eaf9021
+        with:
+          version: 4.0.10
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y build-essential python3-markdown
+      # The labs are checked before they go out: a starter that passes or a
+      # solution that fails does not reach the page.
+      - name: Build and check the site
+        run: |
+          set -euo pipefail
+          sh web/build.sh _site "$RUNNER_TEMP/cache"
+          node web/test/labs.test.mjs _site
+          # Pages serves no gzip_static copies; they only take space there.
+          find _site -name '*.gz' -delete
+      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e

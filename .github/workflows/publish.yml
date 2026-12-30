@@ -1,0 +1,233 @@
+# Publishing the Amaenetes catalog: the images, the labs and the OCI artifact.
+#
+# Everything is built and signed here, not on someone's computer. The cosign
+# signature is keyless: the build gets a one-time identity from GitHub and the
+# public transparency log records that this workflow in this repository made
+# the artifact, so anyone can verify it without a key of ours.
+#
+# ⚠ A release is started MANUALLY from main, not by pushing a tag:
+#
+#   gh workflow run publish.yml -R tym83/amae --ref main -f tag=v0.1.0
+#
+# The signature identity is the workflow file AND the ref it ran from, and the
+# meta-index entry (marketplace/index/amaenetes.yaml) names
+# publish.yml@refs/heads/main. With tag pushes every release would be signed by
+# another identity. So a release always runs from main and takes its tree from
+# the tag; `dev` runs from any branch, as a test build for the sandbox.
+name: publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (vX.Y.Z, must already exist) or dev'
+        required: false
+        default: dev
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write        # without this no identity is issued for signing
+
+env:
+  REGISTRY: ghcr.io
+  COZYSTACK_SHA: ff52aeb44e54d5e851ca18a343e7b66a15c9e571
+
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    outputs:
+      ref: ${{ steps.pick.outputs.ref }}
+      tag: ${{ steps.pick.outputs.tag }}
+      identity: ${{ steps.pick.outputs.identity }}
+      prefix: ${{ steps.pick.outputs.prefix }}
+    steps:
+      - id: pick
+        env:
+          TAG: ${{ github.event.inputs.tag }}
+        run: |
+          set -euo pipefail
+          case "$TAG" in dev|v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "❌ tag $TAG: vX.Y.Z or dev"; exit 1 ;; esac
+          if [ "$TAG" != dev ] && [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "❌ a release runs from main, not from $GITHUB_REF"; exit 1
+          fi
+          echo "identity=https://github.com/$GITHUB_REPOSITORY/.github/workflows/publish.yml@$GITHUB_REF" >> "$GITHUB_OUTPUT"
+          if [ "$TAG" = dev ]; then
+            ref="$GITHUB_SHA"
+          else
+            git ls-remote --exit-code --tags "https://github.com/$GITHUB_REPOSITORY" "refs/tags/$TAG" >/dev/null \
+              || { echo "❌ tag $TAG does not exist: tag first, then release"; exit 1; }
+            ref="refs/tags/$TAG"
+          fi
+          owner=$(echo "$GITHUB_REPOSITORY_OWNER" | tr 'A-Z' 'a-z')
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "prefix=$REGISTRY/$owner/amae" >> "$GITHUB_OUTPUT"
+          echo "building $ref as $TAG"
+
+  # The labs and the toolchain they run on, before any image is made of them:
+  # every lab's starter fails and its solution passes, and every golden program
+  # the wasm platform runs lives the same life through the browser's compiler,
+  # Clang and host as its recording says.
+  labs:
+    needs: source
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ needs.source.outputs.ref }}
+          persist-credentials: false
+      - uses: mymindstorm/setup-emsdk@6ab9eb1bda2574c4ddb79809fc9247783eaf9021
+        with:
+          version: 4.0.10
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y build-essential python3-markdown python3-yaml
+      - run: sh web/build.sh "$RUNNER_TEMP/dist" "$RUNNER_TEMP/cache"
+      - run: node web/test/labs.test.mjs "$RUNNER_TEMP/dist" --golden
+
+  images:
+    needs: [source, labs]
+    name: images (${{ matrix.image.name }}, ${{ matrix.platform.arch }})
+    runs-on: ${{ matrix.platform.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        platform:
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+        image:
+          # The scheduler and the operators, compiled from Amae (Dockerfile).
+          - { name: runtime, file: Dockerfile, check: "/opt/amae/bin/amaenetes /opt/amae/bin/parting /opt/amae/bin/counsel /opt/amae/bin/mediator /opt/amae/bin/helm-controller /opt/amae/bin/postgres /opt/amae/bin/acme /opt/amae/bin/cronjob /opt/amae/bin/external-dns" }
+          # The labs and the handbook (web/Containerfile).
+          - { name: web, file: web/Containerfile, check: "/usr/share/nginx/html/lab.html /usr/share/nginx/html/index.html /usr/share/nginx/html/tc/tc-core.wasm /usr/share/nginx/html/clang/llvm.core.wasm /usr/share/nginx/html/rt/core-runtime.o" }
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ needs.source.outputs.ref }}
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac
+      - id: build
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8
+        with:
+          context: .
+          file: ${{ matrix.image.file }}
+          push: true
+          tags: ${{ needs.source.outputs.prefix }}/${{ matrix.image.name }}:${{ needs.source.outputs.tag }}-${{ matrix.platform.arch }}
+          platforms: linux/${{ matrix.platform.arch }}
+          provenance: true
+          sbom: true
+          cache-from: type=gha,scope=${{ matrix.image.name }}-${{ matrix.platform.arch }}
+          cache-to: type=gha,scope=${{ matrix.image.name }}-${{ matrix.platform.arch }},mode=max
+      # The digest is signed, not the tag: a tag can be moved, a digest cannot.
+      - name: Sign
+        env:
+          REF: ${{ needs.source.outputs.prefix }}/${{ matrix.image.name }}@${{ steps.build.outputs.digest }}
+          IDENTITY: ${{ needs.source.outputs.identity }}
+        run: |
+          cosign sign --yes "$REF"
+          cosign verify --certificate-identity "$IDENTITY" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com "$REF" >/dev/null
+      # The contents, not the fact that a build happened: an image that serves
+      # a page without the compiler behind it answers 200 and works for nobody.
+      - name: Look inside
+        env:
+          REF: ${{ needs.source.outputs.prefix }}/${{ matrix.image.name }}@${{ steps.build.outputs.digest }}
+          WANT: ${{ matrix.image.check }}
+        run: |
+          set -euo pipefail
+          for f in $WANT; do
+            docker run --rm --entrypoint sh "$REF" -c "test -s $f" || { echo "❌ the image has no $f"; exit 1; }
+            echo "  ✅ $f"
+          done
+
+  # The builds of both architectures go into one index under the release tag,
+  # which is what the charts name. The index is signed too.
+  images-index:
+    needs: [source, images]
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [runtime, web]
+    steps:
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac
+      - name: Index
+        env:
+          IMAGE: ${{ needs.source.outputs.prefix }}/${{ matrix.name }}
+          TAG: ${{ needs.source.outputs.tag }}
+          IDENTITY: ${{ needs.source.outputs.identity }}
+        run: |
+          set -euo pipefail
+          docker buildx imagetools create -t "$IMAGE:$TAG" "$IMAGE:$TAG-amd64" "$IMAGE:$TAG-arm64"
+          digest=$(docker buildx imagetools inspect "$IMAGE:$TAG" --format '{{json .Manifest}}' | jq -r .digest)
+          cosign sign --yes "$IMAGE@$digest"
+          cosign verify --certificate-identity "$IDENTITY" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com "$IMAGE@$digest" >/dev/null
+          echo "- \`$IMAGE:$TAG\` → \`$digest\`" >> "$GITHUB_STEP_SUMMARY"
+
+  catalog:
+    needs: [source, images-index]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ needs.source.outputs.ref }}
+          fetch-depth: 0     # cozypkg takes the artifact source and revision from git
+          persist-credentials: false
+      - uses: fluxcd/flux2/action@6bf37f6a560fd84982d67f853162e4b3c2235edb
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with:
+          go-version: stable
+      - name: Build cozypkg
+        run: |
+          set -euo pipefail
+          git clone --filter=blob:none --no-checkout https://github.com/cozystack/cozystack.git /tmp/cozystack
+          git -C /tmp/cozystack checkout --quiet "$COZYSTACK_SHA"
+          ( cd /tmp/cozystack && go build -o /tmp/cozypkg ./cmd/cozypkg )
+          sudo install -m755 /tmp/cozypkg /usr/local/bin/cozypkg
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac
+      - name: Pin the images to the release
+        env:
+          TAG: ${{ needs.source.outputs.tag }}
+        run: |
+          python3 marketplace/tools/pin-images.py --release "$TAG" --pin
+          python3 marketplace/tools/gen-appdefs.py marketplace/repos/amaenetes/packages/system/amaenetes-rd
+      - name: Check the catalog before publishing
+        working-directory: marketplace
+        run: |
+          set -euo pipefail
+          sudo apt-get update && sudo apt-get install -y python3-yaml python3-jsonschema
+          cozypkg validate repos/amaenetes
+          python3 tools/check.py
+      - name: Publish and sign
+        env:
+          REF: ${{ needs.source.outputs.prefix }}/amaenetes:${{ needs.source.outputs.tag }}
+          IDENTITY: ${{ needs.source.outputs.identity }}
+        run: |
+          set -euo pipefail
+          cozypkg push "oci://$REF" --path marketplace/repos/amaenetes \
+            --source "https://github.com/$GITHUB_REPOSITORY" \
+            --revision "$(git describe --tags --always):$(git rev-parse HEAD)"
+          cosign sign --yes "$REF"
+          cosign verify --certificate-identity "$IDENTITY" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com "$REF" >/dev/null
+          echo "- \`$REF\` published and its signature verified" >> "$GITHUB_STEP_SUMMARY"
