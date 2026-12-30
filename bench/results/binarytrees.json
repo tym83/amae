@@ -1,0 +1,205 @@
+{
+ "benchmark": "binarytrees",
+ "size": 16,
+ "runs": 5,
+ "machine_before": {
+  "cpu": "AMD EPYC 9454 48-Core Processor",
+  "logical_cpus_on_host": 96,
+  "cgroup_cpu_max": "800000 100000",
+  "cgroup_memory_max": "10737418240",
+  "kernel": "6.18.18-talos",
+  "load_average": [
+   "18.26",
+   "30.21",
+   "27.82"
+  ],
+  "gcc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+  "go": "go version go1.22.2 linux/amd64",
+  "python3": "Python 3.12.3",
+  "lua": "Lua 5.4.6  Copyright (C) 1994-2023 Lua.org, PUC-Rio",
+  "amae_commit": "bccb3e6",
+  "date_utc": "2026-12-30T03:54:06Z"
+ },
+ "languages": {
+  "amae": {
+   "program": "binarytrees.amae",
+   "source": [
+    "bench/programs/binarytrees.amae",
+    "bench/programs/closeness.amae"
+   ],
+   "gz_bytes": 857,
+   "output_sha256": "3b9e63e2b3523d282d08c35b889a2343c0ee7a24a2540ce6a41bc58f782cd7ff",
+   "output_same_as_c": true,
+   "exit_codes": [
+    0
+   ],
+   "wall_s": [
+    11.7621,
+    11.5931,
+    12.2613,
+    11.7269,
+    11.3512
+   ],
+   "cpu_s": [
+    11.7605,
+    11.59,
+    12.2591,
+    11.726,
+    11.3496
+   ],
+   "rss_kib": [
+    66868,
+    66832,
+    66864,
+    66868,
+    66836
+   ],
+   "median_wall_s": 11.7269,
+   "median_cpu_s": 11.726,
+   "median_rss_kib": 66864
+  },
+  "c": {
+   "program": "gcc #1",
+   "source": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/binarytrees-gcc-1.html",
+   "gz_bytes": 650,
+   "output_sha256": "3b9e63e2b3523d282d08c35b889a2343c0ee7a24a2540ce6a41bc58f782cd7ff",
+   "output_same_as_c": true,
+   "exit_codes": [
+    0
+   ],
+   "wall_s": [
+    0.2068,
+    0.2088,
+    0.2119,
+    0.2295,
+    0.2139
+   ],
+   "cpu_s": [
+    0.2061,
+    0.2085,
+    0.2114,
+    0.2291,
+    0.2137
+   ],
+   "rss_kib": [
+    9312,
+    9216,
+    9244,
+    9264,
+    9268
+   ],
+   "median_wall_s": 0.2119,
+   "median_cpu_s": 0.2114,
+   "median_rss_kib": 9264
+  },
+  "go": {
+   "program": "go #1",
+   "source": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/binarytrees-go-1.html",
+   "gz_bytes": 474,
+   "output_sha256": "3b9e63e2b3523d282d08c35b889a2343c0ee7a24a2540ce6a41bc58f782cd7ff",
+   "output_same_as_c": true,
+   "exit_codes": [
+    0
+   ],
+   "wall_s": [
+    1.8509,
+    1.8009,
+    1.666,
+    1.8295,
+    1.7861
+   ],
+   "cpu_s": [
+    13.6052,
+    13.1794,
+    12.4814,
+    13.3847,
+    13.4951
+   ],
+   "rss_kib": [
+    10024,
+    8488,
+    10644,
+    12328,
+    8488
+   ],
+   "median_wall_s": 1.8009,
+   "median_cpu_s": 13.3847,
+   "median_rss_kib": 10024
+  },
+  "python3": {
+   "program": "python3 #2",
+   "source": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/binarytrees-python3-2.html",
+   "gz_bytes": 333,
+   "output_sha256": "3b9e63e2b3523d282d08c35b889a2343c0ee7a24a2540ce6a41bc58f782cd7ff",
+   "output_same_as_c": true,
+   "exit_codes": [
+    0
+   ],
+   "wall_s": [
+    1.2588,
+    1.2703,
+    1.2997,
+    1.2813,
+    1.2994
+   ],
+   "cpu_s": [
+    1.2583,
+    1.2699,
+    1.2993,
+    1.2809,
+    1.2991
+   ],
+   "rss_kib": [
+    17196,
+    17304,
+    17096,
+    17196,
+    17144
+   ],
+   "median_wall_s": 1.2813,
+   "median_cpu_s": 1.2809,
+   "median_rss_kib": 17196
+  },
+  "lua": {
+   "program": "lua #2",
+   "source": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/binarytrees-lua-2.html",
+   "gz_bytes": 409,
+   "output_sha256": "3b9e63e2b3523d282d08c35b889a2343c0ee7a24a2540ce6a41bc58f782cd7ff",
+   "output_same_as_c": true,
+   "exit_codes": [
+    0
+   ],
+   "wall_s": [
+    1.4759,
+    1.5468,
+    1.5028,
+    1.499,
+    1.5021
+   ],
+   "cpu_s": [
+    1.4757,
+    1.5464,
+    1.5019,
+    1.4972,
+    1.5017
+   ],
+   "rss_kib": [
+    38460,
+    39272,
+    39232,
+    39248,
+    39224
+   ],
+   "median_wall_s": 1.5021,
+   "median_cpu_s": 1.5017,
+   "median_rss_kib": 39232
+  }
+ },
+ "machine_after": {
+  "load_average": [
+   "15.92",
+   "26.50",
+   "26.72"
+  ]
+ }
+}

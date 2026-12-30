@@ -19,6 +19,8 @@ Everything is written to bench/results/costs.json.
 
 import json
 import os
+import time
+import re
 import shutil
 import statistics
 import subprocess
@@ -32,27 +34,31 @@ PROGRAMS = os.path.join(HERE, "programs")
 
 
 def timed(cmd, cwd=ROOT, env=None, out=os.devnull):
-    """One run under /usr/bin/time -v, with a fresh Amae history."""
+    """One run with a fresh Amae history: wall seconds by the clock around
+    it, CPU seconds (user and system) from the kernel's accounting of the
+    process, peak resident memory from /usr/bin/time -v."""
     with tempfile.NamedTemporaryFile(dir=WORK, delete=False) as t:
         tpath = t.name
     e = dict(os.environ, AMAE_HISTORY=tpath + ".history", **(env or {}))
-    with open(out, "wb") as o:
-        p = subprocess.run(["/usr/bin/time", "-v", "-o", tpath] + cmd, cwd=cwd, env=e,
-                           stdout=o, stderr=subprocess.PIPE, start_new_session=True)
+    with open(out, "wb") as o, tempfile.TemporaryFile() as err:
+        start = time.perf_counter()
+        p = subprocess.Popen(["/usr/bin/time", "-v", "-o", tpath] + cmd, cwd=cwd, env=e,
+                             stdout=o, stderr=err, start_new_session=True)
+        _, status, usage = os.wait4(p.pid, 0)
+        wall = time.perf_counter() - start
+        err.seek(0)
+        stderr = err.read()
     text = open(tpath).read()
     for path in (tpath, tpath + ".history"):
         if os.path.exists(path):
             os.remove(path)
-    import re
-    def field(label):
-        return re.search(re.escape(label) + r": (.*)", text).group(1).strip()
-    wall = 0.0
-    for x in field("Elapsed (wall clock) time (h:mm:ss or m:ss)").split(":"):
-        wall = wall * 60 + float(x)
-    cpu = float(field("User time (seconds)")) + float(field("System time (seconds)"))
-    return {"code": p.returncode, "wall": round(wall, 3), "cpu": round(cpu, 3),
-            "rss_kib": int(field("Maximum resident set size (kbytes)")),
-            "stderr": p.stderr.decode(errors="replace")[-300:]}
+    # GNU time prints 0 for the programs linked with musl, and the kernel's figure
+    # for the time process counts the Python fork before exec, so neither is
+    # the program's: no figure is recorded then.
+    rss = int(re.search(r"Maximum resident set size \(kbytes\): (\d+)", text).group(1)) or None
+    return {"code": os.waitstatus_to_exitcode(status), "wall": round(wall, 4),
+            "cpu": round(usage.ru_utime + usage.ru_stime, 4), "rss_kib": rss,
+            "stderr": stderr.decode(errors="replace")[-300:]}
 
 
 def median_of(cmd, runs, **kw):
@@ -60,7 +66,8 @@ def median_of(cmd, runs, **kw):
     return {"wall_s": [s["wall"] for s in samples], "cpu_s": [s["cpu"] for s in samples],
             "median_wall_s": statistics.median(s["wall"] for s in samples),
             "median_cpu_s": statistics.median(s["cpu"] for s in samples),
-            "median_rss_kib": int(statistics.median(s["rss_kib"] for s in samples)),
+            "median_rss_kib": None if None in [s["rss_kib"] for s in samples]
+                              else int(statistics.median(s["rss_kib"] for s in samples)),
             "exit_codes": sorted({s["code"] for s in samples})}
 
 
@@ -118,7 +125,10 @@ def compile_times(results, runs):
     results["compile"] = out
 
 
-PLATFORM_CASES = [("nbody", 2000), ("fannkuchredux", 8), ("spectralnorm", 300)]
+# Small sizes: the WAMR host is WAMR's classic interpreter
+# (tests/wasm/build.sh, WAMR_BUILD_FAST_INTERP=0), which runs these programs
+# 35 to 50 times slower than wasm3.
+PLATFORM_CASES = [("nbody", 20), ("fannkuchredux", 6), ("spectralnorm", 30)]
 
 
 def platforms(results, runs):
@@ -165,8 +175,12 @@ def platforms(results, runs):
 def micro(results, runs):
     print("fading, words, courting, root", flush=True)
     out = {}
+    # A soul keeps every letter it has read (runtime.c, t_receive), and
+    # looks through all of them for the next one, so letters are measured
+    # at three sizes to show how the cost grows.
     cases = [("fade-let", 10000000), ("fade-durable", 10000000), ("fade-recall", 10000000),
-             ("answered", 1000000), ("tender", 1000000), ("pressing", 1000000), ("letters", 1000000), ("confided", 1000000)]
+             ("answered", 1000000), ("tender", 1000000), ("pressing", 1000000), ("confided", 1000000),
+             ("letters", 10000), ("letters", 20000), ("letters", 40000)]
     for name, n in cases:
         exe = os.path.join(WORK, "cost-" + name)
         tc(os.path.join(COSTS, name + ".amae"), exe)
@@ -175,7 +189,7 @@ def micro(results, runs):
         r["n"] = n
         r["output"] = open(o).read().strip()
         r["ns_per_unit"] = round(r["median_cpu_s"] / n * 1e9, 1)
-        out[name] = r
+        out[name if name != "letters" else f"letters-{n}"] = r
         print(f"  {name}: {r['median_wall_s']} s for {n}", flush=True)
     exe = os.path.join(WORK, "cost-root")
     tc(os.path.join(COSTS, "root.amae"), exe)
@@ -194,7 +208,7 @@ def micro(results, runs):
     results["micro"] = out
 
 
-def main(runs):
+def main(runs, only=None):
     os.makedirs(RESULTS, exist_ok=True)
     for name in run.SPEC["benchmarks"]:
         run.build(name, "amae")
@@ -203,9 +217,12 @@ def main(runs):
     results["machine"] = run.machine()
     results["runs"] = runs
     for step in (micro, platforms, compile_times):
+        if only and step.__name__ not in only:
+            continue
         step(results, runs)
         json.dump(results, open(path, "w"), indent=1)
-    compiler(results)
+    if not only or "compiler" in only:
+        compiler(results)
     with open(path, "w") as f:
         json.dump(results, f, indent=1)
         f.write("\n")

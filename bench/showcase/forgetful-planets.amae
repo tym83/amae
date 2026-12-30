@@ -5,11 +5,12 @@
 # An ordinary variable loses a digit for every 50 steps of its soul in which
 # nobody touched it, and a planet works out the pull of the four others,
 # square roots digit by digit, for about two thousand steps before it reads
-# its mass again to tell the sky. By then the mass has lost more digits
-# than it had. The compiler cannot warn about it: it counts a ritual as one
-# step and does not see how long the work in it takes. The planets go on
-# moving, and each feels the others less with every step, until none feels
-# anything; the sky says at the end what each remembers of its mass.
+# its mass again to tell the sky. By then the mass has lost more digits than
+# it had: after the first step every planet has forgotten its mass, the
+# planets stop pulling at each other and fly on in straight lines, and the
+# energy of the system is zero. The compiler cannot warn about it: it counts
+# a ritual as one step and does not see how long the work in it takes. The
+# sky says at the end what each planet remembers of its mass.
 
 written by "showcase"
 deterministic

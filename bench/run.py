@@ -326,14 +326,7 @@ def bench(runs, only=None, langs=None):
                 samples.append(r)
                 print(f"{name:15} {lang:8} n={size:<9} run {i + 1}: {r['wall']:.2f} s wall, {r['cpu']:.2f} s CPU, {r['rss_kib']} KiB, exit {r['code']}", flush=True)
             data = open(out, "rb").read()
-            if lang == "c":
-                baseline = decoded(name, data)
-            same = None
-            if baseline is not None:
-                if name == "chameneosredux":
-                    same = chameneos_ok(decoded(name, data), baseline) if lang != "c" else True
-                else:
-                    same = decoded(name, data) == baseline
+            shutil.copy(out, out + ".kept")
             if lang == "amae":
                 sources = amae_sources(b)
                 gz = sum(gz_size(p, "amae") for p in sources)
@@ -346,7 +339,6 @@ def bench(runs, only=None, langs=None):
                 "source": source,
                 "gz_bytes": gz,
                 "output_sha256": hashlib.sha256(decoded(name, data)).hexdigest(),
-                "output_same_as_c": same,
                 "exit_codes": sorted({s["code"] for s in samples}),
                 "wall_s": [round(s["wall"], 4) for s in samples],
                 "cpu_s": [round(s["cpu"], 4) for s in samples],
@@ -355,6 +347,7 @@ def bench(runs, only=None, langs=None):
                 "median_cpu_s": round(statistics.median(s["cpu"] for s in samples), 4),
                 "median_rss_kib": int(statistics.median(s["rss_kib"] for s in samples)),
             }
+        compare(name, result)
         result["machine_after"] = {"load_average": open("/proc/loadavg").read().split()[:3]}
         path = os.path.join(RESULTS, f"{name}.json")
         if only and os.path.exists(path):
@@ -367,29 +360,55 @@ def bench(runs, only=None, langs=None):
             f.write("\n")
 
 
+def compare(name, result):
+    """Every language's output of the last measured run, compared with C's."""
+    path = lambda lang: os.path.join(WORK, f"{name}-{lang}.out.kept")
+    if not os.path.exists(path("c")):
+        return
+    baseline = decoded(name, open(path("c"), "rb").read())
+    for lang, x in result["languages"].items():
+        if not os.path.exists(path(lang)):
+            continue
+        data = decoded(name, open(path(lang), "rb").read())
+        if name == "chameneosredux":
+            x["output_same_as_c"] = chameneos_ok(data, baseline)
+        else:
+            x["output_same_as_c"] = data == baseline
+
+
+def ratio(a, b):
+    q = a / max(b, 0.0001)
+    return f"{q:.0f}x" if q >= 10 else f"{q:.1f}x"
+
+
 def tables():
-    rows = []
-    print("| Benchmark | n | Language | Program | Wall, s | CPU, s | Peak RSS, MiB | Source, gz bytes | Amae / language, wall |")
-    print("|---|---|---|---|---:|---:|---:|---:|---:|")
+    """The table of RESULTS.md: medians of every benchmark in every language,
+    with Amae's time as a multiple of each language's, by the clock and by
+    the processor (the programs that use several cores differ in the two)."""
+    print("| Benchmark | n | Language | Program | Wall, s | CPU, s | Peak RSS, MiB | Source, gz bytes | Amae / it, wall | Amae / it, CPU |")
+    print("|---|---|---|---|---:|---:|---:|---:|---:|---:|")
     for name in SPEC["benchmarks"]:
         path = os.path.join(RESULTS, f"{name}.json")
         if not os.path.exists(path):
             continue
         r = json.load(open(path))
-        amae = r["languages"].get("amae", {}).get("median_wall_s")
+        amae = r["languages"].get("amae")
         for lang in LANGS:
             if lang not in r["languages"]:
                 continue
             x = r["languages"][lang]
-            ratio = "" if lang == "amae" or not amae else f"{amae / max(x['median_wall_s'], 0.001):.0f}x"
+            wall = cpu = ""
+            if amae and lang != "amae":
+                wall = ratio(amae["median_wall_s"], x["median_wall_s"])
+                cpu = ratio(amae["median_cpu_s"], x["median_cpu_s"])
             mark = "" if x["output_same_as_c"] in (True, None) else " (output differs)"
             print(f"| {name} | {r['size']} | {lang} | {x['program']}{mark} | {x['median_wall_s']:.3f} | {x['median_cpu_s']:.3f} | "
-                  f"{x['median_rss_kib'] / 1024:.1f} | {x['gz_bytes']} | {ratio} |")
+                  f"{x['median_rss_kib'] / 1024:.1f} | {x['gz_bytes']} | {wall} | {cpu} |")
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("what", choices=["fetch", "check", "bench", "costs", "tables"])
+    ap.add_argument("what", choices=["fetch", "check", "bench", "costs", "tables", "compare"])
     ap.add_argument("--runs", type=int, default=5)
     ap.add_argument("--only", default="")
     ap.add_argument("--langs", default="")
@@ -403,9 +422,18 @@ def main():
         sys.exit(0 if check(langs, only) else 1)
     elif a.what == "bench":
         bench(a.runs, only, langs)
+    elif a.what == "compare":
+        for name in SPEC["benchmarks"]:
+            path = os.path.join(RESULTS, f"{name}.json")
+            if os.path.exists(path):
+                r = json.load(open(path))
+                compare(name, r)
+                with open(path, "w") as f:
+                    json.dump(r, f, indent=1)
+                    f.write("\n")
     elif a.what == "costs":
         import costs
-        costs.main(a.runs)
+        costs.main(a.runs, a.only.split(",") if a.only else None)
     else:
         tables()
 

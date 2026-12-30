@@ -5,8 +5,8 @@
 # contact, and words take as many rounds to arrive as the souls are apart.
 # In a ring every soul is touched once a lap, so every lap leaves the
 # neighbours further apart than the one before, and the next lap is slower:
-# each lap takes about twice as long as the one before it. The first soul
-# says, at the end of every lap, how far its neighbour has drifted.
+# each lap takes almost three times as long as the one before it. The first
+# soul says, at the end of every lap, how far its neighbour has drifted.
 #
 # Run it with "lovers" and the souls court their neighbours first
 # (closeness.amae): they drift apart just the same, but words between
@@ -24,8 +24,12 @@ kind link
     durable lovers = 0
     if n == 1
         meet ring
+        meet soul named next
+        meet soul named prev
         hear ring into lovers
     else
+        meet soul named prev
+        meet soul named next
         hear soul named prev into lovers
     end
     if n < 50

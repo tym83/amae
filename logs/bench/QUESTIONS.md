@@ -38,3 +38,12 @@
    but only for programs that reached the overflow, whose results were
    undefined; every existing golden recording is unchanged and one is
    added (tests/golden/love-ceiling). docs/reference.md says so.
+
+5. On hosted, bare and wasm a soul keeps every letter it has read: `receive`
+   marks a letter read and leaves it in the soul's list, which is compacted
+   only when the kernel's letters to other instances are on
+   (runtime/core/runtime.c, `t_receive`, `away_compact`). Each `receive`
+   looks through all of them, so reading n letters takes time proportional
+   to n squared and memory proportional to n: 10,000 letters 0.04 s,
+   20,000 0.17 s, 40,000 0.63 s. [chosen] Left as found; the costs measure
+   letters at those three sizes, and no benchmark uses letters.
