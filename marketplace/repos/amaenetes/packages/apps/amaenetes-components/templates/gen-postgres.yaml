@@ -153,8 +153,8 @@ spec:
           value: amaenetes
         - name: HOME
           value: /tmp
-        image: {{ include "amaenetes.image" . }}
-        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        image: {{ include "amaenetes.image" . | quote }}
+        imagePullPolicy: {{ .Values.image.pullPolicy | quote }}
         name: postgres
         resources:
           requests:

@@ -4,15 +4,43 @@
   "type": "object",
   "$comment": "The schema root is intentionally NOT closed: cozystack-engine injects its own keys (_cluster, _namespace) into the values of every tenant application, and with additionalProperties:false Helm rejects the values entirely, so the application does not deploy. No platform chart closes its root. Nested objects are closed: the engine puts nothing there. amaenetesValues is checked by the amaenetes chart itself.",
   "properties": {
-    "amaenetes": { "type": "boolean" },
-    "cluster":   { "type": "string", "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?)?$" },
-    "lab":       { "type": "boolean" },
-    "handbook":  { "type": "boolean" },
-    "labHost":      { "type": "string" },
-    "handbookHost": { "type": "string" },
-    "ingressClassName": { "type": "string" },
-    "amaenetesValues": { "type": "object" },
-    "artifactPrefix":    { "type": "string", "minLength": 1 },
-    "artifactNamespace": { "type": "string", "minLength": 1 }
+    "amaenetes": {
+      "type": "boolean"
+    },
+    "cluster": {
+      "type": "string",
+      "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?)?$"
+    },
+    "lab": {
+      "type": "boolean"
+    },
+    "handbook": {
+      "type": "boolean"
+    },
+    "labHost": {
+      "type": "string",
+      "pattern": "^([a-z0-9]([-a-z0-9.]*[a-z0-9])?)?$"
+    },
+    "handbookHost": {
+      "type": "string",
+      "pattern": "^([a-z0-9]([-a-z0-9.]*[a-z0-9])?)?$"
+    },
+    "ingressClassName": {
+      "type": "string",
+      "pattern": "^([a-z0-9]([-a-z0-9.]*[a-z0-9])?)?$"
+    },
+    "amaenetesValues": {
+      "type": "object"
+    },
+    "artifactPrefix": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+    },
+    "artifactNamespace": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+    }
   }
 }

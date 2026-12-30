@@ -199,6 +199,30 @@ def check_schemas() -> None:
                                        "externalDNS": {"enabled": False, "dnsEndpointCRD": False, "settings": {}, "credentials": {}},
                                        "kafka": {"enabled": True}}})
     report(bool(bad), "mutation: an operator the chart does not have is refused by the schema")
+    # A string a tenant orders is rendered into YAML that helm-controller applies
+    # with its own rights: a value with a newline and "---" would add an object.
+    # Every string the templates do not escape themselves needs a pattern.
+    free_text = {"amae-handbook": {".title", ".pages[].title", ".pages[].body"},
+                 "amaenetes-components": {".operators.externalDNS.credentials.*"}}
+    def open_strings(s: dict, path: str = "") -> list[str]:
+        out = []
+        if s.get("type") == "string" and not ({"pattern", "enum"} & set(s)):
+            out.append(path)
+        for k, v in (s.get("properties") or {}).items():
+            out += open_strings(v, f"{path}.{k}")
+        if isinstance(s.get("items"), dict):
+            out += open_strings(s["items"], f"{path}[]")
+        if isinstance(s.get("additionalProperties"), dict):
+            out += open_strings(s["additionalProperties"], f"{path}.*")
+        return out
+    for chart in charts:
+        schema = json.loads((chart / "values.schema.json").read_text(encoding="utf-8"))
+        loose = sorted(set(open_strings(schema)) - free_text.get(chart.name, set()))
+        report(not loose, f"{chart.name}: every string value has a pattern" + (f": {loose}" if loose else ""))
+    inj = "x\n---\napiVersion: v1\nkind: ConfigMap\nmetadata: {name: injected}"
+    am = json.loads((APPS / "amaenetes/values.schema.json").read_text(encoding="utf-8"))
+    report(bool(schema_errors(am, {"kubeconfigSecret": inj})) and bool(schema_errors(am, {"artifactPrefix": inj})),
+           "mutation: a value that would add an object to the release is refused by the schema")
 
 
 # ─── 4. The chart for the tenant cluster says what deploy/ says ─────────────

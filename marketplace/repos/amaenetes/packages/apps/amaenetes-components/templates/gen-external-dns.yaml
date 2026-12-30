@@ -139,8 +139,8 @@ spec:
         - name: {{ $name }}
           value: {{ $value | toString | quote }}
         {{- end }}
-        image: {{ include "amaenetes.image" . }}
-        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        image: {{ include "amaenetes.image" . | quote }}
+        imagePullPolicy: {{ .Values.image.pullPolicy | quote }}
         name: external-dns
         resources:
           requests:

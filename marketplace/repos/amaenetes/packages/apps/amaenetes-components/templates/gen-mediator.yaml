@@ -92,8 +92,8 @@ spec:
           value: '10'
         - name: HOME
           value: /tmp
-        image: {{ include "amaenetes.image" . }}
-        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        image: {{ include "amaenetes.image" . | quote }}
+        imagePullPolicy: {{ .Values.image.pullPolicy | quote }}
         name: mediator
         resources:
           requests:

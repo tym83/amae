@@ -23,11 +23,11 @@ spec:
   releaseName: amaenetes
   chartRef:
     kind: ExternalArtifact
-    name: {{ printf "%s-amaenetes-components" .Values.artifactPrefix }}
+    name: {{ printf "%s-amaenetes-components" .Values.artifactPrefix | quote }}
     namespace: {{ .Values.artifactNamespace | quote }}
   kubeConfig:
     secretRef:
-      name: {{ include "amaenetes.kubeconfigSecret" . }}
+      name: {{ include "amaenetes.kubeconfigSecret" . | quote }}
       key: {{ .Values.kubeconfigKey | quote }}
   targetNamespace: amaenetes
   storageNamespace: amaenetes
@@ -42,7 +42,7 @@ spec:
       retries: -1
   {{- if not .Values.kubeconfigSecret }}
   dependsOn:
-    - name: kubernetes-{{ .Values.cluster }}
+    - name: {{ printf "kubernetes-%s" .Values.cluster | quote }}
       namespace: {{ .Release.Namespace }}
   {{- end }}
   values:

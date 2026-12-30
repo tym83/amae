@@ -117,8 +117,8 @@ spec:
           value: in-cluster
         - name: HOME
           value: /tmp
-        image: {{ include "amaenetes.image" . }}
-        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        image: {{ include "amaenetes.image" . | quote }}
+        imagePullPolicy: {{ .Values.image.pullPolicy | quote }}
         name: helm
         resources:
           limits:
