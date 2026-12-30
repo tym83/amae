@@ -640,6 +640,8 @@ souls spend close, in touch at least every 50 steps and with no resentment
 between them, add to their love, and each such stretch adds `1 + love / 5`:
 the more love has been built, the faster it grows. What it lives through
 builds it too: an apology accepted where there is love adds one on both sides.
+Love stops growing at 1,000,000,000,000,000, which a pair that stays close
+reaches after about seven thousand answered words; it stays there.
 
 The stronger the love, the more it shows:
 
@@ -1685,6 +1687,7 @@ suite checks this.
 | fading | 50 steps | a variable loses a digit or a character |
 | cooling | 50 steps | passion apart falls by one |
 | a bond's component | 3 | intimacy, passion or commitment counts in a bond |
+| love's ceiling | 10¹⁵ | love built between two souls grows no further |
 | first sight | +3 | passion of the first meeting in the same round |
 | fear | pressure > intimacy + 2 | the listener is frightened |
 | patience | 10,000,000 rounds | a program that runs longer is stopped, exit 4 |

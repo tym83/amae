@@ -2097,3 +2097,5 @@ C его отвергают. Участок для снимка в 2 МиБ вм
 и переносы снимков. `make wasm-differential` сравнивает lib/wasm.amae с wasm3
 и WAMR на сгенерированных модулях, а `WASM_GEN_SEED=N` повторяет тот же
 набор.
+
+<!-- TODO ru: Love is built (love stops growing at 10^15), Constants (love's ceiling) -->

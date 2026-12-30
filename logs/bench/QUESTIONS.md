@@ -25,3 +25,16 @@
    there was no relationship. Fixing it changes recorded behaviour, so it is
    left as found. [chosen] The benchmarks court their workers while the
    leader is young (binarytrees brings its growers before it builds a tree).
+
+4. Love overflowed. Every stretch two close souls spend together adds
+   1 + love / 5, so love multiplies and passes 2^63 after about seven
+   thousand answered words; it then turned negative, words started waiting
+   for the distance again and the program slowed down without end. n-body
+   above about 1,200 steps and chameneos-redux above 4,000 meetings never
+   finished. Options: (a) leave the runtime as it is and run those two
+   benchmarks below the overflow, at sizes that take well under a second;
+   (b) stop love at a ceiling. [chosen] (b), as a separate commit
+   (fix(runtime)): love stops at 10^15. This changes behaviour on purpose,
+   but only for programs that reached the overflow, whose results were
+   undefined; every existing golden recording is unchanged and one is
+   added (tests/golden/love-ceiling). docs/reference.md says so.
