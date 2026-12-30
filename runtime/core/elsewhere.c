@@ -829,7 +829,7 @@ static void aw_feel(World *w, Peer *p, Soul *a, Soul *b, int op, const unsigned 
         }
         them->resentment = 0;
         if (them->trust < trust_cap(b, them)) them->trust++;
-        if (them->love) { them->love++; love_grew(b, them); }
+        if (them->love && them->love < AMAE_LOVE_MAX) { them->love++; love_grew(b, them); }
         list_push(&them->scars, printf_value("%s apologized for: wounded by %s", a->name, a->name));
         break;
     }
