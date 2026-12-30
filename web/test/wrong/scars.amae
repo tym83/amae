@@ -1,0 +1,18 @@
+written by "learner"
+
+soul ana
+    meet ben
+    tell ben "stay"
+    hear ben into answer
+    say "ben's answer: " + answer
+    knowingly leave ben
+    say "ana keeps " + scars of ben + " scar: " + scar 1 of ben
+end
+
+soul ben
+    meet ana
+    hear ana into plea
+    tell ana "I met someone at the port"
+    hear ana into nothing
+    say "ben keeps " + scars of ana + " scar: " + scar 1 of ana
+end

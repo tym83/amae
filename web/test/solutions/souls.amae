@@ -1,0 +1,13 @@
+written by "learner"
+
+soul alice
+    say "alice is here"
+end
+
+soul bob
+    say "bob is here"
+end
+
+soul carol
+    say "carol is here"
+end

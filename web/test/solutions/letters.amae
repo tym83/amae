@@ -1,0 +1,14 @@
+written by "learner"
+
+soul ana
+    meet ben
+    tell ben "write to me"
+    receive from ben into letter
+    say "a letter: " + letter
+end
+
+soul ben
+    meet ana
+    hear ana into wish
+    send ana "from far away"
+end

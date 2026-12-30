@@ -1,0 +1,13 @@
+written by "learner"
+
+soul penelope
+    let year = 1999
+    note "who" = "Odysseus"
+    let weaving = 0
+    while weaving < 90
+        weaving = weaving + 1
+        recall year
+    end
+    say "she remembers the year " + year
+    say "she remembers the name " + note "who"
+end
