@@ -42,7 +42,11 @@ end
   то, как в точности устроены время, встречи, чувства и память.
 - [Сверка отношений](docs/paradigm.ru.md): парадигма Amae и Amaenetes для
   тех, кто хорошо знает контроллеры Kubernetes.
-<!-- TODO ru: Documentation: the Labs and Install in Cozystack items (see README.md) -->
+- [Лабораторные](https://tym83.github.io/amae/lab.html): шесть упражнений в
+  браузере, от душ до писем; они компилируют и запускают Amae без сервера и
+  проверяют, что сказала программа.
+- [Установка в Cozystack](#установка-в-cozystack): Amaenetes, лабораторные и
+  справочник как приложения каталога Cozystack.
 
 Этот README — обзор.
 
@@ -1421,7 +1425,59 @@ node alpha 2 db cache web       how many pods alpha can take, and whom it prefer
 bin/tc amaenetes.amae && ./amaenetes < examples/cluster.txt
 ```
 
-<!-- TODO ru: Install in Cozystack (see README.md, section "Install in Cozystack") -->
+### Установка в Cozystack
+
+В [Cozystack](https://cozystack.io), платформе для построения облаков,
+Amaenetes — внешнее приложение. Каталог в `marketplace/` — один репозиторий,
+опубликованный подписанным артефактом OCI. Оператор платформы подключает его
+один раз:
+
+```sh
+cozypkg tap oci://ghcr.io/tym83/amae/amaenetes:v0.1.0
+cozypkg add amae.amaenetes
+```
+
+По записи мета-индекса в `marketplace/index/` `cozypkg` находит каталог по
+имени:
+
+```console
+$ cozypkg search --index marketplace/index
+NAME       OCI REF                             DESCRIPTION
+amaenetes  oci://ghcr.io/tym83/amae/amaenetes  Amaenetes, the Kubernetes scheduler and operators written in the esoteric language Amae, with labs in the browser and a handbook
+```
+
+После этого тенант находит в своём каталоге четыре приложения в категории
+Amae. `Amaenetes` ставит скедулер, его помощников и операторы в один из
+кластеров Kubernetes тенанта: форма спрашивает имя кластера и предлагает
+переключатели операторов, описанные в разделе об операторах. Релиз попадает в
+этот кластер через его kubeconfig администратора, как собственные дополнения
+Cozystack, поэтому в неймспейсе тенанта не работает ничего с ролями на весь
+кластер. То же приложение в виде манифеста:
+
+```yaml
+apiVersion: apps.cozystack.io/v1alpha1
+kind: Amaenetes
+metadata:
+  name: amaenetes
+  namespace: tenant-example
+spec:
+  cluster: dev            # приложение Kubernetes этого тенанта
+  operators:
+    helm: { enabled: true, clusterWide: false, namespaces: [shop] }
+```
+
+Учётные данные external-dns не входят в значения формы: положите их в секрет
+неймспейса тенанта и укажите его имя в
+`operators.externalDNS.credentialsSecret`, а ключи — в
+`operators.externalDNS.credentialsKeys`.
+
+`AmaeLab` раздаёт лабораторные, где Amae пишут, компилируют и запускают в
+браузере тем же компилятором и с теми же флагами Clang, что и
+`bin/tc --platform=wasm`; `AmaeHandbook` раздаёт этот README и `docs/` как
+веб-страницы; `AmaeWorkbench` заказывает все три в одной форме. Те же
+лабораторные и справочник опубликованы на GitHub Pages. Как каталог собирается
+и проверяется и почему лабораторные вообще могут работать в браузере,
+рассказано в [marketplace/README.ru.md](marketplace/README.ru.md).
 
 ### В настоящем кластере
 

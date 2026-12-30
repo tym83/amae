@@ -124,8 +124,8 @@ every solution passes on runs 0, 1 and 2, and a wrong answer that comes close
 to the goal fails. In Chromium (`web/test/browser.py`) a check takes about
 half a second once Clang is loaded.
 
-The price is the download. Clang is 100 MB, 26 MB compressed, and the first
-check waits for it; after that the browser keeps it in its cache. The
+The price is the download. Clang is 73 MB, 22 MB compressed (the whole site
+is 101 MB, 27 MB compressed), and the first check waits for it; after that the browser keeps it in its cache. The
 compiler's memory of authors and wounds, which makes the second run of a
 program differ from the first, is kept in the browser's local storage, as the
 native compiler keeps it in `~/.amae`.
