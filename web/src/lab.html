@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Labs · Amae</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="lab.js"></script>
+</head>
+<body class="lab">
+<header class="top"><a class="brand" href="index.html">Amae</a><nav>
+<a href="overview.html">Overview</a><a href="paradigm.html">Reconciling relationships</a><a href="tutorial.html">Learning Amae</a><a href="reference.html">Amae reference</a><a class="here" href="lab.html">Labs in the browser</a>
+</nav></header>
+<div class="lab-main">
+  <aside class="lab-list"><h2>Labs</h2><div id="labs"></div></aside>
+  <section class="lab-body">
+    <div class="lab-task">
+      <h1 id="title"></h1>
+      <p id="goal"></p>
+      <ol id="steps"></ol>
+    </div>
+    <div class="lab-work">
+      <textarea id="source" spellcheck="false" aria-label="Program"></textarea>
+      <div class="buttons">
+        <button id="run" class="primary">Run</button>
+        <button id="check">Check</button>
+        <button id="stop" disabled>Stop</button>
+        <button id="reset">Start over</button>
+        <label><input type="checkbox" id="feelings"> --feelings</label>
+      </div>
+      <div class="status" id="status"></div>
+      <div class="verdict" id="verdict"></div>
+      <pre class="output" id="output"></pre>
+    </div>
+  </section>
+</div>
+</body>
+</html>

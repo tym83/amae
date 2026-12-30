@@ -1,0 +1,20 @@
+# Meta-index entry. The set of fields is fixed (cmd/cozypkg/cmd/index.go,
+# parsed with strict UnmarshalStrict), so the "entry type" is expressed with
+# tags, the only field where you can put something of your own. cozypkg search
+# matches on name, description and tags.
+name: amaenetes
+ociRef: oci://ghcr.io/tym83/amae/amaenetes
+version: v0.1.0
+description: Amaenetes, the Kubernetes scheduler and operators written in the esoteric language Amae, with labs in the browser and a handbook
+homepage: https://github.com/tym83/amae
+maintainer: tym83
+tags:
+  - scheduler
+  - operator
+  - language
+  - education
+  - documentation
+  - environment
+signing:
+  identity: https://github.com/tym83/amae/.github/workflows/publish.yml@refs/heads/main
+  issuer: https://token.actions.githubusercontent.com

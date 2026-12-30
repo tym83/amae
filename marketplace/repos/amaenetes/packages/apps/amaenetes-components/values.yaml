@@ -1,0 +1,29 @@
+# What runs inside the tenant cluster. The amaenetes application fills these
+# values; they are documented there (apps/amaenetes/values.yaml).
+image:
+  repository: ghcr.io/tym83/amae/runtime
+  tag: dev
+  pullPolicy: IfNotPresent
+scheduler:
+  replicas: 2
+  interval: 5
+defaultScheduler: false
+operators:
+  helm:
+    enabled: true
+    clusterWide: false
+    namespaces: []
+  postgres:
+    enabled: true
+  acme:
+    enabled: true
+    certManagerCompat: false
+  cronjob:
+    enabled: true
+    batch: false
+    batchNamespaces: amae.io/cronjob=amae
+  externalDNS:
+    enabled: false
+    dnsEndpointCRD: false
+    settings: {}
+    credentials: {}

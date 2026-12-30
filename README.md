@@ -38,6 +38,10 @@ end
   one soul to a Kubernetes operator; every program in it is tested.
 - [Amae reference](docs/reference.md): every statement and expression, and
   exactly how time, meetings, feelings and memory work.
+- [Labs](https://tym83.github.io/amae/lab.html): six exercises in the browser, from souls to letters; they
+  compile and run Amae with no server, and check what the program said.
+- [Install in Cozystack](#install-in-cozystack): Amaenetes, the labs and the
+  handbook as applications of a Cozystack catalog.
 
 This README is an overview.
 
@@ -1326,6 +1330,59 @@ so everything that has to outlive a wait is written down in notes.
 ```
 bin/tc amaenetes.amae && ./amaenetes < examples/cluster.txt
 ```
+
+### Install in Cozystack
+
+In [Cozystack](https://cozystack.io), a platform for building clouds,
+Amaenetes is an external application. The catalog in `marketplace/` is one
+repository, published as a signed OCI artifact. An operator of the platform
+connects it once:
+
+```sh
+cozypkg tap oci://ghcr.io/tym83/amae/amaenetes:v0.1.0
+cozypkg add amae.amaenetes
+```
+
+The meta-index entry in `marketplace/index/` lets `cozypkg` find it by name:
+
+```console
+$ cozypkg search --index marketplace/index
+NAME       OCI REF                             DESCRIPTION
+amaenetes  oci://ghcr.io/tym83/amae/amaenetes  Amaenetes, the Kubernetes scheduler and operators written in the esoteric language Amae, with labs in the browser and a handbook
+```
+
+After that, a tenant finds four applications in its catalog, in the category
+Amae. `Amaenetes` installs the scheduler, its helpers and the operators into
+one of the tenant's Kubernetes clusters: the form asks for the cluster's name
+and offers the operator switches described under Operators. The release goes
+into that cluster through its admin kubeconfig, as Cozystack's own addons do,
+so nothing with cluster-wide roles runs in the tenant namespace. The same
+application from a manifest:
+
+```yaml
+apiVersion: apps.cozystack.io/v1alpha1
+kind: Amaenetes
+metadata:
+  name: amaenetes
+  namespace: tenant-example
+spec:
+  cluster: dev            # a Kubernetes application of this tenant
+  operators:
+    helm: { enabled: true, clusterWide: false, namespaces: [shop] }
+```
+
+The external-dns credentials are not values of the form: put them into a
+Secret of the tenant namespace and name it in
+`operators.externalDNS.credentialsSecret`, with its keys in
+`operators.externalDNS.credentialsKeys`.
+
+`AmaeLab` serves the labs, where Amae is written, compiled and run in the
+browser with the same compiler and the same Clang flags as
+`bin/tc --platform=wasm`; `AmaeHandbook` serves this README and `docs/` as
+web pages; `AmaeWorkbench` orders all three in one form. The same labs and
+handbook are on GitHub Pages. How the catalog is built and checked, and why
+the labs can run in a browser at all, is in
+[marketplace/README.md](marketplace/README.md).
 
 ### On a real cluster
 

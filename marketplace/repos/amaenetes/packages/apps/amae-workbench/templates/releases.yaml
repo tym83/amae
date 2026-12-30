@@ -1,0 +1,38 @@
+{{- if not (or .Values.amaenetes .Values.lab .Values.handbook) }}
+{{- fail "amae-workbench: an environment without a single part makes no sense; enable amaenetes, lab or handbook" }}
+{{- end }}
+{{- if and .Values.amaenetes (not .Values.cluster) }}
+{{- fail "amae-workbench: Amaenetes needs a Kubernetes application of this tenant to go into: set cluster, or turn amaenetes off for the labs and the handbook alone" }}
+{{- end }}
+{{- $parts := list }}
+{{- if .Values.amaenetes }}{{- $parts = append $parts "amaenetes" }}{{- end }}
+{{- if .Values.lab }}{{- $parts = append $parts "amae-lab" }}{{- end }}
+{{- if .Values.handbook }}{{- $parts = append $parts "amae-handbook" }}{{- end }}
+{{- range $i, $part := $parts }}
+{{- if $i }}
+---
+{{- end }}
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: {{ $.Release.Name }}-{{ trimPrefix "amae-" $part }}
+  labels:
+    {{- include "amae-workbench.labels" $ | nindent 4 }}
+spec:
+  chartRef:
+    kind: ExternalArtifact
+    name: {{ include "amae-workbench.artifact" (dict "root" $ "component" $part) }}
+    namespace: {{ $.Values.artifactNamespace | quote }}
+  interval: 5m
+  timeout: 15m
+  values:
+    {{- if eq $part "amaenetes" }}
+    {{- toYaml (mergeOverwrite (deepCopy $.Values.amaenetesValues) (dict "cluster" $.Values.cluster "artifactPrefix" $.Values.artifactPrefix "artifactNamespace" $.Values.artifactNamespace)) | nindent 4 }}
+    {{- else if eq $part "amae-lab" }}
+    host: {{ $.Values.labHost | quote }}
+    ingressClassName: {{ $.Values.ingressClassName | quote }}
+    {{- else }}
+    host: {{ $.Values.handbookHost | quote }}
+    ingressClassName: {{ $.Values.ingressClassName | quote }}
+    {{- end }}
+{{- end }}

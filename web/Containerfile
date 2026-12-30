@@ -1,0 +1,26 @@
+# The Amae web image: the handbook and the labs, static files on nginx.
+#
+# The build stage makes everything the browser runs (web/build.sh): the
+# compiler written in Amae, built for the browser with Emscripten; Clang and
+# wasm-ld for WebAssembly; the wasm runtime compiled with that Clang; the
+# handbook pages from README and docs/. The files are the same on every
+# architecture, so the stage runs on the builder's own platform.
+#
+#   docker build -f web/Containerfile -t ghcr.io/tym83/amae/web:dev .
+FROM --platform=$BUILDPLATFORM emscripten/emsdk:4.0.10 AS build
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends build-essential python3-markdown curl openssl ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+COPY . .
+RUN sh web/build.sh /out /tmp/cache \
+ && for f in index.html lab.html tutorial.html ru/tutorial.html toolchain.json tc/tc-core.wasm clang/llvm.core.wasm rt/core-runtime.o; do \
+      test -s "/out/$f" || { echo "the build has no $f"; exit 1; }; \
+    done
+
+FROM nginxinc/nginx-unprivileged:1.27-alpine
+# ⚠ worker_processes is pinned to one: the stock auto starts a worker per core
+# of the node, not of the pod's limit, and on a large node they do not fit
+# into the memory the pod is given (marketplace/README.md).
+COPY web/nginx.conf /etc/nginx/nginx.conf
+COPY --from=build /out /usr/share/nginx/html

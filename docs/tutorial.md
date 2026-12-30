@@ -16,6 +16,10 @@ Amae remembers every program it has run (see [chapter 22](#22-the-second-time)),
 so the first run of a program can differ from the ones after it. The outputs
 here are of first runs.
 
+Without a build, the [labs](https://tym83.github.io/amae/lab.html) give you
+the same compiler in the browser: six exercises that follow chapters 1 to 8
+and 17, from one soul to letters, each with a check of what your program said.
+
 - [1. A soul](#1-a-soul)
 - [2. Two souls](#2-two-souls)
 - [3. Thinking alone](#3-thinking-alone)

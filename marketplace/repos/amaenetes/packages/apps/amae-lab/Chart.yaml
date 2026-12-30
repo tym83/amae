@@ -1,0 +1,7 @@
+apiVersion: v2
+name: amae-lab
+description: Browser labs on Amae; programs compile and run in the learner's browser
+icon: /logos/amae-lab.svg
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

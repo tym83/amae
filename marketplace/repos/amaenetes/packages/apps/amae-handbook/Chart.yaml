@@ -1,0 +1,7 @@
+apiVersion: v2
+name: amae-handbook
+description: The Amae handbook, served next to Amaenetes
+icon: /logos/amae-handbook.svg
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
