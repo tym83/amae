@@ -4,10 +4,14 @@
 # compiler written in Amae, built for the browser with Emscripten; Clang and
 # wasm-ld for WebAssembly; the wasm runtime compiled with that Clang; the
 # handbook pages from README and docs/. The files are the same on every
-# architecture, so the stage runs on the builder's own platform.
+# architecture, so the stage runs on the builder's own platform. emsdk
+# publishes its arm64 build under a separate tag, so each builder takes its own.
 #
 #   docker build -f web/Containerfile -t ghcr.io/tym83/amae/web:dev .
-FROM --platform=$BUILDPLATFORM emscripten/emsdk:4.0.10 AS build
+ARG BUILDARCH
+FROM --platform=$BUILDPLATFORM emscripten/emsdk:4.0.10 AS emsdk-amd64
+FROM --platform=$BUILDPLATFORM emscripten/emsdk:4.0.10-arm64 AS emsdk-arm64
+FROM emsdk-${BUILDARCH} AS build
 RUN apt-get update \
  && apt-get install -y --no-install-recommends build-essential python3-markdown curl openssl ca-certificates \
  && rm -rf /var/lib/apt/lists/*
