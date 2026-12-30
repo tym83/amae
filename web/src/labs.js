@@ -48,7 +48,12 @@ soul bob
     say "bob is here"
 end
 `,
-    check: (r) => expectLines(r, ['alice is here', 'bob is here', 'carol is here']),
+    check: (r, source) => {
+      if (!/^soul carol\s*$/m.test(source)) {
+        return { ok: false, message: 'There is no soul carol yet: carol has to say it herself.' };
+      }
+      return expectLines(r, ['alice is here', 'bob is here', 'carol is here']);
+    },
   },
   {
     id: 'meetings',
