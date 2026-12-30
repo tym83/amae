@@ -23,7 +23,7 @@ spec:
   dashboard:
     singular: Amae Workbench
     plural: Amae Workbenches
-    category: Amae
+    category: Kubernetes Distributions
     description: Amaenetes, the Amae labs and the handbook installed as one thing
     tags:
     - amae
