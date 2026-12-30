@@ -1,0 +1,87 @@
+# measure.amae: the two rituals the numeric benchmarks need and Amae does not
+# have. A decimal has no square root in Amae, and `say` writes a decimal with
+# the fewest digits that read back to it, not with a fixed number of places.
+
+written by "bench"
+
+# The correctly rounded square root of the decimal x, digit by digit on its
+# IEEE-754 bits: the method of wasm_f64_sqrt in lib/wasm.amae, which gives
+# the same bits as the processor's sqrtsd.
+ritual root x
+    durable w = bits of x
+    durable e = (w shr 52) band 2047
+    durable m = w band 4503599627370495
+    durable q = 0
+    durable r = 0
+    durable t = 0
+    durable s = 54
+    durable two = 0
+    if (w band 9223372036854775807) == 0 or e == 2047 or w < 0
+        if w < 0 and (w band 9223372036854775807) != 0
+            give back decimal of bits 9221120237041090560
+        end
+        give back x
+    end
+    if e == 0
+        e = 1
+        while m < 4503599627370496
+            m = m shl 1
+            e = e - 1
+        end
+    else
+        m = m bor 4503599627370496
+    end
+    e = e - 1023
+    if (e band 1) == 1
+        m = m shl 1
+        e = e - 1
+    end
+    while s >= 0
+        two = 0
+        if 2 * s >= 56
+            two = (m shr (2 * s - 56)) band 3
+        end
+        r = (r shl 2) bor two
+        t = (q shl 2) bor 1
+        if r ult t
+            q = q shl 1
+        else
+            r = r - t
+            q = (q shl 1) bor 1
+        end
+        s = s - 1
+    end
+    t = q shr 2
+    if ((q shr 1) band 1) == 1 and ((q band 1) bor (r != 0) bor (t band 1)) != 0
+        t = t + 1
+    end
+    give back decimal of bits ((((e / 2) + 1023) shl 52) + (t - 4503599627370496))
+end
+
+# The decimal x with `places` digits after the point, rounded half to even,
+# as C's printf("%.9f") writes it for places = 9.
+ritual fixed x, places
+    durable sign = ""
+    durable y = x
+    if x < 0
+        sign = "-"
+        y = -x
+    end
+    durable scale = 1
+    durable k = 0
+    while k < places
+        scale = scale * 10
+        k = k + 1
+    end
+    durable scaled = y * scale
+    durable w = whole of scaled
+    durable rest = scaled - w
+    if rest > 0.5 or (rest == 0.5 and w % 2 == 1)
+        w = w + 1
+    end
+    durable digits = "" + w % scale
+    while length of digits < places
+        digits = "0" + digits
+    end
+    give back sign + (w div scale) + "." + digits
+end

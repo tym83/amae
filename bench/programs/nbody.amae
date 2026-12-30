@@ -1,0 +1,166 @@
+# n-body, from the Computer Language Benchmarks Game: the Jovian planets
+# around the sun, advanced n steps of 0.01 days with a symplectic integrator;
+# the energy of the system is said before and after.
+#
+# Every body is a soul that knows only its own place, speed and mass. At each
+# step it tells the sky where it is, hears from the sky where everyone is,
+# and feels the pull of the others itself. The pull of each pair is worked
+# out twice, once by each of the two, in the same order of operations as the
+# reference program, so the numbers are the same to the last bit. A body
+# thinks for about two thousand steps between two words to the sky, so the
+# sky courts every body first (closeness.amae).
+
+written by "bench"
+deterministic
+learn "measure.amae"
+learn "closeness.amae"
+
+kind body
+    durable steps = 0
+    durable me_ = 0
+    durable x = 0.0
+    durable y = 0.0
+    durable z = 0.0
+    durable vx = 0.0
+    durable vy = 0.0
+    durable vz = 0.0
+    durable mass = 0.0
+    durable sky_ = []
+    durable other = []
+    durable j = 0
+    durable dx = 0.0
+    durable dy = 0.0
+    durable dz = 0.0
+    durable reach = 0.0
+    durable mag = 0.0
+    durable step = 0
+    durable start = []
+    perform answer with "sky"
+    hear sky into start
+    x = start[1]
+    y = start[2]
+    z = start[3]
+    vx = start[4]
+    vy = start[5]
+    vz = start[6]
+    mass = start[7]
+    me_ = start[8]
+    steps = start[9]
+    while step < steps
+        tell sky [x, y, z, vx, vy, vz, mass]
+        hear sky into sky_
+        j = 1
+        while j <= 5
+            if j != me_
+                other = sky_[j]
+                dx = x - other[1]
+                dy = y - other[2]
+                dz = z - other[3]
+                perform root with dx * dx + dy * dy + dz * dz into reach
+                mag = 0.01 / (reach * reach * reach)
+                vx = vx - dx * other[7] * mag
+                vy = vy - dy * other[7] * mag
+                vz = vz - dz * other[7] * mag
+            end
+            j = j + 1
+        end
+        x = x + 0.01 * vx
+        y = y + 0.01 * vy
+        z = z + 0.01 * vz
+        step = step + 1
+    end
+    tell sky [x, y, z, vx, vy, vz, mass]
+end
+
+# The energy of the bodies whose states are in the list.
+ritual energy states
+    durable e = 0.0
+    durable i = 1
+    durable j = 0
+    durable b = []
+    durable c = []
+    durable dx = 0.0
+    durable dy = 0.0
+    durable dz = 0.0
+    durable reach = 0.0
+    while i <= 5
+        b = states[i]
+        e = e + 0.5 * b[7] * (b[4] * b[4] + b[5] * b[5] + b[6] * b[6])
+        j = i + 1
+        while j <= 5
+            c = states[j]
+            dx = b[1] - c[1]
+            dy = b[2] - c[2]
+            dz = b[3] - c[3]
+            perform root with dx * dx + dy * dy + dz * dz into reach
+            e = e - (b[7] * c[7]) / reach
+            j = j + 1
+        end
+        i = i + 1
+    end
+    give back e
+end
+
+soul sky
+    durable steps = number of arguments[1]
+    durable pi = 3.141592653589793
+    durable solar = 4 * pi * pi
+    durable year = 365.24
+    durable names = ["sun", "jupiter", "saturn", "uranus", "neptune"]
+    durable states = [[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, solar], [number of "4.84143144246472090e+00", number of "-1.16032004402742839e+00", number of "-1.03622044471123109e-01", number of "1.66007664274403694e-03" * year, number of "7.69901118419740425e-03" * year, number of "-6.90460016972063023e-05" * year, number of "9.54791938424326609e-04" * solar], [number of "8.34336671824457987e+00", number of "4.12479856412430479e+00", number of "-4.03523417114321381e-01", number of "-2.76742510726862411e-03" * year, number of "4.99852801234917238e-03" * year, number of "2.30417297573763929e-05" * year, number of "2.85885980666130812e-04" * solar], [number of "1.28943695621391310e+01", number of "-1.51111514016986312e+01", number of "-2.23307578892655734e-01", number of "2.96460137564761618e-03" * year, number of "2.37847173959480950e-03" * year, number of "-2.96589568540237556e-05" * year, number of "4.36624404335156298e-05" * solar], [number of "1.53796971148509165e+01", number of "-2.59193146099879641e+01", number of "1.79258772950371181e-01", number of "2.68067772490389322e-03" * year, number of "1.62824170038242295e-03" * year, number of "-9.51592254519715870e-05" * year, number of "5.15138902046611451e-05" * solar]]
+    durable px = 0.0
+    durable py = 0.0
+    durable pz = 0.0
+    durable i = 1
+    durable e = 0.0
+    durable text = ""
+    durable step = 0
+    durable heard = []
+    # The sun moves so that the momentum of the whole system is zero.
+    while i <= 5
+        px = px + states[i][4] * states[i][7]
+        py = py + states[i][5] * states[i][7]
+        pz = pz + states[i][6] * states[i][7]
+        i = i + 1
+    end
+    states[1][4] = -px / solar
+    states[1][5] = -py / solar
+    states[1][6] = -pz / solar
+    perform energy with states into e
+    perform fixed with e, 9 into text
+    say text
+    i = 1
+    while i <= 5
+        bring body named names[i]
+        i = i + 1
+    end
+    i = 1
+    while i <= 5
+        perform court with names[i]
+        tell soul named names[i] states[i] + [i, steps]
+        i = i + 1
+    end
+    while step < steps
+        i = 1
+        while i <= 5
+            hear soul named names[i] into heard
+            states[i] = heard
+            i = i + 1
+        end
+        i = 1
+        while i <= 5
+            tell soul named names[i] states
+            i = i + 1
+        end
+        step = step + 1
+    end
+    i = 1
+    while i <= 5
+        hear soul named names[i] into heard
+        states[i] = heard
+        i = i + 1
+    end
+    perform energy with states into e
+    perform fixed with e, 9 into text
+    say text
+end

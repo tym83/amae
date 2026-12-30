@@ -1,0 +1,91 @@
+# thread-ring, from the Computer Language Benchmarks Game: 503 souls stand in
+# a ring and pass a token from each to the next, one less at every pass. The
+# soul that receives the token at zero says its name.
+#
+# Strangers cannot keep such a ring. Words between two souls take as many
+# rounds as the souls are apart, and two souls drift apart for every 50 of
+# their own steps without contact; a soul in a ring of 503 is touched once a
+# lap, so every lap would be slower than the one before. Words arrive at once
+# only between souls whose love has reached 6. So before the token starts,
+# every soul courts both its neighbours (closeness.amae). The courting is
+# arranged in three turns, as the edges of an odd ring can be coloured with
+# three colours, so no soul waits for a chain of others. Built love does not
+# fade, so what one turn builds the next ones keep.
+#
+# The token is told tenderly: a soul never answers the one before it, and
+# plain words that are never answered would frighten the listener after the
+# third. When the token is spent, a farewell goes once round the ring, so
+# that every soul ends instead of waiting for words that will not come.
+
+written by "bench"
+deterministic
+learn "closeness.amae"
+
+# The colour of the edge between soul a and soul a % 503 + 1.
+ritual colour a
+    if a == 503
+        give back 3
+    end
+    give back 2 - a % 2
+end
+
+kind link
+    durable n = number of me
+    durable next = "" + (n % 503 + 1)
+    durable prev = "" + ((n + 501) % 503 + 1)
+    durable token = 0
+    durable turn = 0
+    durable mine = 0
+    durable theirs = 0
+    perform colour with n into mine
+    perform colour with ((n + 501) % 503 + 1) into theirs
+    if n == 1
+        meet ring
+    end
+    # Three turns: in each, the pairs whose edge has that colour court
+    # (closeness.amae).
+    turn = 1
+    while turn <= 3
+        if turn == mine
+            perform answer with next
+        end
+        if turn == theirs
+            perform court with prev
+        end
+        turn = turn + 1
+    end
+    if love for soul named prev < 6
+        cry me + " does not love " + prev + " enough: " + love for soul named prev
+    end
+    if n == 1
+        hear ring into token
+    else
+        hear soul named prev into token
+    end
+    mark pass
+    if token > 0
+        tell soul named next token - 1 tenderly
+        hear soul named prev into token
+        return to pass
+    end
+    # The farewell, -1, ends the soul that hears it. The soul that said its
+    # name sends it and waits for it to come back round.
+    if token == 0
+        say me
+        tell soul named next -1 tenderly
+        hear soul named prev into token
+    else
+        tell soul named next -1 tenderly
+    end
+end
+
+soul ring
+    durable passes = number of arguments[1]
+    durable i = 1
+    while i <= 503
+        bring link named "" + i
+        i = i + 1
+    end
+    meet soul named "1"
+    tell soul named "1" passes tenderly
+end

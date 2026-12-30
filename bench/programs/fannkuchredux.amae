@@ -1,0 +1,164 @@
+# fannkuch-redux, from the Computer Language Benchmarks Game: for every
+# permutation of 1..n, flip the first k items, where k is the first item,
+# until 1 comes first; say the checksum of the flip counts (positive for
+# permutations at even ranks in the order, negative at odd ones) and the
+# most flips any permutation needed.
+#
+# The permutations are shared among four workers by their rank in the
+# order, as the parallel reference programs share them: a worker unfolds the
+# first permutation of its share from its rank, then walks on through the
+# share. The leader courts the workers first (closeness.amae), because each
+# works for a long time before it speaks again.
+
+written by "bench"
+deterministic
+learn "closeness.amae"
+
+kind worker
+    durable n = 0
+    durable low_ = 0
+    durable last = 0
+    durable job = []
+    durable fact = [1]
+    durable p = []
+    durable pp = []
+    durable count = []
+    durable q = []
+    durable idx = 0
+    durable i = 0
+    durable j = 0
+    durable d = 0
+    durable k = 0
+    durable lo = 0
+    durable hi = 0
+    durable t = 0
+    durable flips = 0
+    durable most = 0
+    durable checksum = 0
+    durable rank = 0
+    durable head = 0
+    durable next_ = 0
+    perform answer with "leader"
+    hear leader into job
+    n = job[1]
+    low_ = job[2]
+    last = job[3]
+    i = 1
+    while i <= n
+        put fact[i] * i into fact
+        put i - 1 into p
+        put 0 into count
+        i = i + 1
+    end
+    # The first permutation of the share, unfolded from its rank.
+    idx = low_
+    i = n - 1
+    while i > 0
+        d = idx / fact[i + 1]
+        count[i + 1] = d
+        idx = idx % fact[i + 1]
+        pp = p
+        j = 0
+        while j <= i
+            if j + d <= i
+                p[j + 1] = pp[j + d + 1]
+            else
+                p[j + 1] = pp[j + d - i]
+            end
+            j = j + 1
+        end
+        i = i - 1
+    end
+    rank = low_
+    while rank <= last
+        # Flip the copy until 0 comes first.
+        flips = 0
+        k = p[1]
+        if k != 0
+            q = p
+            while k != 0
+                lo = 1
+                hi = k + 1
+                while lo < hi
+                    t = q[lo]
+                    q[lo] = q[hi]
+                    q[hi] = t
+                    lo = lo + 1
+                    hi = hi - 1
+                end
+                flips = flips + 1
+                k = q[1]
+            end
+            if flips > most
+                most = flips
+            end
+        end
+        if rank % 2 == 0
+            checksum = checksum + flips
+        else
+            checksum = checksum - flips
+        end
+        rank = rank + 1
+        if rank <= last
+            # The next permutation in the order.
+            head = p[2]
+            p[2] = p[1]
+            p[1] = head
+            i = 1
+            count[2] = count[2] + 1
+            while count[i + 1] > i
+                count[i + 1] = 0
+                i = i + 1
+                next_ = p[2]
+                p[1] = next_
+                j = 1
+                while j < i
+                    p[j + 1] = p[j + 2]
+                    j = j + 1
+                end
+                p[i + 1] = head
+                head = next_
+                count[i + 1] = count[i + 1] + 1
+            end
+        end
+    end
+    tell leader [checksum, most]
+end
+
+soul leader
+    durable n = number of arguments[1]
+    durable workers = 4
+    durable all = 1
+    durable i = 1
+    durable w = 1
+    durable share = 0
+    durable heard = []
+    durable checksum = 0
+    durable most = 0
+    while i <= n
+        all = all * i
+        i = i + 1
+    end
+    share = all / workers
+    while w <= workers
+        bring worker named "worker " + w
+        perform court with "worker " + w
+        heard = [n, (w - 1) * share, w * share - 1]
+        if w == workers
+            heard[3] = all - 1
+        end
+        tell soul named ("worker " + w) heard
+        w = w + 1
+    end
+    w = 1
+    while w <= workers
+        hear soul named ("worker " + w) into heard
+        checksum = checksum + heard[1]
+        if heard[2] > most
+            most = heard[2]
+        end
+        w = w + 1
+    end
+    say checksum
+    say "Pfannkuchen(" + n + ") = " + most
+end

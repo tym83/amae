@@ -1,0 +1,92 @@
+# binary-trees, from the Computer Language Benchmarks Game: build perfect
+# binary trees bottom-up, count their nodes, and let them go; one tree of the
+# greatest depth lives through all the others.
+#
+# A tree is a list: a leaf is [], a node is [left, right]. One soul of kind
+# grower is brought to life for every depth, as the reference programs give
+# every depth to a thread of its own; the forest hears their counts in order.
+# The long-lived tree is kept in a durable variable: in an ordinary one it
+# would lose its last branch for every 50 steps the forest waits.
+
+written by "bench"
+deterministic
+learn "closeness.amae"
+
+ritual grow depth
+    if depth > 0
+        perform grow with depth - 1 into left
+        perform grow with depth - 1 into right
+        give back [left, right]
+    end
+    give back []
+end
+
+ritual check tree
+    if length of tree == 0
+        give back 1
+    end
+    perform check with tree[1] into left
+    perform check with tree[2] into right
+    give back 1 + left + right
+end
+
+kind grower
+    durable job = []
+    durable tab = meaning of "\"\\t\""
+    durable i = 1
+    durable sum = 0
+    durable nodes = 0
+    durable tree = []
+    perform answer with "forest"
+    hear forest into job
+    while i <= job[2]
+        perform grow with job[1] into tree
+        perform check with tree into nodes
+        sum = sum + nodes
+        i = i + 1
+    end
+    tell forest "" + job[2] + tab + " trees of depth " + job[1] + tab + " check: " + sum
+end
+
+soul forest
+    durable n = number of arguments[1]
+    durable tab = meaning of "\"\\t\""
+    durable least = 4
+    durable most = n
+    durable tree = []
+    durable elder = []
+    durable nodes = 0
+    durable depth = 0
+    durable line = ""
+    durable job = []
+    if least + 2 > n
+        most = least + 2
+    end
+    # The growers are brought and courted first, while the forest is young:
+    # a soul that has lived long before it meets another starts far from it.
+    depth = least
+    while depth <= most
+        bring grower named "depth " + depth
+        perform court with "depth " + depth
+        depth = depth + 2
+    end
+    perform grow with most + 1 into tree
+    perform check with tree into nodes
+    say "stretch tree of depth " + (most + 1) + tab + " check: " + nodes
+    tree = []
+    perform grow with most into elder
+    depth = least
+    while depth <= most
+        job = [depth, 1 shl (most - depth + least)]
+        tell soul named ("depth " + depth) job
+        depth = depth + 2
+    end
+    depth = least
+    while depth <= most
+        hear soul named ("depth " + depth) into line
+        say line
+        depth = depth + 2
+    end
+    perform check with elder into nodes
+    say "long lived tree of depth " + most + tab + " check: " + nodes
+end
