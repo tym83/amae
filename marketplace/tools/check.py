@@ -360,7 +360,6 @@ def check_amaenetes() -> None:
     report(spec["dependsOn"] == [{"name": "kubernetes-stand", "namespace": "tenant-x"}], "it waits for the cluster's own release")
     report(spec["targetNamespace"] == "amaenetes" and spec["install"]["createNamespace"] is True,
            "it installs into namespace amaenetes and creates it")
-    report("sharding.fluxcd.io/key" not in r.stdout, "the flux shard is left to the platform's webhook")
 
     comp_schema = json.loads((APPS / "amaenetes-components/values.schema.json").read_text(encoding="utf-8"))
     errs = schema_errors(comp_schema, spec["values"])
@@ -416,7 +415,6 @@ def check_workbench() -> None:
     part = next(d for d in docs if d["kind"] == "HelmRelease" and d["metadata"]["name"].endswith("-amaenetes"))
     report(part["spec"]["values"]["cluster"] == "stand" and part["spec"]["values"]["scheduler"]["interval"] == 9,
            "the amaenetes part gets the cluster and the further values")
-    report("sharding.fluxcd.io/key" not in r.stdout, "the flux shard is left to the platform's webhook")
 
 
 # ─── 7. Labs and handbook ───────────────────────────────────────────────────
@@ -512,12 +510,45 @@ def check_wait_strategy() -> None:
     report(waiting([probe]) == [probe["metadata"]["name"]], "negative control: a parent without waitStrategy is recognized")
 
 
+# Tenant releases go to the tenant helm-controller: the shared flux of
+# cozy-fluxcd runs in the host network and cannot resolve the *.svc address in
+# a tenant cluster's kubeconfig. Cozystack marks its own tenant releases so.
+# Where flux-shard-operator runs, its admission webhook rewrites the key to the
+# tenant's shard (checked live: `tenants` became `shard0`); without it the key
+# sends the release to the tenant helm-controller.
+TENANT_RENDERS = [("amaenetes", ("--set", "cluster=x")),
+                  ("amae-workbench", ("--set", "cluster=x", "--set", "amaenetes=true", "--set", "lab=true", "--set", "handbook=true"))]
+
+
+def unsharded(chart: str, args) -> list[str]:
+    docs, r = render(chart, *args)
+    if r.returncode != 0:
+        return [f"{chart}: render failed: {r.stderr.strip()[:200]}"]
+    releases = [d for d in docs if d.get("kind") == "HelmRelease"]
+    if not releases:
+        return [f"{chart}: renders no HelmRelease"]
+    return [f"{chart}/{d['metadata']['name']}" for d in releases
+            if (d["metadata"].get("labels") or {}).get("sharding.fluxcd.io/key") != "tenants"]
+
+
+def check_tenant_shard() -> None:
+    print("\nTenant releases")
+    for chart, args in TENANT_RENDERS:
+        bad = unsharded(chart, args)
+        report(not bad, f"every HelmRelease of {chart} carries sharding.fluxcd.io/key: tenants" + (f": {bad}" if bad else ""))
+    victim = APPS / "amaenetes/templates/release.yaml"
+    bad = mutate(victim, lambda t: t.replace("    sharding.fluxcd.io/key: tenants\n", "", 1),
+                 lambda: unsharded(*TENANT_RENDERS[0]))
+    report(bool(bad), "mutation: a tenant HelmRelease without the shard key is caught")
+
+
 def main() -> None:
     print("Checks of the Amaenetes catalog")
     check_index()
     check_validate()
     check_generated()
     check_wait_strategy()
+    check_tenant_shard()
     check_components_declared_twice()
     check_schemas()
     check_components()

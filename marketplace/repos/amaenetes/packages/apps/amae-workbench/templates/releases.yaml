@@ -18,6 +18,10 @@ metadata:
   name: {{ $.Release.Name }}-{{ trimPrefix "amae-" $part }}
   labels:
     {{- include "amae-workbench.labels" $ | nindent 4 }}
+    # A tenant release is reconciled by the tenant helm-controller, which
+    # resolves *.svc names; Cozystack's shard webhook replaces this key with
+    # the tenant's shard where flux-shard-operator runs.
+    sharding.fluxcd.io/key: tenants
 spec:
   chartRef:
     kind: ExternalArtifact

@@ -38,7 +38,7 @@ tools/                  генераторы, закрепление образ�
 ## Подключение каталога
 
 ```
-cozypkg tap oci://ghcr.io/tym83/amae/amaenetes:v0.1.1   # подключить репозиторий
+cozypkg tap oci://ghcr.io/tym83/amae/amaenetes:v0.1.2   # подключить репозиторий
 cozypkg add amae.amaenetes                              # открыть его приложения тенантам
 ```
 
